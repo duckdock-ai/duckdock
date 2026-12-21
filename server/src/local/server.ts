@@ -157,9 +157,9 @@ async function boot(engine: Engine): Promise<void> {
   setView({ status: 'starting', port, base_url: `http://${LOOPBACK}:${port}/v1`, error: '', engine: `${engine.tag} ${engine.backend}` });
   const child = launch(engine, port);
   live.child = child;
+  child.once('exit', () => { if (live.child === child) void restartAfterCrash(); });
   const pid = child.pid ?? 0;
   await writeRecord({ port, pid, started_at: startedAt(pid) ?? Date.now(), exe: engine.binary, owner_pid: process.pid, owner_started_at: startedAt(process.pid) ?? Date.now() });
-  child.once('exit', () => { if (live.child === child) void restartAfterCrash(); });
   await healthy(port, child);
   setView({ status: 'running' });
   if (!live.watching) { live.watching = new AbortController(); void followLoads(live.watching.signal); }
@@ -202,11 +202,11 @@ export async function stopEngineServer(): Promise<void> {
   live.loads.clear();
   const child = live.child;
   live.child = null;
-  if (child?.pid && child.exitCode === null) {
-    const ended = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  if (child?.pid && !ended(child)) {
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
     child.kill('SIGTERM');
     const timer = setTimeout(() => { if (child.pid) killTree(child.pid); }, STOP_GRACE_MS);
-    await ended;
+    await exited;
     clearTimeout(timer);
     if (child.pid) killTree(child.pid);
   }

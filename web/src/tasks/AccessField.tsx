@@ -8,20 +8,20 @@ import type { Act } from './taskActions';
 const ABOVE = 'above';
 interface Presets { project: string; agent: string; task: string }
 
-function usePresets(task: Task): Presets | null {
+function usePresets(task: Task, notify: (m: string) => void): Presets | null {
   const [presets, setPresets] = useState<Presets | null>(null);
   useEffect(() => {
-    const load = () => { command<Presets>('permission.presets', { project_id: task.project_id, task_id: task.id, ...(task.agent_id ? { agent_id: task.agent_id } : {}) }).then(setPresets).catch(() => setPresets(null)); };
+    const load = () => { command<Presets>('permission.presets', { project_id: task.project_id, task_id: task.id, ...(task.agent_id ? { agent_id: task.agent_id } : {}) }).then(setPresets).catch((e: Error) => notify(e.message)); };
     load();
     window.addEventListener(ASKS_CHANGED, load);
     return () => window.removeEventListener(ASKS_CHANGED, load);
-  }, [task.id, task.project_id, task.agent_id]);
+  }, [task.id, task.project_id, task.agent_id, notify]);
   return presets;
 }
 
-export function AccessField({ task, act }: { task: Task; act: Act }) {
+export function AccessField({ task, act, notify }: { task: Task; act: Act; notify: (m: string) => void }) {
   const t = useT();
-  const presets = usePresets(task);
+  const presets = usePresets(task, notify);
   if (!presets) return null;
   const name = (preset: string) => t.permissions.templates[preset] ?? preset;
   const above = presets.agent ? t.task.accessAsAgent(name(presets.agent)) : t.task.accessAsProject(name(presets.project));

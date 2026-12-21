@@ -132,7 +132,7 @@ export const flipped = <T,>(was: Set<T>, item: T) => { const next = new Set(was)
 
 interface CanvasProps {
   drawn: { nodes: Node[]; edges: RoutedEdge[] } | null; nodeTypes: NodeTypes; shownAs: string; picked: string | null; onPick: (id: string | null) => void;
-  full: boolean; onFull: (full: boolean) => void; minimap: boolean; legend: ReactNode; tools: ReactNode; children: ReactNode; toolsInBar?: boolean;
+  full: boolean; onFull: (full: boolean) => void; minimap: boolean; legend: ReactNode; tools: (full: boolean) => ReactNode; children: ReactNode; toolsInBar?: boolean;
 }
 export function CodeCanvas(props: CanvasProps) {
   const t = useT();
@@ -157,7 +157,7 @@ function CodeSurface({ drawn, nodeTypes, shownAs, picked, onPick, full, onFull, 
   const moves = held || full;
   return (
     <div ref={surface} className={`change-canvas${full ? ' full' : ''}${moves ? ' held' : ''}`} onPointerDownCapture={() => setHeld(true)}>
-      {toolsInBar ? <div className="cc-legend cc-bar"><div className="cc-tools">{tools}<ExpandButton full={full} onFull={onFull} /></div>{legend}</div> : <div className="cc-legend">{legend}</div>}
+      {toolsInBar ? <div className="cc-legend cc-bar"><div className="cc-tools">{tools(full)}<ExpandButton full={full} onFull={onFull} /></div>{legend}</div> : <div className="cc-legend">{legend}</div>}
       <div className="cc-flow">
         {!drawn && <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}
         {drawn && !moves && <span className="cc-hint">{t.review.holdHint}</span>}
@@ -173,7 +173,7 @@ function CodeSurface({ drawn, nodeTypes, shownAs, picked, onPick, full, onFull, 
             {!toolsInBar && (
               <Panel position="top-right">
                 <div className="cc-tools">
-                  {tools}
+                  {tools(full)}
                   <ExpandButton full={full} onFull={onFull} />
                 </div>
               </Panel>

@@ -10,8 +10,10 @@ import { api, command, type ServiceConnection } from '../platform/api';
 import { base64Of } from '../platform/fileData';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';
+import { sizeText } from '../platform/units';
 import { keepPlan, startReading } from './firstSteps';
-import { ArchivePick, chooseNatively, FolderPanel, GithubPanel, useFolderReach, type Archive, type HostsView } from './ContextPickers';
+import { ArchivePick, chooseNatively, FolderPanel, GithubPanel, useFolderReach, type HostsView } from './ContextPickers';
+import { archiveFromText, type Archive } from './archive';
 import { droppedOf, pickedOf, tooMany } from './dropped';
 import { PARTS, type Part } from './parts';
 import { PlanBody, type Plan } from './ProcessFile';
@@ -24,7 +26,6 @@ interface ProcessFiles { main: string; files: Record<string, string> }
 const RECENT_SHOWN = 3;
 const GOAL_ROWS = 3;
 const NAMES_SHOWN = 3;
-const KB = 1024;
 
 export interface NewProjectProps { connections: ServiceConnection[]; hosts: HostsView; notify: Notify; onCreated: (id: string) => void; onDone: (id: string) => void; onCancel?: () => void }
 
@@ -83,10 +84,6 @@ function Consent({ plan, busy, onYes, onNo }: { plan: Plan; busy: boolean; onYes
   );
 }
 
-function sizeText(bytes: number): string {
-  return bytes < KB * KB ? `${Math.max(1, Math.round(bytes / KB))} KB` : `${(bytes / KB / KB).toFixed(1)} MB`;
-}
-
 function Chosen({ context, hosts, onSigner, onRemove }: { context: Exclude<Context, { kind: 'none' }>; hosts: HostsView; onSigner: (id: string | null) => void; onRemove: () => void }) {
   const t = useT();
   const words = t.project;
@@ -94,7 +91,7 @@ function Chosen({ context, hosts, onSigner, onRemove }: { context: Exclude<Conte
     none: { icon: 'plus', title: '', line: '' },
     folder: { icon: 'folder', title: context.kind === 'folder' ? lastPart(context.path) : '', line: context.kind === 'folder' ? context.path : '' },
     repo: { icon: 'branch', title: context.kind === 'repo' ? context.repo.label : '', line: words.cloneLine },
-    files: { icon: 'fileText', title: context.kind === 'files' ? words.filesCount(context.files.length) : '', line: context.kind === 'files' ? `${sizeText(bytesOf(context.files))} · ${context.files.slice(0, NAMES_SHOWN).map((one) => one.path).join(', ')}${context.files.length > NAMES_SHOWN ? '…' : ''}` : '' },
+    files: { icon: 'fileText', title: context.kind === 'files' ? words.filesCount(context.files.length) : '', line: context.kind === 'files' ? `${sizeText(t.common.sizes, bytesOf(context.files))} · ${context.files.slice(0, NAMES_SHOWN).map((one) => one.path).join(', ')}${context.files.length > NAMES_SHOWN ? '…' : ''}` : '' },
   };
   const { icon, title, line } = shown[context.kind];
   return (
@@ -166,12 +163,10 @@ function useArchive(onError: (m: string) => void, onName: (name: string) => void
   const pick = async (file: File | undefined) => {
     onError('');
     if (!file) return;
-    try {
-      const data = JSON.parse(await file.text()) as Archive;
-      if (data.format !== 'duckdock-project') throw new Error('format');
-      setArchive(data);
-      onName(data.project.name);
-    } catch { setArchive(null); onError(t.project.archiveBad); }
+    const data = archiveFromText(await file.text());
+    setArchive(data);
+    if (data) onName(data.project.name);
+    else onError(t.project.archiveBad);
   };
   return { archive, take, setTake, pick, drop: () => setArchive(null) };
 }

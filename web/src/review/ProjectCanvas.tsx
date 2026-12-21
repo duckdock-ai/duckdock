@@ -4,12 +4,14 @@ import { areaOf } from '../../../server/src/models/codeMap.shared';
 import { CHANGE, FINDING, PLANNED, type ChangedUnit, type CodeUnit, type ProjectGraph } from '../../../server/src/models/codeGraph.shared';
 import { NavIcon } from '../platform/icons';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Selector } from '@astryxdesign/core/Selector';
 import { useT, type Dict } from '../platform/i18n';
 import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
 import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
-import { TourBar, CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type LensItem, type MapAct } from './mapTools';
+import { TourBar, CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MapKeysHelp, MapSearch, PickedCard, type LensItem } from './mapTools';
+import { hasMarks, mapActOf, type MapAct } from './mapKeys';
 import { hereOf, LENS, titleOfDrawn, useLens, type Lens, type LensActs } from './mapLens';
 import { DIAGRAM, areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type DiagramKind, type MapFound, type MapHit, type Picked } from './projectMap';
 
@@ -22,6 +24,16 @@ const TOUR_ITEM = 'tour';
 export interface TourOn { n: number; total: number; title: string; areas: string[]; onStep: (by: number) => void; onExit: () => void }
 type Detail = (typeof DETAIL)[keyof typeof DETAIL];
 const isDetail = (value: string): value is Detail => Object.values<string>(DETAIL).includes(value);
+function MapDetail({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
+  const items = [{ value: DETAIL.areas, label: t.review.detailAreas }, { value: DETAIL.files, label: t.review.detailFiles }, { value: DETAIL.all, label: t.review.detailAll }, { value: TOUR_ITEM, label: t.review.detailTour }];
+  return (
+    <>
+      <span className="map-detail wide"><SegmentedControl label={t.review.detail} size="sm" value={value} onChange={onChange}>{items.map((item) => <SegmentedControlItem key={item.value} value={item.value} label={item.label} />)}</SegmentedControl></span>
+      <span className="map-detail compact"><Selector label={t.review.detail} isLabelHidden size="sm" width="100%" placeholder={t.review.detail} options={items} value={value || undefined} onChange={(next) => { if (next) onChange(next); }} /></span>
+    </>
+  );
+}
 function openedAt(graph: ProjectGraph, detail: Detail): Set<string> {
   if (detail === DETAIL.areas) return new Set();
   const areas = graph.units.map((unit) => areaOf(unit.file).id);
@@ -210,7 +222,6 @@ function Aim({ laid, id, underNote }: { laid: Laid; id: string | null; underNote
   return null;
 }
 
-const SEARCH_INPUT = 'map-search';
 function drawnOf(id: string, index: Index, opened: Set<string>): string | null {
   if (index.areaOfUnit.has(id)) return drawnId(id, index, opened);
   if (!id.startsWith(FILE)) return null;
@@ -239,17 +250,15 @@ function pickedOf(id: string | null): Picked | null {
 }
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
-function useMapKeys(within: React.RefObject<HTMLDivElement | null>, act: (act: MapAct) => void): void {
+function useMapKeys(within: React.RefObject<HTMLDivElement | null>, act: (act: MapAct) => boolean): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const shortcut = MAP_SHORTCUTS.find((one) => one.key === e.key);
-      const here = within.current?.contains(document.activeElement) || within.current?.matches(':hover');
-      if (!shortcut || !here || e.metaKey || e.ctrlKey || e.altKey || (typing(e.target) && shortcut.act !== 'clear')) return;
-      e.preventDefault();
-      act(shortcut.act);
+      const inside = e.target instanceof Node && !!within.current?.contains(e.target);
+      const what = mapActOf({ key: e.key, taken: e.defaultPrevented, withModifier: e.metaKey || e.ctrlKey || e.altKey, typing: typing(e.target), inside });
+      if (what && act(what)) e.preventDefault();
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [within, act]);
 }
 
@@ -305,14 +314,15 @@ function lensItems(lens: Lens | null, index: Index, words: AreaWords, here: (cou
   return [...byArea].sort(([a, x], [b, y]) => testFirst(a) - testFirst(b) || y.count - x.count).slice(0, LIST_SHOWN).map(([area, { count, first }]) => ({ key: area, label: `${areaTitle(area, words)}: ${here(count)}`, go: first }));
 }
 
-interface ActContext { view: MapView; onView: (next: MapView) => void; graph: ProjectGraph; lens: LensActs; tour: TourOn | null; onTour: () => void; clearSearch: () => void; focusFind: () => void }
+interface ActContext { view: MapView; onView: (next: MapView) => void; graph: ProjectGraph; lens: LensActs; tour: TourOn | null; onTour: () => void; marked: boolean; clearSearch: () => void; focusFind: () => void }
 function pickedAct(what: 'path' | 'impact', { view, onView, lens }: ActContext): void {
   if (!view.picked || (what === 'path' && view.picked.startsWith(AREA))) return;
   (what === 'path' ? lens.pathFrom : lens.impact)(view.picked);
   onView({ ...view, picked: null, aim: null });
 }
-function runAct(what: MapAct, at: ActContext): void {
+function runAct(what: MapAct, at: ActContext): boolean {
   const { view, onView, graph, lens, tour } = at;
+  if (what === 'clear' && !at.marked) return false;
   if (what === 'find') at.focusFind();
   else if (what === 'clear') { at.clearSearch(); lens.clear(); onView({ ...view, picked: null }); }
   else if (what === 'tour') { if (tour) tour.onExit(); else at.onTour(); }
@@ -320,6 +330,7 @@ function runAct(what: MapAct, at: ActContext): void {
   else if (what === 'changed') { lens.changed(); onView({ ...view, aim: null }); }
   else if (what === 'path' || what === 'impact') pickedAct(what, at);
   else onView({ opened: openedAt(graph, what === 'areas' ? DETAIL.areas : what === 'files' ? DETAIL.files : DETAIL.all), picked: null, aim: null });
+  return true;
 }
 
 function anchorsOf(lens: Lens | null, tour: TourOn | null, index: Index, opened: Set<string>): Set<string> {
@@ -399,22 +410,19 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
     onView({ opened, picked: null, aim: drawnOf(id, index, opened) ?? AREA + area });
   };
   const show = (id: string) => { const file = index.fileOfUnit.get(id); if (file) onView({ opened: new Set([...view.opened, areaOf(file).id, file]), picked: id, aim: id }); };
-  const act = (what: MapAct) => runAct(what, { view, onView, graph, lens, tour, onTour, clearSearch: () => { setQuery(''); setGroup(null); }, focusFind: () => within.current?.querySelector<HTMLInputElement>(`input[name="${SEARCH_INPUT}"]`)?.focus() });
+  const finds = { inline: useRef<HTMLInputElement>(null), full: useRef<HTMLInputElement>(null) };
+  const marked = hasMarks({ query, group, lens: !!lens.lens, picked: view.picked });
+  const act = (what: MapAct) => runAct(what, { view, onView, graph, lens, tour, onTour, marked, clearSearch: () => { setQuery(''); setGroup(null); }, focusFind: () => (full ? finds.full : finds.inline).current?.focus() });
   useMapKeys(within, act);
   return (
-    <div ref={within} className="map-canvas">
+    <div ref={within} className="map-canvas" tabIndex={-1}>
       <CodeCanvas
         drawn={drawn} nodeTypes={nodeTypes} shownAs={detailOf(index, view.opened)} picked={view.picked} onPick={pick} full={full} onFull={setFull} minimap toolsInBar
         legend={<span className="map-legend"><ChangedToggle diff={lens.diff} on={lens.lens?.kind === LENS.changed} onToggle={lens.changed} /><GroupChips groups={groups} focus={group} onFocus={setGroup} words={words} /></span>}
-        tools={(
+        tools={(surfaceFull) => (
           <>
-            <MapSearch query={query} found={hits ? hits.length : null} capped={(searched?.more ?? 0) > 0} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputId={SEARCH_INPUT} />
-            <span className="map-detail"><SegmentedControl label={t.review.detail} size="sm" value={tour ? TOUR_ITEM : detailOf(index, view.opened)} onChange={(value) => { if (value === TOUR_ITEM) { onTour(); return; } tour?.onExit(); if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
-              <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
-              <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />
-              <SegmentedControlItem value={DETAIL.all} label={t.review.detailAll} />
-              <SegmentedControlItem value={TOUR_ITEM} label={t.review.detailTour} />
-            </SegmentedControl></span>
+            <MapSearch query={query} found={hits ? hits.length : null} capped={(searched?.more ?? 0) > 0} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputRef={surfaceFull ? finds.full : finds.inline} />
+            <MapDetail value={tour ? TOUR_ITEM : detailOf(index, view.opened)} onChange={(value) => { if (value === TOUR_ITEM) { onTour(); return; } tour?.onExit(); if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }} />
             <button type="button" className="map-keys" aria-label={t.review.mapKeysTitle} title={t.review.mapKeysTitle} aria-pressed={help} onClick={() => setHelp((was) => !was)}>?</button>
           </>
         )}

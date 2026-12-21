@@ -5,7 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { command, type ProblemGroup, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { useQuery } from '@tanstack/react-query';
-import { LIST, listQuery, useToldFailure } from '../platform/lists';
+import { LIST, listQuery } from '../platform/lists';
 
 const TRAILING_STOP = /[.\s]+$/;
 interface Props { problems: Problems; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -71,14 +71,13 @@ function GroupCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: 
   );
 }
 
-export interface Problems { groups: ProblemGroup[]; load: () => void }
+export interface Problems { groups: ProblemGroup[]; load: () => void; failure: Error | null }
 const NO_PROBLEMS: ProblemGroup[] = [];
 
-export function useProblems(projectId: string, signature: string, notify: (m: string) => void): Problems {
+export function useProblems(projectId: string, signature: string): Problems {
   const groups = useQuery(listQuery(LIST.problems, [projectId, signature], () => command<ProblemGroup[]>('problem.list', { project_id: projectId })));
-  useToldFailure(groups.error, notify);
   const load = useCallback(() => { void groups.refetch(); }, [groups]);
-  return { groups: groups.data ?? NO_PROBLEMS, load };
+  return { groups: groups.data ?? NO_PROBLEMS, load, failure: groups.error };
 }
 
 export function Problems({ problems, projectId, state, onOpen, notify }: Props) {

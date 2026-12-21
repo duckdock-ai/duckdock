@@ -15,7 +15,10 @@ import { Account } from './Account';
 import { HostNeed } from './HostNeed';
 import { useT } from '../platform/i18n';
 import { sendingAccept } from '../platform/held';
+import { useBusy } from '../platform/useBusy';
 import { SnoozeMenu } from '../platform/snoozes';
+
+const settled = () => undefined;
 
 const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
   repeated: { again: true, tone: 'red' },
@@ -115,10 +118,11 @@ export function NeedCard({ task, startsOpen = false, isOpen, apart, onOpen, noti
   const words = t.mine.kinds[kind];
   const merge = useMergeState(task);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy(notify);
   const [reasoning, setReasoning] = useState(false);
   const card = useRef<HTMLDetailsElement>(null);
-  const act = (call: Promise<unknown>) => { setBusy(true); call.then(() => setText('')).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
+  const act = (call: Promise<unknown>) => run(() => call, settled);
+  const reply = () => run(() => sendBack(task, text.trim()), () => setText(''));
   const quickAccept = !!merge && !merge.conflicts.length;
   const again = () => act(api(`/tasks/${task.id}`, 'PATCH', { status: 'ready' }));
   const label = useAcceptLabel(task, sendingAccept(busy, task), merge);
@@ -158,7 +162,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, apart, onOpen, noti
         <footer className="ask-card-foot">
           <ConflictOpen task={task} onOpen={onOpen} />
           {actions.accept && <AcceptButton accepting={accepting} primary={!open} />}
-          <ReplyButton text={text} primary={!actions.accept || open} busy={busy} label={replyLabel} onSend={() => act(sendBack(task, text.trim()))} />
+          <ReplyButton text={text} primary={!actions.accept || open} busy={busy} label={replyLabel} onSend={reply} />
           {againButton}
           <ResolveButton task={task} busy={busy} act={act} />
           <span className="spacer" />

@@ -24,16 +24,16 @@ function withWaits(counted: ProjectCounts[], ids: string[], waitingBy: Record<st
   });
 }
 
-interface Props { state: State; me: string | null; onOpen: (project: string, view: View) => void; notify: (m: string) => void }
+interface Props { state: State; me: string | null; onOpen: (project: string, view: View) => void }
 
-export function AcrossProjects({ state, me, onOpen, notify }: Props) {
+export function AcrossProjects({ state, me, onOpen }: Props) {
   const t = useT();
   const words = t.across;
   const [open, setOpen] = useState(false);
   const awake = useAwakeTasks(state.tasks);
   const [waiting, onCount, waitingBy] = useWaitCounts();
   const tasks = state.tasks.filter((task) => !task.archived);
-  const counters = state.projects.map((project) => <WaitCount key={project.id} tasks={tasks.filter((task) => task.project_id === project.id)} me={me} projectId={project.id} onCount={onCount} notify={notify} />);
+  const counters = state.projects.map((project) => <WaitCount key={project.id} tasks={tasks.filter((task) => task.project_id === project.id)} me={me} projectId={project.id} onCount={onCount} />);
   const counted = acrossProjects(awake, me);
   const total = { ...counted.total, waiting };
   const projects = withWaits(counted.projects, state.projects.map((project) => project.id), waitingBy);
