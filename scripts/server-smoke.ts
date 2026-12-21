@@ -17,6 +17,7 @@ const LOCAL_HEADER = 'x-duckdock-local';
 const LOCAL_KEY = 'local.key';
 const ALLOW_FOR_PROJECT = 'project';
 const POLL_MS = 500;
+const FEED_SHOWN = 20;
 const READY_WITHIN_MS = 60_000;
 const TASK_WITHIN_MS = 180_000;
 const STOP_WITHIN_MS = 15_000;
@@ -107,8 +108,8 @@ async function until<T>(what: string, withinMs: number, check: () => T | null | 
 async function explained<T>(taskId: string, waiting: Promise<T>): Promise<T> {
   try { return await waiting; } catch (e) {
     console.error(JSON.stringify(await duckdock('task.catch_up', { id: taskId }), null, 2));
-    console.error(JSON.stringify(await duckdock('task.report', { id: taskId }), null, 2));
-    console.error(JSON.stringify(await duckdock('permission.list', {}), null, 2));
+    const feed = z.array(z.object({ kind: z.string(), text: z.string() }).loose()).parse(await fetch(`http://127.0.0.1:${port}/api/tasks/${taskId}/events`, { headers: ownKey() }).then((r) => r.json()));
+    for (const one of feed.slice(-FEED_SHOWN)) console.error(`feed ${one.kind}: ${one.text}`);
     throw e;
   }
 }
@@ -122,6 +123,8 @@ async function finished(taskId: string, onWaiting: () => Promise<void> = async (
     return null;
   });
 }
+
+function ownKey(): Record<string, string> { return { [LOCAL_HEADER]: readFileSync(join(home, LOCAL_KEY), 'utf8').trim() }; }
 
 async function answers(): Promise<boolean> {
   return fetch(`http://127.0.0.1:${port}/healthz`).then((r) => r.ok, () => false);
@@ -150,7 +153,7 @@ try {
   const project = Made.parse(await duckdock('project.create', { name: 'Smoke', repo_path: repo }));
   if ((await stepState('project')) !== 'done') fail('setup.status does not see the project');
 
-  const agents = z.object({ agents: z.array(Agent) }).loose().parse(await fetch(`http://127.0.0.1:${port}/api/state`, { headers: { [LOCAL_HEADER]: readFileSync(join(home, LOCAL_KEY), 'utf8').trim() } }).then((r) => r.json())).agents;
+  const agents = z.object({ agents: z.array(Agent) }).loose().parse(await fetch(`http://127.0.0.1:${port}/api/state`, { headers: ownKey() }).then((r) => r.json())).agents;
   const coder = agents.find((one) => one.seed === 'coder') ?? fail('no built-in Coder');
   const reader = agents.find((one) => one.read_only === 1) ?? fail('no built-in agent that only reads');
 
