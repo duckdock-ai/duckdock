@@ -176,7 +176,7 @@ const runs = Number(asked.map((arg) => RUNS_ARG.exec(arg)?.[1]).find(Boolean) ??
 const vectorModel = asked.find((arg) => arg !== AGENT_TERMS && !RUNS_ARG.test(arg)) ?? '';
 setSetting(TERMS_KEY, '');
 setEmbedder('', '');
-const vectorsBy = vectorModel ? createConnection({ name: 'Ollama', runtime: 'duckdock', provider: 'ollama-openai', auth: 'endpoint', base_url: LOCAL_OPENAI_API, models: vectorModel }).id : '';
+const vectorsBy = vectorModel ? createConnection({ name: 'Ollama', runtime: 'duckdock', provider: 'ollama', auth: 'endpoint', base_url: LOCAL_OPENAI_API, models: vectorModel }).id : '';
 console.log('| variant | questions | n | hit@1 | hit@3 | MRR@8 | chars | start pick | lead hint |');
 console.log('|---|---|---|---|---|---|---|---|---|');
 for (let n = 1; n <= runs; n++) {

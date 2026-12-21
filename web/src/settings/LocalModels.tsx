@@ -11,6 +11,7 @@ import { useT, type Dict } from '../platform/i18n';
 
 type Notify = (m: string) => void;
 export const LOCAL_JOB_CHANGED = 'duckdock-local-job';
+export const LOCAL_SERVER_CHANGED = 'duckdock-local-server';
 
 const GB = 1_073_741_824;
 const TOKENS_PER_K = 1024;

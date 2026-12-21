@@ -145,3 +145,17 @@ test('a provider that says the prompt is too long gets a compacted history and t
   expect(events.at(-2)).toEqual({ type: 'usage', turns: 2 });
   expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
 });
+
+test('a model whose server can give it a larger window grows instead of compacting, and one that cannot compacts', async () => {
+  const grown = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
+  const asked: string[] = [];
+  grown.port.grow = async (model) => { asked.push(model); return { window: WINDOW * 2, output: 1000 }; };
+  const byPath: LoopTool = { ...reader(''), run: ({ path }) => ({ text: path === 'b' ? MEDIUM : BIG }) };
+  const events = await eventsOf(specOf(grown.port, byPath));
+  expect(asked).toEqual(['m']);
+  expect(events.some((e) => e.type === 'compacted')).toBe(false);
+  expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
+  const held = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
+  held.port.grow = async () => null;
+  expect((await eventsOf(specOf(held.port, byPath))).some((e) => e.type === 'compacted')).toBe(true);
+});
