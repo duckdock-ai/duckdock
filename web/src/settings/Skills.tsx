@@ -1,4 +1,5 @@
 import { useBusy } from '../platform/useBusy';
+import { base64Of } from '../platform/fileData';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -33,12 +34,6 @@ const COMMIT_SHOWN = 8;
 const body = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 const query = (projectId: string | undefined, more = '') => `${projectId ? `?project=${projectId}` : '?'}${more}`;
 
-const base64 = (file: File) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-  reader.onerror = () => reject(reader.error ?? new Error(file.name));
-  reader.readAsDataURL(file);
-});
 
 function CreateDialog({ onClose, onMade, notify }: { onClose: () => void; onMade: (name: string) => void; notify: Notify }) {
   const t = useT();
@@ -214,7 +209,7 @@ export function SkillsPanel({ project, onOpen, notify }: { project: Project | un
   const toggle = (s: Skill) => api(`/skills/${encodeURIComponent(s.name)}`, 'PATCH', { enabled: !s.enabled }).then(load).catch((e: Error) => notify(e.message));
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
-    const files = await Promise.all([...list].filter((f) => !f.name.startsWith('.')).map(async (f) => ({ path: f.webkitRelativePath || f.name, base64: await base64(f) })));
+    const files = await Promise.all([...list].filter((f) => !f.name.startsWith('.')).map(async (f) => ({ path: f.webkitRelativePath || f.name, base64: await base64Of(f) })));
     api<{ name: string }>('/skills/import', 'POST', { files }).then((made) => { void load(); onOpen(made.name); }).catch((e: Error) => notify(e.message));
   };
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
