@@ -20,7 +20,7 @@ function tone(change: Change, percent: number | null): 'up' | 'down' | 'flat' {
 export function Delta({ change, against }: { change: Change; against: string }) {
   const t = useT();
   const percent = changeOf(change);
-  if (percent === null) return <Text type="supporting" color="secondary">{t.stat.nothingBefore}</Text>;
+  if (percent === null) return null;
   const mark = percent > 0 ? '↑' : percent < 0 ? '↓' : '→';
   return (
     <span className={`stat-delta ${tone(change, percent)}`}>

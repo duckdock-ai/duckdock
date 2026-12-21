@@ -328,6 +328,7 @@ const en: Dict = {
     running: (n) => `running ${n}`,
     waiting: (n) => `waiting for you ${n}`,
     stuck: (n) => `stuck ${n}`,
+    short: { running: (n) => `${n} running`, waiting: (n) => `${n} for you`, stuck: (n) => `${n} stuck` },
     aria: (line) => `Across all projects: ${line}. Show by project`,
     open: { running: 'Open the live feed of the project', waiting: 'Open For me in the project', stuck: 'Open For me in the project' },
     scope: 'Which projects', here: 'This project', all: 'All projects',
@@ -534,7 +535,6 @@ const en: Dict = {
     runFailed: (n) => `failed: ${n}`,
   },
   stat: {
-    nothingBefore: 'nothing to compare with',
     same: 'no change',
     barTitle: (label, now, before) => `${label}: ${now}, before ${before}`,
   },
@@ -1191,10 +1191,8 @@ const en: Dict = {
   },
   improve: {
     title: 'Harness improvements',
-    hint: 'DuckDock reviews how the agents\' work went and proposes changes to pipelines, prompts, skills and tools. Nothing changes until a person accepts.',
-    reviewNow: 'Review the work', reviewing: 'Reviewing…',
+    reviewNow: 'Review the work', reviewing: 'Reviewing…', rejectStart: 'Reject…',
     reviewed: (n, tokens) => (n ? `New proposals: ${n} · ${tokens.toLocaleString('en')} ${pluralWord('en', tokens, { one: 'token', other: 'tokens' })}` : `Nothing new to propose · ${tokens.toLocaleString('en')} ${pluralWord('en', tokens, { one: 'token', other: 'tokens' })}`),
-    empty: 'No open proposals. A review runs by itself once a week when agents have worked; the lead agent also proposes when something stands in its way.',
     kinds: { pipeline: 'Pipeline', purpose: 'Pipeline purpose', prompt: 'Agent prompt', skill: 'Skill', tools: 'Tools', missing: 'Missing', rule: 'Rule in the way' },
     sources: { review: 'work review', lead: 'lead agent', person: 'a person' },
     from: (who) => `proposed by ${who}`,

@@ -212,9 +212,9 @@
   .panel-tab:not(.on):has(.can-hide) > button[role='tab'] .panel-tab-icon { opacity: 1; }
   .across-line { gap: var(--spacing-2); }
   .across-line .across-word { display: none; }
-  .across-line .across-num { display: inline; }
+  .across-line .across-short { display: inline; }
 }
-.across-num { display: none; font-variant-numeric: tabular-nums; }
+.across-short { display: none; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .panel-tab { transition: none; } }
 
 .title-strip { position: fixed; inset: 0 0 auto; z-index: 1100; height: var(--title-strip); display: flex; align-items: center; gap: 8px; padding-inline: 14px var(--desktop-inset); background: var(--color-background-body); color: var(--color-text-primary); user-select: none; -webkit-app-region: drag; }
