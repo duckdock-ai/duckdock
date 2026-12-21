@@ -54,3 +54,12 @@ test('a failed download keeps the reason and a cancelled one leaves the list', a
   await removeJob(job.id);
   expect((await listJobs()).some((one) => one.id === job.id)).toBe(false);
 });
+
+test('cancelling a one-go setup deletes the part of its model already downloaded, as cancelling a download does', async () => {
+  const { partialSourcesOf } = await import('../src/local/downloadCommands.js');
+  const { LOCAL_CATALOG } = await import('../src/local/catalog.js');
+  const entry = LOCAL_CATALOG[0];
+  if (!entry) throw new Error('the catalog is empty');
+  expect(partialSourcesOf({ kind: 'setup', target: entry.id }).map((one) => one.url)).toEqual(partialSourcesOf({ kind: 'model', target: entry.id }).map((one) => one.url));
+  expect(partialSourcesOf({ kind: 'setup', target: entry.id }).length).toBeGreaterThan(0);
+});
