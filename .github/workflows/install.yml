@@ -120,7 +120,6 @@ jobs:
       run:
         shell: bash
     env:
-      DUCKDOCK_HOME: ${{ runner.temp }}/duckdock-data
       DUCKDOCK_PORT: '4820'
       DUCKDOCK_WEB_PORT: '4821'
     steps:
@@ -134,8 +133,10 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: ${{ inputs.commit && 'true' || 'false' }}
-      - name: Install the dependencies
-        run: bun install --frozen-lockfile
+      - name: Install the dependencies and keep DuckDock's data in a scratch folder
+        run: |
+          bun install --frozen-lockfile
+          echo "DUCKDOCK_HOME=$RUNNER_TEMP/duckdock-data" >> "$GITHUB_ENV"
       - name: Give the runner user its own systemd
         if: runner.os == 'Linux'
         run: |
