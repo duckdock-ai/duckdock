@@ -233,3 +233,5 @@
 .map-state > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-state > span * { white-space: nowrap; }
 .cc-bar .map-detail, .cc-bar .map-keys { flex: none; }
+.map-card.below { width: min(420px, calc(100% - 96px)); max-height: 44%; }
+.react-flow:has(.map-card.below) .react-flow__minimap { display: none; }

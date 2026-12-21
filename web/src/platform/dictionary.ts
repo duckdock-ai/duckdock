@@ -1369,6 +1369,7 @@ export interface Dict {
     mapRebuild: string;
     mapFind: string;
     mapFound: (n: number) => string;
+    mapFoundMore: (n: number) => string;
     mapNoMatch: string;
     mapFoundHere: (n: number) => string;
     mapGroups: string;

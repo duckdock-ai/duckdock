@@ -741,7 +741,7 @@ const en: Dict = {
     lineMutual: 'use each other', lineOut: 'the picked one uses', lineInto: 'use the picked one', lineThick: 'thicker means more uses',
     mapAt: (head) => `Map of the base branch at ${head}`, mapFresh: 'up to date', mapBehind: (n) => `the base branch moved ${counted('en', n, { one: 'commit', other: 'commits' })} ahead`,
     mapBuilding: (percent) => `building · ${percent}%`, mapStarting: 'building', mapPartial: (n) => `${counted('en', n, { one: 'file', other: 'files' })} not read`, mapFailed: (reason, head) => `could not update: ${reason}. Showing ${head}`, mapRebuild: 'Rebuild',
-    mapFind: 'Find in the map', mapFound: (n) => `${n} found`, mapNoMatch: 'No matches', mapFoundHere: (n) => `${n} found here`, mapGroups: 'Groups', mapRootGroup: 'top folder', chipsLess: 'Fewer', mapLines: 'Lines',
+    mapFind: 'Find in the map', mapFound: (n) => `${n} found`, mapFoundMore: (n) => `${n}+ found`, mapNoMatch: 'No matches', mapFoundHere: (n) => `${n} found here`, mapGroups: 'Groups', mapRootGroup: 'top folder', chipsLess: 'Fewer', mapLines: 'Lines',
     cardUsedBy: (n) => `Used by ${n}`, cardUses: (n) => `Uses ${n}`, cardTests: 'Tests that reach it', cardChanged: (commit, subject) => `Last change ${commit}: ${subject}`, cardInto: 'Called from', cardOutOf: 'Calls into',
     cardFiles: (files, units) => `${counted('en', files, { one: 'file', other: 'files' })} · ${counted('en', units, { one: 'declaration', other: 'declarations' })}`, cardClose: 'Close', cardReading: 'Reading…',
     mapKeysTitle: 'Keys', mapKeys: { find: 'Find in the map', clear: 'Clear the search and the pick', areas: 'Show areas', files: 'Show files', all: 'Show everything' },

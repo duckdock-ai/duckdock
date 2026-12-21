@@ -1,4 +1,4 @@
-import { Panel } from '@xyflow/react';
+import { Panel, useViewportStore } from '@xyflow/react';
 import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -12,17 +12,21 @@ export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
   { key: '1', combo: '1', act: 'areas' }, { key: '2', combo: '2', act: 'files' }, { key: '3', combo: '3', act: 'all' },
 ];
 const SHOWN_LINKS = 5;
+export const CARD_ROOM = 340;
+const EDGE_GAP = 16;
+const TYPICAL_NODE = 300;
+export const cardBeside = (width: number, node: number): boolean => width - CARD_ROOM >= node + EDGE_GAP * 2;
 const SHOWN_TESTS = 5;
 const SHOWN_AREAS = 4;
 const nameOfId = (id: string) => id.slice(id.lastIndexOf('#') + 1) || id;
 
-interface SearchProps { query: string; found: number | null; onQuery: (query: string) => void; onFirst: () => void; inputId: string }
-export function MapSearch({ query, found, onQuery, onFirst, inputId }: SearchProps) {
+interface SearchProps { query: string; found: number | null; capped: boolean; onQuery: (query: string) => void; onFirst: () => void; inputId: string }
+export function MapSearch({ query, found, capped, onQuery, onFirst, inputId }: SearchProps) {
   const t = useT();
   return (
     <div className="map-search">
       <TextInput label={t.review.mapFind} isLabelHidden size="sm" type="search" startIcon="search" hasClear placeholder={t.review.mapFind} value={query} onChange={onQuery} onEnter={onFirst} containerClassName="map-search-field" controlClassName="map-search-control" htmlName={inputId} />
-      {query.trim() && found !== null && <Text type="supporting" color="secondary">{found ? t.review.mapFound(found) : t.review.mapNoMatch}</Text>}
+      {query.trim() && found !== null && <Text type="supporting" color="secondary">{!found ? t.review.mapNoMatch : capped ? t.review.mapFoundMore(found) : t.review.mapFound(found)}</Text>}
     </div>
   );
 }
@@ -86,8 +90,10 @@ function AreaFacts({ card, words }: { card: AreaCard; words: AreaWords }) {
 
 export function PickedCard({ card, words, onShow, onClose }: { card: Explained | AreaCard | null; words: AreaWords; onShow: (id: string) => void; onClose: () => void }) {
   const t = useT();
+  const width = useViewportStore((state) => state.width);
+  const beside = cardBeside(width, TYPICAL_NODE);
   return (
-    <Panel position="top-right" className="map-card">
+    <Panel position={beside ? 'top-right' : 'bottom-right'} className={`map-card${beside ? '' : ' below'}`}>
       <button type="button" className="map-card-close" aria-label={t.review.cardClose} title={t.review.cardClose} onClick={onClose}>×</button>
       {!card && <Text type="supporting" color="secondary">{t.review.cardReading}</Text>}
       {card && (isAreaCard(card) ? <AreaFacts card={card} words={words} /> : <NodeCard card={card} onShow={onShow} />)}

@@ -9,7 +9,7 @@ import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
 import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
-import { GroupChips, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type MapAct } from './mapTools';
+import { cardBeside, CARD_ROOM, GroupChips, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type MapAct } from './mapTools';
 import { areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type MapHit, type Picked } from './projectMap';
 
 export const AREA = 'area:';
@@ -36,7 +36,7 @@ const WHOLE_FROM = 0.3;
 const AIM_MS = 350;
 const AIM_IN = { x: 420, y: 240 };
 const FIT = { padding: 0.2, min: 0.45, max: 1 };
-const CARD_ROOM = 340;
+const ABOVE_CARD = 0.28;
 const WEIGHT = { some: 5, many: 20 };
 const LINK = '→';
 const PILE: Size = { width: CARD.narrow, height: CARD.head + CARD.line * 2 + CARD.foot };
@@ -199,7 +199,9 @@ function Aim({ laid, id }: { laid: Laid; id: string | null }) {
     aimed.current = `${id} ${laid.width} ${laid.height}`;
     const zoom = Math.max(flow.getZoom(), READABLE);
     const centre = { x: box.x + Math.min(box.width / 2, AIM_IN.x), y: box.y + Math.min(box.height / 2, AIM_IN.y) };
-    void flow.setViewport({ x: Math.max(width - CARD_ROOM, width / 2) / 2 - centre.x * zoom, y: height / 2 - centre.y * zoom, zoom }, { duration: AIM_MS });
+    const beside = cardBeside(width, Math.min(box.width, AIM_IN.x * 2) * zoom);
+    const at = beside ? { x: (width - CARD_ROOM) / 2, y: height / 2 } : { x: width / 2, y: height * ABOVE_CARD };
+    void flow.setViewport({ x: at.x - centre.x * zoom, y: at.y - centre.y * zoom, zoom }, { duration: AIM_MS });
   }, [flow, laid, id, width, height]);
   return null;
 }
@@ -285,7 +287,8 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView }: {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
-  const hits = useMapSearch(projectId, query);
+  const searched = useMapSearch(projectId, query);
+  const hits = searched?.hits ?? null;
   const found = useMemo(() => foundCounts(hits, index, view.opened), [hits, index, view.opened]);
   const groups = useMemo(() => [...new Set([...index.areas.values()].map((area) => area.group))].sort(), [index]);
   const keep = useMemo(() => {
@@ -319,7 +322,7 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView }: {
         legend={<GroupChips groups={groups} focus={group} onFocus={setGroup} words={words} />}
         tools={(
           <>
-            <MapSearch query={query} found={hits ? hits.length : null} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputId={SEARCH_INPUT} />
+            <MapSearch query={query} found={hits ? hits.length : null} capped={(searched?.more ?? 0) > 0} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputId={SEARCH_INPUT} />
             <span className="map-detail"><SegmentedControl label={t.review.detail} size="sm" value={detailOf(index, view.opened)} onChange={(value) => { if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
               <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
               <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />

@@ -5,6 +5,7 @@ import { pluginFileRoutes } from './routes/pluginFiles.js';
 import { CHAT_EFFORT } from './platform/effort.shared.js';
 const ARCHIVE_SWEEP_MS = 3_600_000;
 const MAP_SEARCH_SHOWN = 30;
+const MAP_SEARCH_BUDGET = 6000;
 import { shownServiceConnections } from './services/serviceCommands.js';
 import { viewerOf } from './services/connectionOwner.js';
 import { products, services } from './services/serviceRegistry.js';
@@ -208,7 +209,7 @@ app.get('/api/tasks/:id/change-map', (c) => command(c, taskChangeMap, { task_id:
 app.get('/api/projects/:id/code-graph', (c) => command(c, projectCodeWhole, { project_id: c.req.param('id') }));
 app.get('/api/projects/:id/map/status', (c) => command(c, mapStatus, { project_id: c.req.param('id') }));
 app.post('/api/projects/:id/map/build', (c) => command(c, mapBuild, { project_id: c.req.param('id') }));
-app.get('/api/projects/:id/map/search', (c) => command(c, mapSearch, { project_id: c.req.param('id'), query: c.req.query('q') ?? '', limit: MAP_SEARCH_SHOWN }));
+app.get('/api/projects/:id/map/search', (c) => command(c, mapSearch, { project_id: c.req.param('id'), query: c.req.query('q') ?? '', limit: MAP_SEARCH_SHOWN, budget: MAP_SEARCH_BUDGET, strong: true }));
 app.get('/api/projects/:id/map/explain', (c) => command(c, mapExplain, { project_id: c.req.param('id'), node: c.req.query('node') ?? '' }));
 app.get('/api/projects/:id/map/area', (c) => command(c, mapArea, { project_id: c.req.param('id'), area: c.req.query('area') ?? '' }));
 app.get('/api/projects/:id/charts', (c) => command(c, modelCharts, { project_id: c.req.param('id') }));

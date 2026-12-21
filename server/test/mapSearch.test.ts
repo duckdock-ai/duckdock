@@ -85,3 +85,15 @@ test('type tests in test-d folders also come after the code', async () => {
   const found = await run(mapSearch, { project_id: project.id, query: 'save order' }, operator);
   expect(found.hits.findIndex((hit) => hit.id.startsWith('test-d/'))).toBeGreaterThan(found.hits.findIndex((hit) => hit.id === 'src/db/store.ts#saveOrder'));
 });
+
+test('a count of strong matches gives one for a unique name and says more only when the list is capped', async () => {
+  const unique = await run(mapSearch, { project_id: project.id, query: 'itemNumber7', limit: 30, strong: true }, operator);
+  expect(unique.hits.map((hit) => hit.id)).toEqual(['src/many/item7.ts#itemNumber7']);
+  expect(unique.more).toBe(0);
+  const shared = await run(mapSearch, { project_id: project.id, query: 'itemNumber', limit: 30, strong: true }, operator);
+  expect(shared.hits).toHaveLength(30);
+  expect(shared.more).toBe(0);
+  const capped = await run(mapSearch, { project_id: project.id, query: 'itemNumber', limit: 5, strong: true }, operator);
+  expect(capped.hits).toHaveLength(5);
+  expect(capped.more).toBe(25);
+});

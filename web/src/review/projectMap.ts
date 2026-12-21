@@ -32,19 +32,20 @@ export function useMapStatus(projectId: string): { status: MapStatus | null; reb
   return { status: got?.of === projectId ? got.status : null, rebuild };
 }
 
-export function useMapSearch(projectId: string, query: string): MapHit[] | null {
-  const [got, setGot] = useState<{ of: string; hits: MapHit[] } | null>(null);
+export interface MapFound { hits: MapHit[]; more: number }
+export function useMapSearch(projectId: string, query: string): MapFound | null {
+  const [got, setGot] = useState<{ of: string; found: MapFound } | null>(null);
   const asked = query.trim();
   useEffect(() => {
     if (!asked) return undefined;
     let current = true;
     const due = setTimeout(() => {
-      api<{ hits: MapHit[] }>(`/projects/${projectId}/map/search?q=${encodeURIComponent(asked)}`).then((found) => { if (current) setGot({ of: `${projectId} ${asked}`, hits: found.hits }); }).catch(() => { if (current) setGot({ of: `${projectId} ${asked}`, hits: [] }); });
+      api<MapFound>(`/projects/${projectId}/map/search?q=${encodeURIComponent(asked)}`).then((found) => { if (current) setGot({ of: `${projectId} ${asked}`, found: { hits: found.hits, more: found.more } }); }).catch(() => { if (current) setGot({ of: `${projectId} ${asked}`, found: { hits: [], more: 0 } }); });
     }, SEARCH_SETTLE_MS);
     return () => { current = false; clearTimeout(due); };
   }, [projectId, asked]);
   if (!asked) return null;
-  return got?.of === `${projectId} ${asked}` ? got.hits : null;
+  return got?.of === `${projectId} ${asked}` ? got.found : null;
 }
 
 export type Picked = { kind: 'node'; node: string } | { kind: 'area'; area: string };

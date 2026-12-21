@@ -2951,7 +2951,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. Ask it before searching text to find where code lives.",
+      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. \`strong: true\` keeps only exact and prefix matches and close ones, for counting. Ask it before searching text to find where code lives.",
       "effect": null,
       "input": {
         "properties": {
@@ -2987,6 +2987,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maxLength": 200,
             "minLength": 1,
             "type": "string",
+          },
+          "strong": {
+            "default": false,
+            "type": "boolean",
           },
         },
         "required": [
@@ -4218,7 +4222,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. Ask it before searching text to find where code lives.",
+      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. \`strong: true\` keeps only exact and prefix matches and close ones, for counting. Ask it before searching text to find where code lives.",
       "effect": null,
       "input": {
         "properties": {
@@ -4254,6 +4258,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maxLength": 200,
             "minLength": 1,
             "type": "string",
+          },
+          "strong": {
+            "default": false,
+            "type": "boolean",
           },
         },
         "required": [
