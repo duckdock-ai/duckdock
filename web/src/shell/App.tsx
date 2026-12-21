@@ -1,6 +1,6 @@
 import { Activity, StatusLine, WorkingDucks } from './StatusLine';
 import type { LocalJob } from '../../../server/src/local/local.shared';
-import { LOCAL_JOB_CHANGED, LOCAL_SERVER_CHANGED } from '../settings/LocalModels';
+import { LOCAL_JOB_CHANGED, LOCAL_SERVER_CHANGED } from '../settings/localHooks';
 import '../tasks/Release';
 import '../flows/Triggers';
 import '../flows/Webhooks';

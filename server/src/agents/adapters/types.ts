@@ -1,6 +1,6 @@
 import type { Measured } from './contextUsage.js';
 import type { RulesGiven } from './projectRules.js';
-import type { SkillRef } from './codexTools.js';
+import type { PluginParts } from './pluginParts.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
 import type { ModelErrorKind } from './duckdock/transcript.js';
@@ -92,7 +92,7 @@ export interface RunSpec {
   localPorts?: () => number[];
   plugins?: string[];
   pluginConfigs?: Record<string, { options: Record<string, unknown> }>;
-  pluginParts?: { skills: SkillRef[]; mcp: Record<string, ToolSpec> };
+  pluginParts?: PluginParts;
 }
 
 export interface LocalReach { any: boolean; ports: number[]; never: number[]; sockets: string[] }

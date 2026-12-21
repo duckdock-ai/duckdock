@@ -4,7 +4,7 @@ import { define } from '../platform/command.js';
 import { machineFacts, type MachineFacts } from '../platform/machine.js';
 import { downloadBytes, LOCAL_CATALOG } from './catalog.js';
 import { budgetOf, fitOf, weightsBytes } from './fit.js';
-import type { LocalCatalog, LocalMachine } from './local.shared.js';
+import { SPEEDS, type LocalCatalog, type LocalMachine, type LocalModelRow } from './local.shared.js';
 import { isDownloaded } from './models.js';
 import { recommendedEntry, speedOf } from './recommend.js';
 
@@ -13,14 +13,20 @@ const MACHINE_KEY = 'this';
 const facts = cache<MachineFacts>({ name: 'local.machine', ttlMs: MACHINE_TTL_MS, maxEntries: 1 });
 const readFacts = () => facts.load(MACHINE_KEY, machineFacts);
 
+const fitsRank = (row: LocalModelRow) => (row.verdict === 'none' ? 1 : 0);
+export function byFitThenSpeedThenQuality(a: { quality: number; row: LocalModelRow }, b: { quality: number; row: LocalModelRow }): number {
+  const bySpeed = fitsRank(a.row) === 0 ? SPEEDS.indexOf(a.row.speed) - SPEEDS.indexOf(b.row.speed) : 0;
+  return fitsRank(a.row) - fitsRank(b.row) || bySpeed || b.quality - a.quality;
+}
+
 export function localCatalog(found: MachineFacts, downloaded: ReadonlySet<string> = new Set()): LocalCatalog {
   const { budget, machine } = budgetOf(found);
   const pick = recommendedEntry(LOCAL_CATALOG, budget);
-  const models = LOCAL_CATALOG.map((entry) => {
+  const rows = LOCAL_CATALOG.map((entry) => {
     const fit = fitOf(entry, budget);
-    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, license_url: entry.license_url, license_open: entry.license_open, quant: entry.quant, download_bytes: downloadBytes(entry), weights_bytes: weightsBytes(entry, budget), speed: speedOf(entry, budget, fit), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null, downloaded: downloaded.has(entry.id) };
+    return { quality: entry.quality, row: { id: entry.id, name: entry.name, description: entry.description, license: entry.license, license_url: entry.license_url, license_open: entry.license_open, quant: entry.quant, download_bytes: downloadBytes(entry), weights_bytes: weightsBytes(entry, budget), speed: speedOf(entry, budget, fit), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null, downloaded: downloaded.has(entry.id) } };
   });
-  return { machine, models, recommended: pick?.entry.id ?? null };
+  return { machine, models: rows.sort(byFitThenSpeedThenQuality).map((one) => one.row), recommended: pick?.entry.id ?? null };
 }
 
 export const localMachine = define({
