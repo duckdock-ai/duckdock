@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createProject, createTask, getProject, getTask, listEvents, setTask, updateProject, type Task } from '../src/db.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
@@ -71,4 +72,22 @@ test('clean up removes every finished copy now and keeps uncommitted work as a s
   expect(cleaned.bytes).toBe(left.bytes);
   expect((await run(projectCopies, { project_id: project.id }, operator)).copies).toEqual([]);
   expect((await listSnapshots(project)).map((one) => one.title)).toContain('Finished with loose changes');
+});
+
+test('a task reopened while the sweep works keeps its copy, and a copy whose state git cannot read stays', async () => {
+  updateProject(project.id, { copy_days: KEEP_DAYS });
+  const later = Date.now() + (KEEP_DAYS + 1) * DAY_MS;
+  const first = await finishedTask('Swept first', false);
+  const reopened = await finishedTask('Reopened during the sweep', false);
+  const unreadable = await finishedTask('State unreadable', false);
+  const index = execFileSync('git', ['-C', unreadable.worktree, 'rev-parse', '--git-path', 'index'], { encoding: 'utf8' }).trim();
+  writeFileSync(isAbsolute(index) ? index : join(unreadable.worktree, index), 'not an index');
+  const sweeping = removeFinishedCopies(later);
+  setTask(reopened.id, { status: 'ready' });
+  await sweeping;
+  expect(existsSync(first.worktree)).toBe(false);
+  expect(existsSync(reopened.worktree)).toBe(true);
+  expect(getTask(reopened.id)?.worktree).toBe(reopened.worktree);
+  expect(existsSync(unreadable.worktree)).toBe(true);
+  expect(getTask(unreadable.id)?.worktree).toBe(unreadable.worktree);
 });
