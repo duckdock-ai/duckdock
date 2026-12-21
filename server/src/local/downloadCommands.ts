@@ -3,7 +3,7 @@ import { CommandError, define, mayManage, type Actor } from '../platform/command
 import { m } from '../platform/i18n.js';
 import { machineFacts, nvidiaDriver } from '../platform/machine.js';
 import { LOCAL_CATALOG, type CatalogEntry } from './catalog.js';
-import { download, dropPartials } from './download.js';
+import { download, dropPartials, type Source } from './download.js';
 import { chooseBackends, currentTarget, ENGINE_LOCK, engineSources, installedEngine, installEngine, type Skipped } from './engine.js';
 import { activeJob, listJobs, pauseJob, registerRunner, removeJob, resumeJob, startJob, type JobControl } from './jobs.js';
 import { BACKENDS, type Backend, type LocalJob } from './local.shared.js';
@@ -111,6 +111,12 @@ export const localJobResume = define({
   },
 });
 
+export const partialSourcesOf = (job: Pick<LocalJob, 'kind' | 'target'>): Source[] => {
+  if (job.kind === 'engine') return isBackend(job.target) ? engineSources(job.target) : [];
+  const entry = LOCAL_CATALOG.find((one) => one.id === job.target);
+  return entry ? modelSources(entry) : [];
+};
+
 export const localJobCancel = define({
   name: 'local.job_cancel',
   effect: 'destructive',
@@ -118,9 +124,7 @@ export const localJobCancel = define({
   input: jobInput,
   run: async ({ id }, actor) => {
     manage(actor);
-    const job = found(await removeJob(id));
-    const sources = job.kind === 'model' ? modelSources(entryOf(job.target)) : isBackend(job.target) ? engineSources(job.target) : [];
-    await dropPartials(sources, partialsDir());
+    await dropPartials(partialSourcesOf(found(await removeJob(id))), partialsDir());
     return { ok: true };
   },
 });
