@@ -165,3 +165,21 @@ test('ranges merge, gaps are what is left, and work splits across connections', 
   expect(missing(10, [[2, 4], [6, 8]])).toEqual([[0, 2], [4, 6], [8, 10]]);
   expect(split([[0, 10]], 3).map(([a, b]) => b - a).reduce((x, y) => x + y)).toBe(10);
 });
+
+const HASH_ROUNDS = 1000;
+const HASH_FILE_BYTES = 16_777_216;
+const ROUND_DEADLINE_MS = 2_000;
+const MANY_HASHES_MS = 120_000;
+test('hashing finishes every time: a thousand rounds over the same file, none stalls', async () => {
+  const { sha256Of } = await import('../src/local/download.js');
+  const folder = mkdtempSync(join(tmpdir(), 'dd-hash-'));
+  const path = join(folder, 'random.bin');
+  const bytes = Buffer.alloc(HASH_FILE_BYTES);
+  for (let at = 0; at < bytes.length; at += 4) bytes.writeUInt32LE((at * 2_654_435_761) >>> 0, at);
+  writeFileSync(path, bytes);
+  const expected = createHash('sha256').update(bytes).digest('hex');
+  const stalled = (): Promise<string> => Bun.sleep(ROUND_DEADLINE_MS).then(() => 'stalled');
+  try {
+    for (let round = 0; round < HASH_ROUNDS; round++) expect(await Promise.race([sha256Of(path), stalled()])).toBe(expected);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}, MANY_HASHES_MS);
