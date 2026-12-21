@@ -949,6 +949,7 @@ const en: Dict = {
     addProject: 'Add project',
   },
   moves: {
+    more: 'More', less: 'Less',
     dock: 'DuckDock', lead: 'Lead agent', leadFor: (person) => `Lead agent for ${person}`, you: 'You', noMerge: 'no merge', notMerged: 'not merged', closedHow: 'To merge the changes, move the task to Queued: the agent goes on and it reaches your step again.',
     agentsMove: 'Agents move tasks here', agentsMoveHint: 'DuckDock places a task here when its step starts',
     doneSkips: (branch) => `The task becomes done, but its changes do not reach the base branch: they stay on the branch ${branch}. To merge them, accept the task at your step.`, doneSkipsConfirm: 'Finish without merging',
@@ -1471,7 +1472,7 @@ const en: Dict = {
     undo: 'Undo', undoConfirm: (base) => `Take the changes of this task out of ${base}? A commit of its own brings everything back to how it was before the task.`,
     undoneTitle: (base) => `The changes are undone in ${base}`, undoneHow: 'The branch of the task is kept: the work can go on as a new task.',
     catchUp: 'Catch up', catchUpHint: 'The lead agent checks whether this work is still needed: drops the task if not, or refreshes it and writes where it is now.', catchUpAsk: 'Catch me up on this task.', catchUpTitle: 'Where it is now',
-    tabOverview: 'Overview', props: 'Properties', propsHide: 'Hide the task properties', propsShow: 'Show the task properties',
+    tabOverview: 'Overview', tabsMore: 'More', props: 'Properties', propsHide: 'Hide the task properties', propsShow: 'Show the task properties',
     tabChat: 'Chat and events',
     glanceLines: (added: number, removed: number) => `+${added} −${removed}`,
     nowWorking: (agent: string, step: string) => `${agent} is working on the step "${step}"`,

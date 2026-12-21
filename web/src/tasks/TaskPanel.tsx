@@ -7,7 +7,7 @@ import { BranchFact } from './BranchFact';
 import { AddLine } from './AddLine';
 import { TaskSpend } from '../projects/Spend';
 import { TaskOutcome } from './TaskOutcome';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
@@ -24,7 +24,7 @@ import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
 import { NowBar } from './NowBar';
 import { FirstBrief, firstBrief } from './TaskBrief';
-import { GlanceMore, useGlance } from './TaskGlance';
+import { GlanceMore, useGlance, useGlanceText } from './TaskGlance';
 import { neighbour } from './shownTasks';
 import { NavIcon } from '../platform/icons';
 import { RunStrip, RunView } from './RunView';
@@ -50,7 +50,7 @@ import { inheritedSkills, WorkPlace } from './TaskContext';
 import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
 import { catchUpItem, CatchUpNote } from './CatchUp';
 import { Kbd } from '@astryxdesign/core/Kbd';
-import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
@@ -405,22 +405,53 @@ function PluginTabBody({ tab, task, project }: Pick<Props, 'task' | 'project'> &
   return <PluginGuard plugin={entry.plugin}><Shown task={task} project={project} /></PluginGuard>;
 }
 
-function TaskTabs({ task, tab, onTab, proposed, shots }: { task: Task; tab: string; onTab: (tab: string) => void; proposed: number; shots: number }) {
+const NARROW_TABS_PX = 720;
+const FIRST_TABS = [OVERVIEW, THREAD_TAB, 'report', 'run'];
+interface TabEntry { value: string; label: string; more: string }
+
+function useNarrow(ref: RefObject<HTMLElement | null>, below: number): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const watch = new ResizeObserver(([entry]) => { if (entry) setNarrow(entry.contentRect.width < below); });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [ref, below]);
+  return narrow;
+}
+
+function useTabEntries({ task, tab, proposed, shots }: { task: Task; tab: string; proposed: number; shots: number }): TabEntry[] {
   const t = useT();
   const extra = useSlot(TASK_TAB_SLOT);
-  const places = useGlance(task);
+  const more = useGlanceText(useGlance(task));
+  return [
+    { value: OVERVIEW, label: t.task.tabOverview, more: '' },
+    { value: THREAD_TAB, label: t.task.tabChat, more: '' },
+    { value: 'report', label: t.report.tab, more: more('report') },
+    { value: DIFF_TAB, label: t.task.tabDiff, more: more('diff') },
+    { value: 'run', label: t.task.tabRun, more: more('run') },
+    { value: 'diagrams', label: t.diagram.tab, more: more('diagrams') },
+    ...(proposed > 0 || tab === 'knowledge' ? [{ value: 'knowledge', label: t.proposals.tab(proposed), more: '' }] : []),
+    ...(shots > 0 ? [{ value: 'shots', label: t.task.tabShots(shots), more: '' }] : []),
+    ...extra.map((entry) => ({ value: pluginTab(entry.plugin), label: entry.options.label ?? entry.plugin, more: '' })),
+  ];
+}
+
+function TaskTabs({ task, tab, onTab, proposed, shots }: { task: Task; tab: string; onTab: (tab: string) => void; proposed: number; shots: number }) {
+  const t = useT();
+  const strip = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(strip, NARROW_TABS_PX);
+  const entries = useTabEntries({ task, tab, proposed, shots });
+  const shown = narrow ? entries.filter((entry) => FIRST_TABS.includes(entry.value) || entry.value === tab) : entries;
+  const folded = entries.filter((entry) => !shown.includes(entry));
   return (
-    <TabList value={tab} onChange={onTab} hasDivider>
-      <Tab value={OVERVIEW} label={t.task.tabOverview} />
-      <Tab value={THREAD_TAB} label={t.task.tabChat} />
-      <Tab value="report" label={t.report.tab} endContent={<GlanceMore places={places} tab="report" />} />
-      <Tab value={DIFF_TAB} label={t.task.tabDiff} endContent={<GlanceMore places={places} tab="diff" />} />
-      <Tab value="run" label={t.task.tabRun} endContent={<GlanceMore places={places} tab="run" />} />
-      <Tab value="diagrams" label={t.diagram.tab} endContent={<GlanceMore places={places} tab="diagrams" />} />
-      {(proposed > 0 || tab === 'knowledge') && <Tab value="knowledge" label={t.proposals.tab(proposed)} />}
-      {shots > 0 && <Tab value="shots" label={t.task.tabShots(shots)} />}
-      {extra.map((entry) => <Tab key={entry.plugin} value={pluginTab(entry.plugin)} label={entry.options.label ?? entry.plugin} />)}
-    </TabList>
+    <div className="task-tab-strip" ref={strip}>
+      <TabList value={tab} onChange={onTab} hasDivider>
+        {shown.map((entry) => <Tab key={entry.value} value={entry.value} label={entry.label} endContent={narrow ? undefined : <GlanceMore text={entry.more} />} />)}
+      </TabList>
+      {folded.length > 0 && <DropdownMenu button={{ label: t.task.tabsMore, variant: 'ghost', size: 'sm' }} alignment="end" items={folded.map((entry) => ({ label: entry.label, ...(entry.more ? { description: entry.more } : {}), onClick: () => onTab(entry.value) }))} />}
+    </div>
   );
 }
 

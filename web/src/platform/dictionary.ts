@@ -1627,6 +1627,8 @@ export interface Dict {
     addProject: string;
   };
   moves: {
+    more: string;
+    less: string;
     dock: string;
     lead: string;
     leadFor: (person: string) => string;
@@ -2656,6 +2658,7 @@ export interface Dict {
     catchUpAsk: string;
     catchUpTitle: string;
     tabOverview: string;
+    tabsMore: string;
     props: string;
     propsHide: string;
     propsShow: string;
