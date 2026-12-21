@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NO_KEY, open } from './connections.js';
-import { sdkApi, type Reached } from './sdkApi.js';
+import { SERVICE_ANSWER_TOKENS, sdkApi, type Reached } from './sdkApi.js';
 import { anthropicTurn, imageParam } from './anthropicTurn.js';
 import type { ModelPlace } from './modelLimits.js';
 import { modelPort } from './modelPort.js';
@@ -8,7 +8,6 @@ import { providerAt } from './modelCatalog.js';
 import { captureFor } from './requestCapture.js';
 import { anthropicSearch } from './webSearch.js';
 
-const MAX_ANSWER_TOKENS = 16_000;
 
 function clientOf(connection: Reached): Anthropic | null {
   const secret = connection.secret ? open(connection.secret) : '';
@@ -26,7 +25,7 @@ export const anthropicApi = sdkApi<Anthropic>({
   },
   ask: async (client, { system, prompt, images = [] }, model) => {
     const content = images.length ? [...images.flatMap((p) => imageParam(p.type, p.data)), { type: 'text' as const, text: prompt }] : prompt;
-    const response = await client.messages.create({ model, max_tokens: MAX_ANSWER_TOKENS, system, messages: [{ role: 'user', content }] });
+    const response = await client.messages.create({ model, max_tokens: SERVICE_ANSWER_TOKENS, system, messages: [{ role: 'user', content }] });
     if (response.stop_reason === 'refusal') throw new Error(response.stop_details?.explanation ?? 'refusal');
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
     const usage = response.usage;

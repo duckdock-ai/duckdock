@@ -62,6 +62,7 @@ export interface RunSpec {
   model: string;
   effort?: Effort;
   maxTurns: number;
+  maxOutput?: number;
   sessionId: string | null;
   resumeAt?: string | null;
   fork?: boolean;

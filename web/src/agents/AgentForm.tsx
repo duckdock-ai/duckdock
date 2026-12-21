@@ -5,10 +5,11 @@ import { effortOf } from '../../../server/src/platform/effort.shared';
 import { accountName } from '../platform/ModelPick';
 import { AgentModelFields, EngineRow, EnginesMissing } from './AgentEngine';
 import { SaveBar, SettingDisclosure, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Blob, BlobPicker, LeadRow, lookOf } from './Blob';
 import { AgentScore } from './AgentScore';
 import { KnowledgeEditor, type Mentions } from '../knowledge/KnowledgeEditor';
+import type { EditorHandle } from '../knowledge/typedText';
 import { parseSkills, useOfferedSkills } from '../platform/SkillPicker';
 import { ask } from '../platform/confirm';
 import { Button } from '@astryxdesign/core/Button';
@@ -164,7 +165,7 @@ function NewerPrompt({ agent, prompt, onTaken, notify }: { agent: Agent | null; 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const partTitle = (t: Dict, part: Part): string => t.agents.parts[part].title;
 
-interface Shared { form: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void; setForm: (change: (f: Form) => Form) => void; agent: Agent | null; props: Props; setTyping: (on: boolean) => void }
+interface Shared { form: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void; setForm: (change: (f: Form) => Form) => void; agent: Agent | null; props: Props; typedPrompt: RefObject<EditorHandle | null> }
 
 const ABOVE = 'above';
 const READ_ONLY = 'read';
@@ -229,7 +230,7 @@ function AgentHome({ shared, open, access, onAccess }: { shared: Shared; open: (
 
 function PartBody({ part, shared }: { part: Part; shared: Shared }) {
   const t = useT();
-  const { form, set, setForm, agent, props, setTyping } = shared;
+  const { form, set, setForm, agent, props, typedPrompt } = shared;
   const { state } = props;
   const leads: Partial<Record<Part, string>> = { rules: t.agents.rulesDescription, model: t.agents.modelLead, skills: t.skills.agentHint };
   const lead = leads[part];
@@ -244,7 +245,7 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
       <>
         <NewerPrompt agent={agent} prompt={form.prompt} onTaken={(prompt) => set('prompt', prompt)} notify={props.notify} />
         <SettingGroup>
-          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} notify={props.notify} value={form.prompt} onChange={(v) => set('prompt', v)} onDirty={setTyping} /></div>
+          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} notify={props.notify} value={form.prompt} onChange={(v) => set('prompt', v)} handle={typedPrompt} /></div>
         </SettingGroup>
         <Text type="supporting" color="secondary">{t.agents.rulesGiven}</Text>
       </>
@@ -339,7 +340,7 @@ export function AgentForm(props: Props) {
   const [form, setFormValue] = useState<Form>(agent ?? blank);
   const [started, setStarted] = useState(!!agent || !!draft);
   const [part, setPart] = useState<Part | null>(null);
-  const [typing, setTyping] = useState(false);
+  const typedPrompt = useRef<EditorHandle>(null);
   const setForm = setFormValue;
   useAgentDraft(draft, setForm, setPart, t);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setFormValue((f) => ({ ...f, [k]: v }));
@@ -349,7 +350,7 @@ export function AgentForm(props: Props) {
   const dirty = !agent || FORM_KEYS.some((key) => form[key] !== agent[key]) || shownAccess !== accessOf(agent, preset);
   const save = () => {
     const rest = draft ? Object.entries(finishedValues(draft.fill, draft.item.input)).reduce<Partial<Form>>((all, [key, value]) => ({ ...all, ...formValue(key, value) }), {}) : {};
-    const sent = { ...form, ...rest, read_only: shownAccess === READ_ONLY ? 1 : 0 };
+    const sent = { ...form, prompt: typedPrompt.current?.flush() ?? form.prompt, ...rest, read_only: shownAccess === READ_ONLY ? 1 : 0 };
     const wanted = shownAccess === READ_ONLY || shownAccess === ABOVE ? '' : shownAccess;
     if (draft) showAllNow();
     return (agent ? api(`/agents/${agent.id}`, 'PATCH', sent).then(() => ({ ...agent, ...sent })) : api<Agent>('/agents', 'POST', sent))
@@ -359,11 +360,11 @@ export function AgentForm(props: Props) {
   const remove = async () => { if (agent && await ask(t.agents.removeConfirm(agent.name), t.common.delete)) api(`/agents/${agent.id}`, 'DELETE').then(() => onDeleted?.()).catch((e: Error) => notify(e.message)); };
 
   if (!started) return <AgentStart onAsk={onAsk} notify={notify} onMade={onSaved} onPick={(start) => { setFormValue({ ...blank, ...start }); setStarted(true); }} />;
-  const shared: Shared = { form, set, setForm, agent, props, setTyping };
+  const shared: Shared = { form, set, setForm, agent, props, typedPrompt };
   const name = form.name.trim() || t.agents.newTitle;
   const home = () => setPart(null);
   const trail: Crumb[] = [{ label: t.agents.title }, ...(part ? [{ label: name, open: home, point: backMark() }, { label: partTitle(t, part) }] : [{ label: name }])];
-  const canSave = !!form.name.trim() && !typing;
+  const canSave = !!form.name.trim();
   const actions = <AgentActions agent={agent} canSave={canSave} onSave={save} onGiveTask={onGiveTask} onRemove={onDeleted ? remove : undefined} />;
   const Frame = inDialog ? DialogFrame : PageFrame;
   return (
