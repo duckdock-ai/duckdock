@@ -12,6 +12,7 @@ import { PRIVATE_NETWORK } from '../src/flows/policy.js';
 import { startProxy } from '../src/agents/adapters/duckdock/proxy.js';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import { NETWORK_ASK } from '../src/agents/adapters/types.js';
+import { isPrivateAddress } from '../src/platform/net.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { createProject, createTask, getProject, openAsksOfTask, templateRulesOf, unaskedAsks, updateProject, type Stage, type Task } from '../src/db.js';
 
@@ -39,7 +40,12 @@ const NON_PUBLIC = [
   ['TEST-NET-1', '192.0.2.10:80'], ['TEST-NET-2', '198.51.100.7:80'], ['TEST-NET-3', '203.0.113.9:80'], ['benchmarking', '198.18.0.1:80'], ['protocol assignments', '192.0.0.8:80'],
   ['IPv6 loopback', '[::1]:80'], ['IPv6 unique local', '[fd00::1]:443'], ['IPv6 link-local', '[fe80::1]:443'], ['IPv6 unspecified', '[::]:80'], ['IPv6 multicast', '[ff02::1]:80'],
   ['IPv4-mapped private', '[::ffff:10.0.0.1]:80'], ['IPv4-mapped metadata', '[::ffff:169.254.169.254]:80'], ['IPv4-mapped CGNAT', '[::ffff:100.64.0.1]:80'],
+  ['IPv4-compatible metadata', '[::a9fe:a9fe]:80'], ['NAT64 metadata', '[64:ff9b::a9fe:a9fe]:80'], ['6to4 metadata', '[2002:a9fe:a9fe::1]:80'], ['IPv6 site-local', '[fec0::1]:80'],
 ] as const;
+
+test('an IPv6 address that carries a public IPv4 address stays public', () => {
+  for (const address of ['64:ff9b::808:808', '2002:808:808::1', '2606:4700::1111']) expect({ address, inside: isPrivateAddress(address) }).toEqual({ address, inside: false });
+});
 
 test('under Auto a command reaches a public host without a question, and the host is in the record of what ran without asking', async () => {
   const { task, guard } = guarded('auto');

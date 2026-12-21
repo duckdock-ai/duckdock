@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Auto closes the private network in every IPv6 spelling.** An IPv6 address that carries a private IPv4 address
+  in the IPv4-compatible, NAT64 or 6to4 form, or one in the old site-local range, counted as public. These are now
+  refused like the IPv4 address inside them.
 - **Research that moved to the agent's model stays there after a restart.** DuckDock kept that choice only in memory, so
   after a restart the task went back to the small model. It now reads the choice from the task's history. When the
   small model cannot be checked, the task's history says why the research ran on the agent's own model.
