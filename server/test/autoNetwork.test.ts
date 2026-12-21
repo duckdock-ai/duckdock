@@ -94,6 +94,14 @@ test('a project whose Auto rules were stored before this change gets the current
   expect(now.sort()).toEqual([[PRIVATE_NETWORK, 'deny'], ['*', 'allow']].sort());
 });
 
+test('a project whose read-only rules were stored before a flag was added to them gets the current rules at start', () => {
+  const old = createProject({ name: 'Old ask', repo_path: copy, base_branch: 'main', slots: 1 });
+  const loose = templateRules('ask').map((rule) => (rule.match && 'programs' in rule.match && rule.match.programs.includes('sort') ? { ...rule, match: { programs: ['sort'] } } : rule));
+  replaceTemplateRules({ scope: 'project', id: old.id }, 'ask', loose, 'test');
+  seedTemplates('test');
+  expect(templateRulesOf('project', old.id).find((rule) => rule.pattern === 'sort')?.match).toContain('--compress-program');
+});
+
 test('a Claude Code sandbox opens the system trust store only where the preset already lets the shell reach the public internet', () => {
   const opened: Record<string, string[] | undefined> = {};
   for (const preset of ['auto', 'full', 'ask', 'read'] as const) {

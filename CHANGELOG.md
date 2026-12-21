@@ -7,6 +7,11 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
+  `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
+  `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
+  They now ask; plain settings such as `LANG=C` and wrappers such as `timeout 5 rg foo` still pass. `less` and `more`
+  are no longer on the read-only list, since they can start a shell.
 - **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
   into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
   Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask

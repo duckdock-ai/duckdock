@@ -1,8 +1,8 @@
 import { homedir } from 'node:os';
 import { posix } from 'node:path';
-import { baseName, GLOB_MARK, programsAt, SHORT_OPTIONS, systemPath, WILDCARD_ONLY } from './commandFloor.js';
+import { baseName, GLOB_MARK, programsAt, systemPath, WILDCARD_ONLY } from './commandFloor.js';
 import { opaqueCommand } from './commandKinds.js';
-import { callAt, hasSubstitution, homeExpanded, scriptsOf, siteOf, strippedCall, walk, type Site } from './shellCalls.js';
+import { callAt, hasSubstitution, homeExpanded, scriptsOf, siteOf, strippedCall, walk, type Call, type Site } from './shellCalls.js';
 import { MAX_SHELL_NESTING } from '../platform/shellWords.js';
 
 export const TARGET_CLASSES = ['system', 'home', 'outside', 'secret', 'remote', 'socket'] as const;
@@ -15,6 +15,8 @@ export interface CommandMatch {
   flags?: string[];
   values?: string[];
   without?: string[];
+  globalWithout?: string[];
+  settings?: string[];
   target?: TargetClass;
   text?: string[];
   textWithout?: string[];
@@ -67,7 +69,9 @@ const TARGETS: Record<TargetClass, (word: string, folder: string) => boolean> = 
   socket: (word) => SOCKET_PATH.test(word),
 };
 
-const hasFlag = (args: string[], flag: string) => args.some((arg) => arg === flag || (flag.startsWith(LONG_FLAG) && arg.startsWith(`${flag}${VALUE_SEPARATOR}`)) || (SHORT_FLAG.test(flag) && !arg.startsWith(LONG_FLAG) && SHORT_OPTIONS.test(arg) && arg.includes(flag.slice(1))));
+const SHORT_LETTERS = /^-([A-Za-z]+)/;
+const inShortRun = (arg: string, flag: string) => !arg.startsWith(LONG_FLAG) && (SHORT_LETTERS.exec(arg)?.[1] ?? '').includes(flag.slice(1));
+const hasFlag = (args: string[], flag: string) => args.some((arg) => arg === flag || (flag.startsWith(LONG_FLAG) && arg.startsWith(`${flag}${VALUE_SEPARATOR}`)) || (SHORT_FLAG.test(flag) && inShortRun(arg, flag)));
 function flagValues(args: string[], flags: string[]): string[] {
   return args.flatMap((arg, at) => flags.flatMap((flag) => {
     if (arg === flag) return [args[at + 1] ?? ''];
@@ -90,12 +94,14 @@ function optionsFit(match: CommandMatch, args: string[], fit: Fit): boolean {
   if (match.flags && !match.flags.some((flag) => hasFlag(args, flag))) return false;
   return !(match.without ?? []).some((flag) => hasFlag(args, flag));
 }
+const callFits = (match: CommandMatch, call: Call) =>
+  !(match.globalWithout ?? []).some((flag) => hasFlag(call.options, flag)) && (!match.settings || call.settings.every((name) => match.settings?.includes(name)));
 
 export function siteMatches(match: CommandMatch, site: Site, place: Place, loose: boolean): boolean {
   const fit = loose ? fitsLoosely : fits;
   const { program, args } = site.call;
   if (!match.programs.some((one) => fit(one, program))) return false;
-  if (!wordsFit(match, args, fit) || !optionsFit(match, args, fit)) return false;
+  if (!wordsFit(match, args, fit) || !optionsFit(match, args, fit) || !callFits(match, site.call)) return false;
   const target = match.target;
   if (target && !site.operands.some((word) => TARGETS[target](word, place.folder))) return false;
   if (match.text && ![...args, ...site.fed].some((word) => textFits(match, word))) return false;
