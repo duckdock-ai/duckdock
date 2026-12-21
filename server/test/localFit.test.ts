@@ -225,3 +225,29 @@ test('the recommendation by machine size, for a GPU card and for unified memory'
     expect([gib, recommendedEntry(LOCAL_CATALOG, pooled(gib))?.entry.id ?? null]).toEqual([gib, unified]);
   }
 });
+
+const M2_MAX_RAM = 34_359_738_368;
+const LAZY_ENTRY = 'qwen4-35b-a3b';
+
+test('on a 32 GB Mac the model that downloads more than the memory a model may use still fits, priced by the weights it holds', () => {
+  const mac = facts({ system: 'darwin', arch: 'arm64', ram_total_bytes: M2_MAX_RAM, gpus: [{ vendor: 'apple', name: 'Apple M2 Max', memory_bytes: null, free_bytes: null }] });
+  const found = localCatalog(mac);
+  const row = found.models.find((one) => one.id === LAZY_ENTRY);
+  const entry = LOCAL_CATALOG.find((one) => one.id === LAZY_ENTRY);
+  expect(row && entry).toBeTruthy();
+  if (!row || !entry) return;
+  expect(row.download_bytes).toBeGreaterThan(found.machine.usable_bytes);
+  expect(row.weights_bytes).toBe(row.download_bytes - entry.lazy_bytes);
+  expect(row.need_bytes).toBeGreaterThan(row.weights_bytes);
+  expect(row.need_bytes).toBeLessThanOrEqual(found.machine.usable_bytes);
+  expect(row.verdict).toBe('gpu');
+  const amd = budgetOf(facts({ ram_total_bytes: M2_MAX_RAM, gpus: [{ vendor: 'amd', name: 'Radeon', memory_bytes: null, free_bytes: null }] })).budget;
+  expect(fitOf(entry, amd).verdict).toBe('none');
+});
+
+test('each model that fits carries its expected speed, and a model in RAM is never fast', () => {
+  const found = localCatalog(facts({ system: 'darwin', arch: 'arm64', ram_total_bytes: M2_MAX_RAM, gpus: [{ vendor: 'apple', name: 'Apple M2 Max', memory_bytes: null, free_bytes: null }] }));
+  expect(new Set(found.models.filter((row) => row.verdict !== 'none').map((row) => row.speed)).size).toBeGreaterThan(1);
+  const spilled = localCatalog(facts({ ram_total_bytes: HOST_RAM_GIB * GIB, gpus: [{ vendor: 'nvidia', name: 'A card', memory_bytes: SMALL_CARD_GIB * GIB, free_bytes: null }] }));
+  for (const row of spilled.models.filter((one) => one.verdict === 'ram')) expect(row.speed).not.toBe('fast');
+});

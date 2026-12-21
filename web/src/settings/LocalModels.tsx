@@ -36,13 +36,19 @@ function whyText(t: Dict, row: LocalModelRow, machine: LocalMachine): string {
   const usable = sizeOf(t, machine.usable_bytes);
   if (row.verdict === 'ram') return why.ram(need, usable);
   if (row.verdict === 'none') return shared(machine) ? why.noneShared(need, usable) : why.none(need, usable, sizeOf(t, machine.ram_bytes));
-  return why.fits(need, tokensOf(t, row.start_window), usable);
+  const disk = row.download_bytes - row.weights_bytes;
+  return why.fits(need, sizeOf(t, row.weights_bytes), tokensOf(t, row.start_window), usable) + (disk > 0 ? why.onDisk(sizeOf(t, disk)) : '');
 }
 
 function windowText(t: Dict, row: LocalModelRow): string {
   const words = t.models.local;
   if (row.verdict === 'none' || row.start_window >= row.native_window) return words.windowFull(tokensOf(t, row.native_window));
   return words.windowGrows(tokensOf(t, row.start_window), tokensOf(t, row.native_window));
+}
+
+function sizeText(t: Dict, row: LocalModelRow): string {
+  const words = t.models.local;
+  return row.weights_bytes < row.download_bytes ? words.sizeLoaded(sizeOf(t, row.weights_bytes), sizeOf(t, row.download_bytes)) : words.size(sizeOf(t, row.download_bytes));
 }
 
 function ModelRow({ row, machine }: { row: LocalModelRow; machine: LocalMachine }) {
@@ -55,12 +61,12 @@ function ModelRow({ row, machine }: { row: LocalModelRow; machine: LocalMachine 
           <Text type="supporting" color="secondary" maxLines={2}>{row.description}</Text>
         </span>
         <Tooltip content={whyText(t, row, machine)}>
-          <span className="local-model-verdict"><StatusDot variant={DOT[row.verdict]} label={verdictText(t, row, machine)} /><Text weight="medium">{verdictText(t, row, machine)}</Text></span>
+          <span className="local-model-verdict"><StatusDot variant={DOT[row.verdict]} label={verdictText(t, row, machine)} /><span className="local-model-verdict-text"><Text weight="medium">{verdictText(t, row, machine)}</Text>{row.verdict !== 'none' && <Text type="supporting" color="secondary">{t.models.local.speeds[row.speed]}</Text>}</span></span>
         </Tooltip>
       </div>
       <div className="model-row-note">
         {row.recommended && <Text type="supporting">{t.models.local.reasons[row.recommended]}</Text>}
-        <Text type="supporting" color="secondary">{t.models.local.facts(sizeOf(t, row.download_bytes), windowText(t, row), row.license)}</Text>
+        <Text type="supporting" color="secondary">{t.models.local.facts(sizeText(t, row), windowText(t, row), row.license)}</Text>
       </div>
     </section>
   );

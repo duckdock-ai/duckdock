@@ -3854,8 +3854,11 @@ export interface Dict {
       none: { title: string; detail: (memory: string) => string };
       verdicts: { gpu_large: string; gpu: string; ram: string; none: string };
       unifiedVerdicts: { gpu_large: string; gpu: string };
-      why: { fits: (need: string, window: string, usable: string) => string; ram: (need: string, usable: string) => string; none: (need: string, usable: string, ram: string) => string; noneShared: (need: string, usable: string) => string };
-      facts: (download: string, window: string, license: string) => string;
+      speeds: { fast: string; steady: string; slow: string };
+      why: { fits: (need: string, weights: string, window: string, usable: string) => string; onDisk: (table: string) => string; ram: (need: string, usable: string) => string; none: (need: string, usable: string, ram: string) => string; noneShared: (need: string, usable: string) => string };
+      facts: (size: string, window: string, license: string) => string;
+      size: (download: string) => string;
+      sizeLoaded: (memory: string, download: string) => string;
       windowFull: (window: string) => string;
       windowGrows: (start: string, native: string) => string;
       gb: (amount: string) => string;

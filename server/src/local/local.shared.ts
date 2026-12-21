@@ -17,6 +17,9 @@ export type FitVerdict = (typeof FIT_VERDICTS)[number];
 export const PICK_REASONS = ['best-quality-resident', 'speed-gated-quality'] as const;
 export type PickReason = (typeof PICK_REASONS)[number];
 
+export const SPEEDS = ['fast', 'steady', 'slow'] as const;
+export type Speed = (typeof SPEEDS)[number];
+
 export interface LocalModelRow {
   id: string;
   name: string;
@@ -24,6 +27,8 @@ export interface LocalModelRow {
   license: string;
   quant: string;
   download_bytes: number;
+  weights_bytes: number;
+  speed: Speed;
   native_window: number;
   verdict: FitVerdict;
   start_window: number;

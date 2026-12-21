@@ -3,9 +3,9 @@ import { cache } from '../platform/cache.js';
 import { define } from '../platform/command.js';
 import { machineFacts, type MachineFacts } from '../platform/machine.js';
 import { downloadBytes, LOCAL_CATALOG } from './catalog.js';
-import { budgetOf, fitOf } from './fit.js';
+import { budgetOf, fitOf, weightsBytes } from './fit.js';
 import type { LocalCatalog, LocalMachine } from './local.shared.js';
-import { recommendedEntry } from './recommend.js';
+import { recommendedEntry, speedOf } from './recommend.js';
 
 const MACHINE_TTL_MS = 30_000;
 const MACHINE_KEY = 'this';
@@ -17,7 +17,7 @@ export function localCatalog(found: MachineFacts): LocalCatalog {
   const pick = recommendedEntry(LOCAL_CATALOG, budget);
   const models = LOCAL_CATALOG.map((entry) => {
     const fit = fitOf(entry, budget);
-    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, quant: entry.quant, download_bytes: downloadBytes(entry), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null };
+    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, quant: entry.quant, download_bytes: downloadBytes(entry), weights_bytes: weightsBytes(entry, budget), speed: speedOf(entry, budget, fit), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null };
   });
   return { machine, models, recommended: pick?.entry.id ?? null };
 }
@@ -33,7 +33,7 @@ export const localMachine = define({
 export const localCatalogList = define({
   name: 'local.catalog',
   effect: 'read',
-  description: 'The models DuckDock can run on this computer, each priced for it: the download size, whether it runs entirely on the GPU with a large context (gpu_large), entirely on the GPU (gpu), partly from RAM and slower (ram) or not at all (none), the context window it starts with, the memory it needs, and which one is recommended here and why. Answers with the machine as local.machine does.',
+  description: 'The models DuckDock can run on this computer, each priced for it: the download size and the weights it holds in memory (smaller when the engine reads a large table from disk on demand), the expected speed (fast, steady or slow, from the memory bandwidth), whether it runs entirely on the GPU with a large context (gpu_large), entirely on the GPU (gpu), partly from RAM and slower (ram) or not at all (none), the context window it starts with, the memory it needs, and which one is recommended here and why. Answers with the machine as local.machine does.',
   input: z.object({}),
   run: async (): Promise<LocalCatalog> => localCatalog(await readFacts()),
 });
