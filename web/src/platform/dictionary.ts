@@ -1631,6 +1631,7 @@ export interface Dict {
     tabMine: string;
     tabLive: string;
     navAria: string;
+    railMore: string;
     tabCustomize: string;
     tabBoard: string;
     tabPipelines: string;
@@ -2134,6 +2135,8 @@ export interface Dict {
     or: string;
     nextTask: string;
     closeTask: string;
+    goTo: string;
+    goThen: (key: string) => string;
     searchSettings: string;
     undo: string;
     redo: string;

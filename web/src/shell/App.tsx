@@ -30,7 +30,10 @@ import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
 import { INTRO_AGAIN, useSetupOpen } from '../platform/SetupChecklist';
 import type { Leave } from './FirstRun';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Kbd } from '@astryxdesign/core/Kbd';
+import { goKeysOf, goSaid, useGoKeys } from './goKeys';
 import { Button } from '@astryxdesign/core/Button';
 import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
@@ -129,7 +132,10 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void, action?: ToastAction) => void;
-const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'customize'] as const;
+const RAIL_MENU_WIDTH = 240;
+const RAIL_VIEWS = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines', 'state', 'week', 'review', 'pulls', 'evals', 'customize'] as const;
+const RAIL_FIRST: readonly string[] = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines'];
+const RAIL_BREAK = 'memory';
 function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
@@ -402,10 +408,11 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
 type RailCounts = Partial<Record<PanelView, number>>;
 
 function RailButton({ item, plugins, view, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
+  const t = useT();
   const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
   if (built) {
     return (
-      <button className={view === built ? 'active' : ''} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} onClick={() => onView(built)}>
+      <button className={view === built ? 'active' : ''} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} data-keys={goSaid(t, built)} onClick={() => onView(built)}>
         <NavIcon name={built} />{!!counts[built] && <span className="bell-count">{counts[built]}</span>}
       </button>
     );
@@ -417,10 +424,42 @@ function RailButton({ item, plugins, view, counts, labels, onView }: { item: Nav
   const tag = tab ? tabTag(tab) : '';
   const label = tag ? `${title} · ${tag}` : title;
   return (
-    <button className={view === shown ? 'active' : ''} aria-current={view === shown ? 'page' : undefined} aria-label={label} title={label} onClick={() => onView(shown)}>
+    <button className={view === shown ? 'active' : ''} aria-current={view === shown ? 'page' : undefined} aria-label={label} onClick={() => onView(shown)}>
       {isIconName(icon) ? <NavIcon name={icon} /> : <span className="rail-letter" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>}
       {tag && <span className="rail-tag" aria-hidden="true">{tag}</span>}
     </button>
+  );
+}
+
+
+function railGroups(items: NavItem[]): { first: NavItem[]; more: NavItem[] } {
+  const first: NavItem[] = [];
+  const more: NavItem[] = [];
+  let inFirst = true;
+  for (const item of items) {
+    if (!item.plugin) inFirst = RAIL_FIRST.includes(item.view);
+    (inFirst ? first : more).push(item);
+  }
+  return { first, more };
+}
+
+function RailMore({ items, plugins, view, labels, onView }: { items: NavItem[]; plugins: PluginShown[]; view: View; labels: Record<PanelView, string>; onView: (view: View) => void }) {
+  const t = useT();
+  if (!items.length) return null;
+  const viewOf = (item: NavItem): View => RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view) ?? pluginView(item.view);
+  const here = items.some((item) => viewOf(item) === view);
+  const options = items.map((item) => {
+    const shown = viewOf(item);
+    const built = PANEL_VIEWS.find((one) => one === shown);
+    const icon = built ?? tabOf(plugins, pluginView(item.view))?.tab.icon;
+    const keys = built ? goKeysOf(built) : undefined;
+    return { label: built ? labels[built] : viewTitle(plugins, pluginView(item.view)), ...(isIconName(icon) ? { icon: <NavIcon name={icon} /> } : {}), ...(keys ? { endContent: <Kbd keys={keys} /> } : {}), onClick: () => onView(shown) };
+  });
+  return (
+    <DropdownMenu
+      items={options} placement="end" alignment="start" menuWidth={RAIL_MENU_WIDTH}
+      renderTrigger={(trigger) => <button {...trigger} type="button" className={here ? 'active' : ''} aria-label={t.app.railMore}><NavIcon name="more" /></button>}
+    />
   );
 }
 
@@ -435,10 +474,13 @@ function Rail({ state, project, view, counts, layout, onLayout, notices, waiting
   const labels = viewLabels(t);
   const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
   const setupOpen = useSetupOpen(setupStamp(state));
+  const groups = railGroups(railItems(RAIL_VIEWS, state.plugins ?? []));
+  useGoKeys((target) => (target === 'settings' ? onSettings(SETTINGS_HOME) : onView(target)));
   return (
     <nav className="rail" aria-label={t.app.navAria}>
       {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
-      {railItems(RAIL_VIEWS, state.plugins ?? []).map((item) => <RailButton key={item.view} item={item} plugins={state.plugins ?? []} view={view} counts={counts} labels={labels} onView={onView} />)}
+      {groups.first.map((item) => <Fragment key={item.view}>{item.view === RAIL_BREAK && <span className="rail-rule" aria-hidden="true" />}<RailButton item={item} plugins={state.plugins ?? []} view={view} counts={counts} labels={labels} onView={onView} /></Fragment>)}
+      <RailMore items={groups.more} plugins={state.plugins ?? []} view={view} labels={labels} onView={onView} />
       <PluginSlot name="rail" />
       <span className="spacer" />
       {layout && (
@@ -447,7 +489,7 @@ function Rail({ state, project, view, counts, layout, onLayout, notices, waiting
       <UpdateEntry />
       <ThemeButton />
       <NoticeBell notices={notices} state={state} onOpen={onNotice} />
-      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : setupOpen ? 'general' : SETTINGS_HOME)}>
+      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} data-keys={goSaid(t, 'settings')} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : setupOpen ? 'general' : SETTINGS_HOME)}>
         <NavIcon name="settings" />{brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
         {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
         {!brokenConnection && !waitingPeople && setupOpen > 0 && <span className="rail-flag"><StatusDot variant="warning" label={t.setup.notReady(setupOpen)} /></span>}
