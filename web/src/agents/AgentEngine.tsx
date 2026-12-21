@@ -33,7 +33,7 @@ export function EngineRow<F extends Engine>({ form, setForm, connections, runtim
   const t = useT();
   const installed = runtimes.filter((r) => r.available || r.id === form.runtime);
   const choose = (runtime: string) => setForm((f) => {
-    const keeps = !runtime || connections.find((c) => c.id === f.connection_id)?.runtimes.includes(runtime);
+    const keeps = !runtime || !f.connection_id || connections.find((c) => c.id === f.connection_id)?.runtimes.includes(runtime);
     return keeps ? { ...f, runtime } : { ...f, runtime, connection_id: null, model: '', effort: '' };
   });
   const current = runtimes.find((r) => r.id === form.runtime);

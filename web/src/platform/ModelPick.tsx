@@ -19,7 +19,7 @@ interface FieldProps { runtime: string | null; connections: Connection[]; value:
 export function ModelPickFields({ runtime, connections, value, emptyModel, emptyAccount, accountHint, withEffort, marks = {}, onChange }: FieldProps) {
   const t = useT();
   const offered = runtime === null ? connections : connections.filter((c) => c.runtimes.includes(runtime));
-  const models = useModels(runtime ?? connections.find((c) => c.id === value.account)?.runtime ?? '', value.account || null);
+  const models = useModels(runtime ?? connections.find((c) => c.id === value.account)?.runtime ?? connections[0]?.runtime ?? '', value.account || null);
   const set = (part: Partial<Picked>) => onChange({ ...value, ...part });
   const efforts = withEffort ? effortsOf(models, value.model) : [];
   return (
