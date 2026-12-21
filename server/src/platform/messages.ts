@@ -1268,6 +1268,8 @@ export interface Messages {
   repoDirty: string;
   operatorName: string;
   leftoverGone: string;
+  copyRemovedDone: (days: number) => string;
+  copyRemovedByPerson: (who: string, keptDays: number) => string;
   undoNothing: string;
   undoAlready: string;
   undoConflict: (base: string) => string;

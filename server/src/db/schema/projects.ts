@@ -4,6 +4,7 @@ import { places } from './places.js';
 export type EnvironmentState = 'unknown' | 'up' | 'down' | 'updating' | 'failed';
 
 export const ARCHIVE_DAYS = 14;
+export const COPY_DAYS = 1;
 
 export const projects = sqliteTable('projects', {
     id: text().primaryKey(),
@@ -18,6 +19,7 @@ export const projects = sqliteTable('projects', {
     statuses: text().notNull().default(''),
     notify: text().notNull().default(''),
     archive_days: integer().notNull().default(ARCHIVE_DAYS),
+    copy_days: integer().notNull().default(COPY_DAYS),
     check_command: text().notNull().default(''),
     prepare_command: text().notNull().default(''),
     icon: text().notNull().default(''),
