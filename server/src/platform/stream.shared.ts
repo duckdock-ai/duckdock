@@ -24,6 +24,7 @@ export interface StreamEvents<E extends StreamEntities> {
   memory: InProject & { id?: string; author?: string; version?: number };
   knowledge_index: Nothing;
   charts: { project_id: string };
+  map: { project_id: string };
   notice: { notice: E['notice'] };
   notices: Nothing;
   people: Nothing;
@@ -72,7 +73,7 @@ export function deliver<E extends StreamEntities>(handlers: Partial<StreamHandle
 }
 
 const KINDS: Record<StreamKind, true> = {
-  state: true, task: true, task_deleted: true, event: true, auth: true, memory: true, knowledge_index: true, charts: true, notice: true, notices: true, people: true, show: true,
+  state: true, task: true, task_deleted: true, event: true, auth: true, memory: true, knowledge_index: true, charts: true, map: true, notice: true, notices: true, people: true, show: true,
   point: true, draft: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_returned: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_step: true, chat_question: true, flow_edit: true, pulls: true,
   here_line: true, here_step: true, here_busy: true, here_live: true, here_ask: true, here_queue: true, here_returned: true, here_session: true, asks: true, snoozes: true, local_job: true, local_server: true,
 };

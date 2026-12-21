@@ -1,5 +1,6 @@
 import { filesUsing, mapFilesOf, mapNodesOf, mapStateOf, nodesIn, setMapState, writeMap, type MapEdgeRow, type MapFileRow, type MapNodeRow, type Project } from '../db.js';
 import { readJson } from '../platform/stored.js';
+import { announce } from '../platform/bus.js';
 import { areaOf } from '../models/codeMap.shared.js';
 import { unitKey, withTypeScript, type FileUnits, type TreeText } from '../models/codeGraph.js';
 import { installed, LANGUAGE_SERVERS, readWith, type LanguageServer } from '../models/lspReader.js';
@@ -46,7 +47,9 @@ const printOf = (row: MapFileRow | undefined): FileFingerprint | null => (row?.p
 function tick(pass: Pass): void {
   pass.done += 1;
   if (Date.now() > pass.deadline) throw new MapTimeout(`the map took longer than ${BUILD_TIMEOUT_MS / MS_PER_SECOND} s`);
-  if (pass.done % PROGRESS_EVERY_FILES === 0) setMapState(pass.project.id, { done: pass.done });
+  if (pass.done % PROGRESS_EVERY_FILES !== 0) return;
+  setMapState(pass.project.id, { done: pass.done });
+  announce({ type: 'map', project_id: pass.project.id });
 }
 
 function textReader(tree: BaseTree, preloaded: Map<string, string>): TreeText {

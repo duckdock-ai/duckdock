@@ -10,7 +10,8 @@ import { run, type Actor } from '../src/platform/command.js';
 import { announce } from '../src/platform/lifecycle.js';
 import { buildMap } from '../src/map/mapBuild.js';
 import { mapStatus, projectCodeWhole } from '../src/map/mapCommands.js';
-import { startMapUpdates } from '../src/map/mapQueue.js';
+import { runMapPass, startMapUpdates } from '../src/map/mapQueue.js';
+import { onAnnounced } from '../src/platform/bus.js';
 import { classifyUpdate } from '../src/map/changeClassifier.js';
 import { compareFingerprints, contentFingerprint, type FileFingerprint } from '../src/map/fingerprint.js';
 import { BASE_MOVE, MAP_STATUS, PASS } from '../src/map/mapShapes.shared.js';
@@ -146,3 +147,13 @@ test('a merge into the base branch updates the map without anyone asking', async
   while (Date.now() < until && !mapNodesOf(project.id).some((node) => node.name === 'extra')) await Bun.sleep(POLL_MS);
   expect(mapNodesOf(project.id).some((node) => node.name === 'extra')).toBe(true);
 }, EVENT_WAIT_MS + EVENT_WAIT_MS);
+
+test('a map pass tells the interface when it starts and when it is done', async () => {
+  const repo = repoWith({ 'tsconfig.json': TSCONFIG, 'src/db/store.ts': STORE });
+  const project = projectOn(repo);
+  const seen: string[] = [];
+  const stop = onAnnounced({ map: (event) => { if (event.project_id === project.id) seen.push(event.type); } });
+  await runMapPass(project.id);
+  stop();
+  expect(seen.length).toBeGreaterThanOrEqual(2);
+});
