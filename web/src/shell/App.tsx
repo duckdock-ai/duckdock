@@ -1,4 +1,6 @@
 import { Activity, StatusLine, WorkingDucks } from './StatusLine';
+import type { LocalJob } from '../../../server/src/local/local.shared';
+import { LOCAL_JOB_CHANGED } from '../settings/LocalModels';
 import '../tasks/Release';
 import '../flows/Triggers';
 import '../flows/Webhooks';
@@ -126,6 +128,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     pulls: () => { void refreshList(LIST.pullWaits); announces(PULLS_CHANGED)(); },
     snoozes: announces(SNOOZES_CHANGED),
     asks: () => { void refreshList(LIST.asks); announces(ASKS_CHANGED)(); },
+    local_job: ({ job }) => window.dispatchEvent(new CustomEvent<LocalJob>(LOCAL_JOB_CHANGED, { detail: job })),
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
