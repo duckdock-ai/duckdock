@@ -9,6 +9,8 @@ import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
 import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
+import { GroupChips, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type MapAct } from './mapTools';
+import { useMapSearch, usePickedCard, type MapHit, type Picked } from './projectMap';
 
 export const AREA = 'area:';
 export const FILE = 'file:';
@@ -131,7 +133,7 @@ function useLaid(shape: Shape): Built | null {
   return got?.of === shape ? got.built : null;
 }
 
-type PileNode = Node<{ title: string; about: string; warn: string; open: string; ask: string; onOpen: () => void; onAsk: () => void }, 'pile'>;
+type PileNode = Node<{ title: string; about: string; warn: string; found: string; open: string; ask: string; onOpen: () => void; onAsk: () => void }, 'pile'>;
 function PileCard({ data }: NodeProps<PileNode>) {
   return (
     <div className={`cc-unit cc-pile${data.warn ? ' warned' : ''}`}>
@@ -143,6 +145,7 @@ function PileCard({ data }: NodeProps<PileNode>) {
       </header>
       <div className="cc-why">{data.about}</div>
       <div className="cc-why cc-warn">{data.warn}</div>
+      {data.found && <div className="cc-why cc-found">{data.found}</div>}
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
   );
@@ -156,7 +159,7 @@ function nodesOf(shape: Shape, laid: Laid, t: Dict, acts: Acts): Drawn[] {
   const units = new Map(shape.graph.units.map((unit) => [unit.id, unit]));
   const words: UnitWords = { more: t.review.codeMore, less: t.review.codeLess, why: t.review.planWhy, ask: t.review.askAgent, top: t.review.topLevel, proof: t.review.proof };
   const nodes: Drawn[] = [];
-  const pile = (id: string, title: string, about: string, warn: string) => ({ type: 'pile' as const, data: { title, about, warn, open: t.review.openBox, ask: t.review.askAgent, onOpen: () => acts.open(id), onAsk: () => acts.ask(id, title) } });
+  const pile = (id: string, title: string, about: string, warn: string) => ({ type: 'pile' as const, data: { title, about, warn, found: '', open: t.review.openBox, ask: t.review.askAgent, onOpen: () => acts.open(id), onAsk: () => acts.ask(id, title) } });
   for (const { box, frame, at } of placing(laid)) {
     const name = box.lines[0] ?? '';
     const unit = units.get(box.id);
@@ -196,7 +199,50 @@ function Aim({ laid, id }: { laid: Laid; id: string | null }) {
   return null;
 }
 
-export function ProjectCanvas({ graph, view, onView }: { graph: ProjectGraph; view: MapView; onView: (next: MapView) => void }) {
+const SEARCH_INPUT = 'map-search';
+function drawnOfHit(hit: MapHit, index: Index, opened: Set<string>): string | null {
+  if (index.areaOfUnit.has(hit.id)) return drawnId(hit.id, index, opened);
+  if (!hit.id.startsWith(FILE)) return null;
+  const file = hit.id.slice(FILE.length);
+  const area = areaOf(file).id;
+  return index.areas.has(area) ? (opened.has(area) ? FILE + file : AREA + area) : null;
+}
+function foundCounts(hits: MapHit[] | null, index: Index, opened: Set<string>): Map<string, number> | null {
+  if (!hits) return null;
+  const counts = new Map<string, number>();
+  for (const hit of hits) { const id = drawnOfHit(hit, index, opened); if (id) counts.set(id, (counts.get(id) ?? 0) + 1); }
+  return counts;
+}
+function marked(nodes: Drawn[], keep: (id: string) => boolean, found: Map<string, number> | null, t: Dict): Drawn[] {
+  return nodes.map((node) => {
+    if (node.type === 'frame') return node;
+    const count = found?.get(node.id) ?? 0;
+    const withCount = node.type === 'pile' && count ? { ...node, data: { ...node.data, found: t.review.mapFoundHere(count) } } : node;
+    return keep(node.id) ? { ...withCount, className: count ? 'found' : withCount.className ?? '' } : { ...withCount, className: 'dim' };
+  });
+}
+function pickedOf(id: string | null): Picked | null {
+  if (!id) return null;
+  if (id.startsWith(AREA)) return { kind: 'area', area: id.slice(AREA.length) };
+  return { kind: 'node', node: id.startsWith(FILE) ? id.slice(FILE.length) : id };
+}
+const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+function useMapKeys(within: React.RefObject<HTMLDivElement | null>, act: (act: MapAct) => void): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const shortcut = MAP_SHORTCUTS.find((one) => one.key === e.key);
+      const here = within.current?.contains(document.activeElement) || within.current?.matches(':hover');
+      if (!shortcut || !here || e.metaKey || e.ctrlKey || e.altKey || (typing(e.target) && shortcut.act !== 'clear')) return;
+      e.preventDefault();
+      act(shortcut.act);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [within, act]);
+}
+
+export function ProjectCanvas({ projectId, graph, view, onView }: { projectId: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void }) {
   const t = useT();
   const [full, setFull] = useState(false);
   const index = useMemo(() => indexOf(graph), [graph]);
@@ -209,23 +255,53 @@ export function ProjectCanvas({ graph, view, onView }: { graph: ProjectGraph; vi
     };
     return built ? nodesOf(shape, built.laid, t, acts) : null;
   }, [t, shape, built, view.opened, onView]);
-  const drawn = useMemo(() => (nodes && built ? { nodes: dimmed(nodes, built.laid, view.picked), edges: edgesOf(built.laid, view.picked, drawingOf(built.counts, view.picked)) } : null), [nodes, built, view.picked]);
+  const [query, setQuery] = useState('');
+  const [group, setGroup] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const hits = useMapSearch(projectId, query);
+  const found = useMemo(() => foundCounts(hits, index, view.opened), [hits, index, view.opened]);
+  const groups = useMemo(() => [...new Set([...index.areas.values()].map((area) => area.group))].sort(), [index]);
+  const drawn = useMemo(() => {
+    if (!nodes || !built) return null;
+    const inGroup = (id: string) => !group || index.areas.get(areaOfDrawn(id, index))?.group === group;
+    const keep = (id: string) => inGroup(id) && (!found?.size || found.has(id));
+    const plain = dimmed(nodes, built.laid, view.picked);
+    return { nodes: group || found?.size ? marked(plain, keep, found, t) : plain, edges: edgesOf(built.laid, view.picked, drawingOf(built.counts, view.picked)) };
+  }, [nodes, built, view.picked, found, group, index, t]);
   const bounds = useMemo(() => (built ? boundsOf(built.laid, null) : null), [built]);
+  const card = usePickedCard(projectId, pickedOf(view.picked));
+  const within = useRef<HTMLDivElement>(null);
   const pick = (id: string | null) => onView({ ...view, picked: id, aim: null });
+  const first = () => { const id = hits?.map((hit) => drawnOfHit(hit, index, view.opened)).find(Boolean); if (id) onView({ ...view, picked: id, aim: id }); };
+  const show = (id: string) => { const file = index.fileOfUnit.get(id); if (file) onView({ opened: new Set([...view.opened, areaOf(file).id, file]), picked: id, aim: id }); };
+  const act = (what: MapAct) => {
+    if (what === 'find') within.current?.querySelector<HTMLInputElement>(`input[name="${SEARCH_INPUT}"]`)?.focus();
+    else if (what === 'clear') { setQuery(''); setGroup(null); onView({ ...view, picked: null }); }
+    else onView({ opened: openedAt(graph, what === 'areas' ? DETAIL.areas : what === 'files' ? DETAIL.files : DETAIL.all), picked: null, aim: null });
+  };
+  useMapKeys(within, act);
   return (
-    <CodeCanvas
-      drawn={drawn} nodeTypes={nodeTypes} shownAs={detailOf(index, view.opened)} picked={view.picked} onPick={pick} full={full} onFull={setFull} minimap
-      legend={<><span className="cc-line mutual">{t.review.lineMutual}</span><span className="cc-line out">{t.review.lineOut}</span><span className="cc-line into">{t.review.lineInto}</span><span className="cc-line thick">{t.review.lineThick}</span></>}
-      tools={(
-        <SegmentedControl label={t.review.detail} size="sm" value={detailOf(index, view.opened)} onChange={(value) => { if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
-          <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
-          <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />
-          <SegmentedControlItem value={DETAIL.all} label={t.review.detailAll} />
-        </SegmentedControl>
-      )}
-    >
-      {bounds && <Opening bounds={bounds} smallest={WHOLE_FROM} />}
-      {built && <Aim laid={built.laid} id={view.aim} />}
-    </CodeCanvas>
+    <div ref={within} className="map-canvas">
+      <CodeCanvas
+        drawn={drawn} nodeTypes={nodeTypes} shownAs={detailOf(index, view.opened)} picked={view.picked} onPick={pick} full={full} onFull={setFull} minimap
+        legend={<><span className="cc-line mutual">{t.review.lineMutual}</span><span className="cc-line out">{t.review.lineOut}</span><span className="cc-line into">{t.review.lineInto}</span><span className="cc-line thick">{t.review.lineThick}</span><GroupChips groups={groups} focus={group} onFocus={setGroup} /></>}
+        tools={(
+          <>
+            <MapSearch query={query} found={hits ? hits.length : null} onQuery={setQuery} onFirst={first} inputId={SEARCH_INPUT} />
+            <SegmentedControl label={t.review.detail} size="sm" value={detailOf(index, view.opened)} onChange={(value) => { if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
+              <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
+              <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />
+              <SegmentedControlItem value={DETAIL.all} label={t.review.detailAll} />
+            </SegmentedControl>
+            <button type="button" className="map-keys" aria-label={t.review.mapKeysTitle} title={t.review.mapKeysTitle} aria-pressed={help} onClick={() => setHelp((was) => !was)}>?</button>
+          </>
+        )}
+      >
+        {bounds && <Opening bounds={bounds} smallest={WHOLE_FROM} />}
+        {built && <Aim laid={built.laid} id={view.aim} />}
+        {view.picked && <PickedCard card={card} onShow={show} onClose={() => pick(null)} />}
+        {help && <MapKeysHelp />}
+      </CodeCanvas>
+    </div>
   );
 }

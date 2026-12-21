@@ -1,0 +1,101 @@
+import { Panel } from '@xyflow/react';
+import { Kbd } from '@astryxdesign/core/Kbd';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { useT } from '../platform/i18n';
+import { WHOLE } from '../../../server/src/models/codeMap.shared';
+import { isAreaCard, type AreaCard, type Explained, type MapLink } from './projectMap';
+
+export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all';
+export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
+  { key: '/', combo: '/', act: 'find' }, { key: 'Escape', combo: 'esc', act: 'clear' },
+  { key: '1', combo: '1', act: 'areas' }, { key: '2', combo: '2', act: 'files' }, { key: '3', combo: '3', act: 'all' },
+];
+const SHOWN_LINKS = 5;
+const SHOWN_TESTS = 5;
+const SHOWN_AREAS = 4;
+const nameOfId = (id: string) => id.slice(id.lastIndexOf('#') + 1) || id;
+
+interface SearchProps { query: string; found: number | null; onQuery: (query: string) => void; onFirst: () => void; inputId: string }
+export function MapSearch({ query, found, onQuery, onFirst, inputId }: SearchProps) {
+  const t = useT();
+  return (
+    <div className="map-search">
+      <TextInput label={t.review.mapFind} isLabelHidden size="sm" type="search" startIcon="search" hasClear placeholder={t.review.mapFind} value={query} onChange={onQuery} onEnter={onFirst} containerClassName="map-search-field" controlClassName="map-search-control" htmlName={inputId} />
+      {query.trim() && found !== null && <Text type="supporting" color="secondary">{found ? t.review.mapFound(found) : t.review.mapNoMatch}</Text>}
+    </div>
+  );
+}
+
+export function GroupChips({ groups, focus, onFocus }: { groups: string[]; focus: string | null; onFocus: (group: string | null) => void }) {
+  const t = useT();
+  if (groups.length < 2) return null;
+  return (
+    <span className="map-groups" role="group" aria-label={t.review.mapGroups}>
+      {groups.map((group) => (
+        <button key={group} type="button" className={`map-chip${focus === group ? ' on' : ''}`} aria-pressed={focus === group} title={group} onClick={() => onFocus(focus === group ? null : group)}>{group === WHOLE ? t.review.mapRootGroup : group}</button>
+      ))}
+    </span>
+  );
+}
+
+function Links({ title, links, total, onShow }: { title: string; links: MapLink[]; total: number; onShow: (id: string) => void }) {
+  if (!total) return null;
+  return (
+    <section>
+      <Text type="supporting" weight="semibold">{title}</Text>
+      <ul>{links.slice(0, SHOWN_LINKS).map((link) => <li key={link.id}><button type="button" className="map-card-link" title={link.where} onClick={() => onShow(link.id)}>{nameOfId(link.id)}</button></li>)}</ul>
+    </section>
+  );
+}
+
+function NodeCard({ card, onShow }: { card: Explained; onShow: (id: string) => void }) {
+  const t = useT();
+  if (!card.node) return null;
+  return (
+    <>
+      <Text weight="semibold">{nameOfId(card.node.id)}</Text>
+      <Text type="supporting" color="secondary">{card.node.where}</Text>
+      {card.node.head && <code className="map-card-head">{card.node.head}</code>}
+      <Links title={t.review.cardUsedBy(card.used_by_total ?? 0)} links={card.used_by ?? []} total={card.used_by_total ?? 0} onShow={onShow} />
+      <Links title={t.review.cardUses(card.uses_total ?? 0)} links={card.uses ?? []} total={card.uses_total ?? 0} onShow={onShow} />
+      {!!card.tests?.length && <section><Text type="supporting" weight="semibold">{t.review.cardTests}</Text><ul>{card.tests.slice(0, SHOWN_TESTS).map((test) => <li key={test}><Text type="supporting" color="secondary">{test}</Text></li>)}</ul></section>}
+      {card.changed && <Text type="supporting" color="secondary">{t.review.cardChanged(card.changed.commit, card.changed.subject)}</Text>}
+    </>
+  );
+}
+
+function AreaFacts({ card }: { card: AreaCard }) {
+  const t = useT();
+  const crossing = (title: string, list: AreaCard['in']) => (list.length ? <section><Text type="supporting" weight="semibold">{title}</Text><ul>{list.slice(0, SHOWN_AREAS).map((one) => <li key={one.area}><Text type="supporting" color="secondary">{`${one.area} · ${one.count}`}</Text></li>)}</ul></section> : null);
+  return (
+    <>
+      <Text weight="semibold">{card.id}</Text>
+      <Text type="supporting" color="secondary">{t.review.cardFiles(card.files_total, card.units)}</Text>
+      {crossing(t.review.cardInto, card.in)}
+      {crossing(t.review.cardOutOf, card.out)}
+      {!!card.tests.length && <section><Text type="supporting" weight="semibold">{t.review.cardTests}</Text><ul>{card.tests.slice(0, SHOWN_TESTS).map((test) => <li key={test}><Text type="supporting" color="secondary">{test}</Text></li>)}</ul></section>}
+    </>
+  );
+}
+
+export function PickedCard({ card, onShow, onClose }: { card: Explained | AreaCard | null; onShow: (id: string) => void; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Panel position="top-left" className="map-card">
+      <button type="button" className="map-card-close" aria-label={t.review.cardClose} title={t.review.cardClose} onClick={onClose}>×</button>
+      {!card && <Text type="supporting" color="secondary">{t.review.cardReading}</Text>}
+      {card && (isAreaCard(card) ? <AreaFacts card={card} /> : <NodeCard card={card} onShow={onShow} />)}
+    </Panel>
+  );
+}
+
+export function MapKeysHelp() {
+  const t = useT();
+  return (
+    <Panel position="bottom-left" className="dg-help map-help">
+      <Text type="supporting" weight="semibold">{t.review.mapKeysTitle}</Text>
+      <dl>{MAP_SHORTCUTS.map((shortcut) => <div key={shortcut.key}><dt><Kbd keys={shortcut.combo} /></dt><dd>{t.review.mapKeys[shortcut.act]}</dd></div>)}</dl>
+    </Panel>
+  );
+}

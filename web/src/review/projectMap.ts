@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../platform/api';
+
+export const MAP_CHANGED = 'duckdock-map';
+const SEARCH_SETTLE_MS = 200;
+
+export interface MapStamp { head: string; behind: number; freshness: string; state: string }
+export interface MapStatus {
+  stamp: MapStamp; state: string; head: string; behind: number; pass: string; took_ms: number; files: number; areas: number;
+  unread: { file: string; reason: string }[]; unread_total: number; missing: string[]; building: { stage: string; done: number; of: number } | null; last_error: string;
+}
+export interface MapHit { id: string; kind: string; where: string; head: string; area: string; why: string; score: number }
+export interface MapLink { id: string; edge: string; conf: string; where: string }
+export interface Explained {
+  found: boolean; node?: { id: string; kind: string; where: string; head: string; area: string }; inside?: string[];
+  uses?: MapLink[]; uses_total?: number; used_by?: MapLink[]; used_by_total?: number; tests?: string[];
+  changed?: { commit: string; subject: string; at: number } | null; read?: string;
+}
+export interface AreaCrossing { area: string; count: number; sample: string[] }
+export interface AreaCard { id: string; files_total: number; units: number; tests: string[]; in: AreaCrossing[]; out: AreaCrossing[]; files: { path: string; units: number }[] }
+
+export function useMapStatus(projectId: string): { status: MapStatus | null; rebuild: () => Promise<unknown> } {
+  const [got, setGot] = useState<{ of: string; status: MapStatus } | null>(null);
+  const reload = useCallback(() => { api<MapStatus>(`/projects/${projectId}/map/status`).then((status) => setGot({ of: projectId, status })).catch(() => undefined); }, [projectId]);
+  useEffect(() => {
+    reload();
+    window.addEventListener(MAP_CHANGED, reload);
+    return () => window.removeEventListener(MAP_CHANGED, reload);
+  }, [reload]);
+  const rebuild = useCallback(() => api(`/projects/${projectId}/map/build`, 'POST', {}), [projectId]);
+  return { status: got?.of === projectId ? got.status : null, rebuild };
+}
+
+export function useMapSearch(projectId: string, query: string): MapHit[] | null {
+  const [got, setGot] = useState<{ of: string; hits: MapHit[] } | null>(null);
+  const asked = query.trim();
+  useEffect(() => {
+    if (!asked) return undefined;
+    let current = true;
+    const due = setTimeout(() => {
+      api<{ hits: MapHit[] }>(`/projects/${projectId}/map/search?q=${encodeURIComponent(asked)}`).then((found) => { if (current) setGot({ of: `${projectId} ${asked}`, hits: found.hits }); }).catch(() => { if (current) setGot({ of: `${projectId} ${asked}`, hits: [] }); });
+    }, SEARCH_SETTLE_MS);
+    return () => { current = false; clearTimeout(due); };
+  }, [projectId, asked]);
+  if (!asked) return null;
+  return got?.of === `${projectId} ${asked}` ? got.hits : null;
+}
+
+export type Picked = { kind: 'node'; node: string } | { kind: 'area'; area: string };
+export function usePickedCard(projectId: string, picked: Picked | null): Explained | AreaCard | null {
+  const [got, setGot] = useState<{ of: string; card: Explained | AreaCard } | null>(null);
+  const path = picked ? (picked.kind === 'node' ? `/projects/${projectId}/map/explain?node=${encodeURIComponent(picked.node)}` : `/projects/${projectId}/map/area?area=${encodeURIComponent(picked.area)}`) : '';
+  useEffect(() => {
+    if (!path) return undefined;
+    let current = true;
+    api<Explained | AreaCard>(path).then((card) => { if (current) setGot({ of: path, card }); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [path]);
+  return path && got?.of === path ? got.card : null;
+}
+
+export const isAreaCard = (card: Explained | AreaCard): card is AreaCard => 'files_total' in card;

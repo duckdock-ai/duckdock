@@ -157,7 +157,7 @@
 .change-canvas .react-flow__node { transition: opacity 0.15s; }
 .cc-edge.dim .react-flow__edge-path { opacity: 0.12; }
 .cc-edge.hot .react-flow__edge-path { stroke-width: 3; opacity: 1; }
-.cc-tools { display: flex; align-items: center; gap: var(--spacing-2); }
+.cc-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--spacing-2); }
 .cc-tool { height: 28px; padding: 0 var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); color: var(--color-text-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .cc-tool:hover { border-color: var(--color-border-emphasized); }
 .cc-casing { fill: none; stroke: var(--color-background-body); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
@@ -199,3 +199,24 @@
 .cc-hint { position: absolute; inset-block-end: var(--spacing-3); inset-inline-start: 50%; translate: -50% 0; z-index: 6; pointer-events: none; padding: 4px 12px; border: var(--border-width) solid var(--color-border); border-radius: 999px; background: var(--color-background-card); color: var(--color-text-secondary); font-size: 12px; }
 .change-canvas.held { border-color: var(--color-border-emphasized); }
 .review-run { display: flex; align-items: center; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-muted); }
+.map-canvas { min-width: 0; display: flex; flex-direction: column; }
+.map-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); }
+.map-search { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.map-search-field { width: clamp(150px, 22vw, 220px); }
+.map-search > span, .map-search p { white-space: nowrap; }
+.map-keys { width: 28px; height: 28px; flex: none; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); color: var(--color-text-secondary); font-weight: 600; cursor: pointer; }
+.map-keys[aria-pressed="true"] { border-color: var(--color-border-emphasized); color: var(--color-text-primary); }
+.map-groups { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1); margin-inline-start: auto; }
+.map-chip { padding: 2px 10px; border: var(--border-width) solid var(--color-border); border-radius: 999px; background: var(--color-background-card); color: var(--color-text-secondary); font-size: 12px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-chip.on { border-color: var(--color-border-emphasized); color: var(--color-text-primary); font-weight: 600; }
+.cc-found { color: var(--color-text-blue); font-weight: 600; }
+.change-canvas .react-flow__node.found .cc-unit { box-shadow: 0 0 0 2px var(--color-border-blue); }
+.map-card { position: relative; width: 300px; margin-top: 52px; max-height: min(420px, calc(100% - 120px)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); padding-inline-end: var(--spacing-6); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); overflow-wrap: anywhere; }
+.map-card section { display: flex; flex-direction: column; gap: var(--spacing-1); }
+.map-card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.map-card-head { display: block; padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-element); background: var(--color-background-surface); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.map-card-link { padding: 0; border: 0; background: none; color: var(--color-text-blue); font: inherit; font-size: 13px; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.map-card-close { position: absolute; inset-block-start: var(--spacing-2); inset-inline-end: var(--spacing-2); width: 24px; height: 24px; border: 0; border-radius: var(--radius-element); background: none; color: var(--color-text-secondary); font-size: 16px; cursor: pointer; }
+.map-help dt { font-family: var(--font-family-code); }
+.map-help { margin-inline-start: 52px; }
+.change-canvas .react-flow__panel.top-right { max-width: calc(100% - 24px); }
