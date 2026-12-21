@@ -15,6 +15,7 @@ import { open, seal } from '../../agents/connections.js';
 import { checkedValues } from '../../platform/fieldCheck.js';
 import { fieldsOf } from '../../platform/fields.shared.js';
 import { runPartsOf, type RunParts } from './runParts.js';
+import { namespaced } from '../../agents/adapters/pluginParts.js';
 import { describedOf, type Described } from '../described.js';
 import { textOf } from '../../platform/jsonish.shared.js';
 import { gitUrl, readMarketplace, type Entry, type Marketplace } from './marketplace.js';
@@ -315,15 +316,15 @@ export const standardRemove = define({
 const enabledFor = (projectId: string, trying: string[] = []): Installed[] => installedPlugins().filter((one) => (trying.includes(one.id) || (one.enabled && (one.projects === ALL || one.projects.includes(projectId)))) && existsSync(one.path));
 export const enabledPluginPaths = (projectId: string, trying: string[] = []): string[] => enabledFor(projectId, trying).map((one) => one.path);
 const LOCAL_PLUGIN = 'inline';
-export function pluginRunParts(projectId: string): RunParts {
-  const parts = enabledFor(projectId).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
-  return { skills: parts.flatMap((part) => part.skills), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
+export function pluginRunParts(projectId: string, trying: string[] = []): RunParts {
+  const parts = enabledFor(projectId, trying).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
+  return { skills: parts.flatMap((part) => part.skills), commands: parts.flatMap((part) => part.commands), agents: parts.flatMap((part) => part.agents), hooks: parts.flatMap((part) => part.hooks), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
 }
 
 export function pluginConfigsFor(projectId: string, trying: string[] = []): Record<string, { options: Record<string, unknown> }> {
   return Object.fromEntries(enabledFor(projectId, trying).filter((one) => Object.keys(one.settings).length || one.secrets).map((one) => [`${one.name}@${LOCAL_PLUGIN}`, { options: { ...one.settings, ...secretsOf(one.secrets) } }]));
 }
 
-const pluginAgentNames = (projectId: string): string[] => enabledFor(projectId).flatMap((one) => shownOf(one.path, placeholderEntry(one)).agents.map((agent) => `${one.name}:${agent.name}`));
+const pluginAgentNames = (projectId: string): string[] => pluginRunParts(projectId).agents.map(namespaced);
 addPluginAgentSource(pluginAgentNames);
 addRunPartSource((projectId) => ({ plugins: enabledPluginPaths(projectId), pluginConfigs: pluginConfigsFor(projectId), pluginParts: pluginRunParts(projectId) }));

@@ -1,6 +1,7 @@
 import type { ToolSpec } from './types.js';
-
-export interface SkillRef { name: string; description: string; path: string }
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { namespaced, type PluginAgent, type SkillRef } from './pluginParts.js';
 export interface CodexTools { args: string[]; env: Record<string, string> }
 
 const SERVER_NAME = /[^A-Za-z0-9_-]/g;
@@ -34,7 +35,22 @@ export function codexTools(tools: Record<string, ToolSpec>): CodexTools {
   return { args, env };
 }
 
+const ROLE_KEY = /\./g;
+const ROLES = 'plugin-agents';
+const ROLE_FILE = '.toml';
+
+export function codexRoles(agents: PluginAgent[], scratch: string): string[] {
+  if (!agents.length) return [];
+  mkdirSync(join(scratch, ROLES), { recursive: true });
+  return agents.flatMap((agent, at) => {
+    const name = namespaced(agent).replace(ROLE_KEY, '-');
+    const file = join(scratch, ROLES, `${at}${ROLE_FILE}`);
+    writeFileSync(file, `developer_instructions = ${quoted(agent.prompt || agent.description || name)}\n`);
+    return ['-c', `agents.${name}.description=${quoted(agent.description || name)}`, '-c', `agents.${name}.config_file=${quoted(file)}`];
+  });
+}
+
 export function skillsText(skills: SkillRef[]): string {
   if (!skills.length) return '';
-  return ['Skills from plugins. When a task fits one, read its file and follow it:', ...skills.map((skill) => `- ${skill.name}: ${skill.description} (${skill.path})`)].join('\n');
+  return ['Skills from plugins. When a task fits one, read its file and follow it:', ...skills.map((skill) => `- ${namespaced(skill)}: ${skill.description} (${skill.path})`)].join('\n');
 }

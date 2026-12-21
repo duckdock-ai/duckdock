@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { NO_KEY, open } from './connections.js';
 import { SERVICE_ANSWER_TOKENS, sdkApi, type Reached } from './sdkApi.js';
 import { anthropicTurn, imageParam } from './anthropicTurn.js';
-import type { ModelPlace } from './modelLimits.js';
+import { chosenProperties, type ModelPlace } from './modelLimits.js';
 import { modelPort } from './modelPort.js';
 import { providerAt } from './modelCatalog.js';
 import { captureFor } from './requestCapture.js';
@@ -33,10 +33,11 @@ export const anthropicApi = sdkApi<Anthropic>({
     const written = usage.cache_creation_input_tokens ?? 0;
     return { text, spent: { tokens_in: usage.input_tokens + read + written, tokens_out: usage.output_tokens, cache_read: read, cache_write: written, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 } };
   },
-  port: (client) => {
+  port: (client, connection) => {
+    const chosen = chosenProperties(connection.properties);
     const own = client.withOptions({ maxRetries: 0, streamIdleTimeout: null });
     const asked = async (model: string) => own.models.retrieve(model).then((info) => ({ window: info.max_input_tokens ?? null, output: info.max_tokens ?? null }));
-    const place: ModelPlace = providerAt(own.baseURL) === 'anthropic' ? { baseUrl: own.baseURL, own: asked } : { baseUrl: own.baseURL };
+    const place: ModelPlace = providerAt(own.baseURL) === 'anthropic' ? { baseUrl: own.baseURL, own: asked, chosen } : { baseUrl: own.baseURL, chosen };
     const sent = (sessionId: string | null | undefined) => { const fetch = captureFor(sessionId); return fetch ? own.withOptions({ fetch }) : own; };
     return modelPort(place, (request, output, quiet, shape) => anthropicTurn(sent(request.sessionId), request, output, quiet, shape));
   },

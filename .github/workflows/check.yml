@@ -116,6 +116,11 @@ jobs:
           git config --global init.defaultBranch main
       - name: Server tests; failed files rerun once to report which are flaky, the job fails either way
         run: bun scripts/test-ci.ts
+      - name: The pinned local engine serves a tiny pinned model; this step downloads both and skips when the hosts do not answer
+        working-directory: server
+        env:
+          DUCKDOCK_LOCAL_LIVE: '1'
+        run: bun test test/localServer.live.test.ts
 
   web:
     name: Interface build

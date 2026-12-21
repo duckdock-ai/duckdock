@@ -44,11 +44,11 @@ export interface LocalCatalog { machine: LocalMachine; models: LocalModelRow[]; 
 export const BACKENDS = ['metal', 'cuda', 'cuda12', 'vulkan', 'hip', 'cpu'] as const;
 export type Backend = (typeof BACKENDS)[number];
 
-export const JOB_KINDS = ['engine', 'model'] as const;
+export const JOB_KINDS = ['engine', 'model', 'setup'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export const JOB_STATUSES = ['running', 'paused', 'done', 'failed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
-export const JOB_PHASES = ['waiting', 'downloading', 'verifying', 'unpacking', 'checking', 'done'] as const;
+export const JOB_PHASES = ['waiting', 'engine', 'downloading', 'verifying', 'unpacking', 'checking', 'starting', 'done'] as const;
 export type JobPhase = (typeof JOB_PHASES)[number];
 
 export interface LocalJob {
@@ -65,3 +65,10 @@ export interface LocalJob {
   started_at: number;
   updated_at: number;
 }
+
+export const SERVER_STATUSES = ['off', 'starting', 'running', 'failed'] as const;
+export type ServerStatus = (typeof SERVER_STATUSES)[number];
+export interface ServerView { status: ServerStatus; port: number | null; base_url: string | null; error: string; engine: string | null; restarts: number }
+export interface LocalLoading { stage: string; percent: number | null; at: number }
+export interface LocalServerModel { id: string; window: number; native: number; spilled: boolean; refused: boolean; state: string; steps: number[]; chosen: number | null }
+export interface LocalServer extends ServerView { release: string; connection_id: string | null; chat_model: string | null; models: LocalServerModel[]; loading: Record<string, LocalLoading> }
