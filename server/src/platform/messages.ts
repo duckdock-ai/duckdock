@@ -1283,6 +1283,7 @@ export interface Messages {
   localModelBusy: string;
   localNoEngineChoice: string;
   localNoEngine: string;
+  localNoRecommendation: string;
   localNoModels: string;
   localNotRunning: string;
   localWindowNotOnLadder: (steps: string) => string;

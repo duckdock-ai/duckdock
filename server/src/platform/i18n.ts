@@ -1315,6 +1315,7 @@ The version pull request may be merged only when its checks are green on a head 
   localModelBusy: 'This model is downloading; cancel the download first.',
   localNoEngineChoice: 'No engine build runs on this computer.',
   localNoEngine: 'The engine is not installed yet: install it first (local.engine_install).',
+  localNoRecommendation: 'No model runs fast enough on this computer to set up by itself: choose one from the catalog (model_id).',
   localNoModels: 'No downloaded model fits this computer yet: download one first (local.download).',
   localNotRunning: 'The local engine is off: start it first (local.start).',
   localWindowNotOnLadder: (steps) => `Choose one of these windows: ${steps}.`,

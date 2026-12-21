@@ -7,15 +7,19 @@ import { CUSTOM_PROVIDER, DUCKDOCK_RUNTIME } from '../agents/providers.shared.js
 import { getConnection } from '../db.js';
 import { CommandError, define, mayManage, run, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { machineFacts } from '../platform/machine.js';
+import { machineFacts, nvidiaDriver } from '../platform/machine.js';
 import { whenServerStops } from '../platform/serverStop.js';
 import { LOCAL_ENGINE, settingValue } from '../settings/config.js';
 import { registerWindowGrower } from '../agents/modelLimits.js';
 import { LOCAL_CATALOG } from './catalog.js';
 import { growLocal } from './growth.js';
-import { chooseBackends, ENGINE_LOCK, installedEngine, type Engine } from './engine.js';
+import { download } from './download.js';
+import { chooseBackends, ENGINE_LOCK, installedEngine, installEngine, type Engine } from './engine.js';
+import { listJobs, registerRunner, startJob, type JobControl } from './jobs.js';
+import { localCatalog } from './localCommands.js';
+import { modelSources } from './models.js';
 import { ladder } from './fit.js';
-import { runtimesDir } from './localHome.js';
+import { partialsDir, runtimesDir } from './localHome.js';
 import { planModels, readDecisions, setWindowOverride, writePresets } from './presets.js';
 import { routerJson, serverKey, serverView, startEngineServer, stopEngineServer, touch, unloadModel } from './server.js';
 
@@ -163,6 +167,44 @@ export const localCheck = define({
 });
 
 registerWindowGrower(growLocal(() => refreshLocal()));
+
+async function runSetup(target: string, control: JobControl): Promise<void> {
+  const entry = LOCAL_CATALOG.find((one) => one.id === target);
+  if (!entry) throw new CommandError('not_found', m().localUnknownModel(target));
+  const facts = await machineFacts();
+  const vendor = facts.gpus.find((gpu) => gpu.vendor === 'nvidia')?.vendor ?? facts.gpus[0]?.vendor ?? 'none';
+  const choice = chooseBackends(vendor, vendor === 'nvidia' ? await nvidiaDriver() : null);
+  const backend = choice.order[0];
+  if (!backend) throw new CommandError('conflict', m().localNoEngineChoice);
+  if (!(await installedEngine(backend))) {
+    control.phase('engine');
+    await installEngine(backend, { signal: control.signal, onProgress: control.progress, onUnpack: () => control.phase('unpacking'), onCheck: () => control.phase('checking') });
+  }
+  control.phase('downloading');
+  await download(modelSources(entry), { partials: partialsDir(), signal: control.signal, onProgress: control.progress, onVerify: () => control.phase('verifying') });
+  control.phase('starting');
+  await refreshLocal();
+  await run(settingsSet, { [LOCAL_ENGINE]: 'on' }, operator);
+  const id = await savedConnection();
+  if (id) await run(settingsSet, { chat_model: entry.id, chat_connection: id }, operator);
+}
+registerRunner('setup', runSetup);
+
+export const localSetup = define({
+  name: 'local.setup',
+  effect: 'write',
+  lead: 'ask',
+  description: 'Set up a model on this computer in one go, as a background job: install the engine that fits it if it is missing, download the model, start the engine and make the model the one the lead agent works with. model_id from local.catalog; when left out, the model recommended for this computer. Only one setup runs at a time. Answers with the job; follow it with local.jobs.',
+  input: z.object({ model_id: z.string().trim().min(1).optional() }),
+  run: async ({ model_id }, actor) => {
+    manage(actor);
+    const running = (await listJobs()).find((job) => job.kind === 'setup' && job.status === 'running');
+    if (running) return running;
+    const target = model_id ?? localCatalog(await machineFacts()).recommended;
+    if (!target) throw new CommandError('conflict', m().localNoRecommendation);
+    return startJob('setup', target);
+  },
+});
 
 export function startLocalAtBoot(): void {
   whenServerStops(stopEngineServer);
