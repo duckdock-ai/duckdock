@@ -1,7 +1,7 @@
 import type { Migration } from '../migrate.js';
 
 export const migration: Migration = {
-  id: '20261221152109_map_words',
+  id: '20261221160935_map_words',
   statements: [
     "ALTER TABLE `map_node` ADD `words` text DEFAULT '' NOT NULL;",
   ],

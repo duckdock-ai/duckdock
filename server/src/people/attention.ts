@@ -85,7 +85,7 @@ export function echoDecision(task: Task, line: string, goesOn: boolean) {
   addChat(task.project_id, 'system', line, { conversationId: thread.id });
   if (!own || !goesOn || !task.follow_up) return;
   setTask(task.id, { follow_up: '' }, false);
-  nudge(own.id, m().leadFollowUp(line, task.follow_up, handed(task)));
+  nudge(own.id, m().leadFollowUp(line, task.follow_up, handed(task), !!task.parent_id));
 }
 
 const waitingTask = (n: Notice): WaitingTask => ({ id: n.task_id ?? '', title: n.title, kind: m().noticeKinds[n.kind] ?? n.kind });

@@ -92,3 +92,22 @@ test('without a follow-up, or once the person cancels it, an accepted task start
   await run(taskApprove, { id: cancelled }, { kind: 'operator' });
   expect(nudged).toEqual([]);
 });
+
+const EPIC_TASKS = 20;
+const REPLANNING = [3, 11];
+
+test('in an epic of twenty tasks only the tasks whose result may change the plan bring the lead back, once each, to change the backlog', async () => {
+  nudged.length = 0;
+  const epic = run(taskCreate, { project_id: project.id, title: 'Shop in twenty steps', kind: 'epic' }, lead()).id;
+  const ids = Array.from({ length: EPIC_TASKS }, (_, at) => {
+    const id = run(taskCreate, { project_id: project.id, title: `Step ${at + 1}`, parent_id: epic, ...(REPLANNING.includes(at) ? { follow_up: `revise the steps after ${at + 1}` } : {}) }, lead()).id;
+    noteReport(id, { work: { by: 'Coder', ts: Date.now(), summary: `Step ${at + 1} done.`, checks: [], criteria: [], unfinished: '' }, held: { ts: Date.now(), text: 'No changes to the code. Read the result and accept it.' } });
+    setTask(id, { status: 'review' });
+    return id;
+  });
+  for (const id of ids) await run(taskApprove, { id }, { kind: 'operator' });
+  expect(nudged).toHaveLength(REPLANNING.length);
+  expect(nudged.map((text) => text.includes('revise the steps after'))).toEqual([true, true]);
+  for (const text of nudged) expect(text).toContain('only the tasks still in the backlog');
+  for (const text of nudged) expect(text).toContain('that the plan stands');
+});
