@@ -1002,11 +1002,7 @@ export interface Dict {
     runsHere: string;
   };
   modelRoles: {
-    title: string;
-    hint: string;
-    off: string;
     automatic: string;
-    change: string;
     leadRuntime: string;
     leadRuntimeHint: string;
     notInstalled: (name: string) => string;
@@ -1019,14 +1015,6 @@ export interface Dict {
         name: string;
         about: string;
       };
-      doubt: {
-        name: string;
-        about: string;
-      };
-      terms: {
-        name: string;
-        about: string;
-      };
     };
   };
   serviceModels: {
@@ -1034,15 +1022,14 @@ export interface Dict {
     hint: string;
     same: {
       lead: string;
-      terms: string;
       run: string;
     };
     accountHint: string;
     sameAccount: {
       lead: string;
-      terms: string;
       run: string;
     };
+    off: string;
     roles: {
       writing: {
         name: string;
@@ -1073,6 +1060,14 @@ export interface Dict {
         about: string;
       };
       research: {
+        name: string;
+        about: string;
+      };
+      terms: {
+        name: string;
+        about: string;
+      };
+      doubt: {
         name: string;
         about: string;
       };

@@ -20,7 +20,7 @@ const ANTHROPIC_RUNTIME = 'claude-code';
 const LEAD_CONNECTION = 'chat_connection';
 const LEAD_MODEL = 'chat_model';
 const LEAD_RUNTIME = 'chat_runtime';
-const DOUBT_MODEL = 'doubt_model';
+const DOUBT_MODEL = 'service_doubt_model';
 
 export class Skipped extends Error {}
 
