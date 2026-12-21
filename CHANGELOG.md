@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.
+- **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
+  To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
+  The text is now saved the moment you press a button or leave the editor.
 
 ## 0.1.7 — 2026-12-18
 

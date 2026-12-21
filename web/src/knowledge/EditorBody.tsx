@@ -1,5 +1,5 @@
 import { useDark } from '../platform/theme';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { FormattingToolbar, FormattingToolbarController, SuggestionMenuController, getDefaultReactSlashMenuItems, getFormattingToolbarItems, useCreateBlockNote } from '@blocknote/react';
 import { filterSuggestionItems } from '@blocknote/core';
 import { FormulaButton, blocksFromMarkdown, formulaItems, insertFormula, knowledgeSchema, turnTypedFormula } from './formulaBlocks';
@@ -10,6 +10,7 @@ import { useT } from '../platform/i18n';
 import { api } from '../platform/api';
 import '@blocknote/mantine/style.css';
 import { preserve, type Baseline } from './preserve';
+import { typedText, type EditorHandle, type TypedText } from './typedText';
 
 const SAVE_DELAY_MS = 700;
 
@@ -36,24 +37,30 @@ export interface LinkTarget { title: string; group: string; href: string }
 export interface Mentions { find: (query: string) => LinkTarget[]; create?: (title: string) => Promise<LinkTarget | null> }
 const TEXT_BLOCKS = ['paragraph', 'heading', 'bulletListItem', 'numberedListItem', 'checkListItem', 'quote'];
 
-export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, focused = false, mentions, notify }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; focused?: boolean; notify: (message: string) => void }) {
+export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, focused = false, mentions, notify, handle }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; focused?: boolean; notify: (message: string) => void; handle?: Ref<EditorHandle> }) {
   const dark = useDark();
   const t = useT();
   const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: en, uploadFile: (file) => uploadPicture(file, latest.current.notify) }, []);
   const base = useRef<Baseline>({ original: '', rendered: '' });
   const emitted = useRef<string | null>(null);
   const loading = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flush = async () => {
-    clearTimeout(timer.current);
-    timer.current = undefined;
-    const markdown = preserve(base.current, await editor.blocksToMarkdownLossy(editor.document)).split(`${location.origin}/p/`).join('/p/');
-    if (markdown === base.current.original) { latest.current.onDirty(false); return; }
-    emitted.current = markdown;
-    latest.current.onChange(markdown);
-  };
-  const latest = useRef({ onChange, onDirty, flush, notify });
-  useEffect(() => { latest.current = { onChange, onDirty, flush, notify }; });
+  const latest = useRef({ onChange, onDirty, notify });
+  useEffect(() => { latest.current = { onChange, onDirty, notify }; });
+  const typed = useRef<TypedText | null>(null);
+  useEffect(() => {
+    const own = typedText({
+      read: () => preserve(base.current, editor.blocksToMarkdownLossy(editor.document)).split(`${location.origin}/p/`).join('/p/'),
+      unchanged: (markdown) => markdown === base.current.original,
+      emit: (markdown) => { emitted.current = markdown; latest.current.onChange(markdown); },
+      settle: () => latest.current.onDirty(false),
+      later: (run) => { const timer = setTimeout(run, SAVE_DELAY_MS); return () => clearTimeout(timer); },
+    });
+    typed.current = own;
+    return () => { if (own.pending()) own.flush(); };
+  }, [editor]);
+  const pending = () => typed.current?.pending() === true;
+  const flushNow = () => typed.current?.flush() ?? '';
+  useImperativeHandle(handle, () => ({ flush: () => (typed.current ? typed.current.flush() : value) }), [value]);
   useEffect(() => { if (focused) editor.focus(); }, [editor, focused]);
 
   useEffect(() => {
@@ -61,7 +68,7 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
     void (async () => {
       const mine = emitted.current !== null && value === emitted.current;
       if (!mine) {
-        if (timer.current) return;
+        if (pending()) return;
         loading.current = true;
         const blocks = await blocksFromMarkdown(editor, value);
         if (!alive) return;
@@ -69,7 +76,7 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
         loading.current = false;
       }
       base.current = { original: value, rendered: await editor.blocksToMarkdownLossy(editor.document) };
-      if (!timer.current) latest.current.onDirty(false);
+      if (!pending()) latest.current.onDirty(false);
     })();
     return () => { alive = false; };
   }, [value, editor]);
@@ -114,7 +121,6 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
     return null;
   };
 
-  useEffect(() => () => { if (timer.current) void latest.current.flush(); }, []);
 
   return (
     <>
@@ -129,9 +135,9 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
         if (loading.current) return;
         turnTypedFormula(editor);
         latest.current.onDirty(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+        typed.current?.typed();
       }}
+      onBlur={() => { if (pending()) flushNow(); }}
     >
       <FormattingToolbarController formattingToolbar={() => <FormattingToolbar>{[...getFormattingToolbarItems(), <FormulaButton key="formula" onClick={() => insertFormula(editor)} />, <AssistButton key="assist" onClick={() => void startAssist()} />]}</FormattingToolbar>} />
       <SuggestionMenuController triggerCharacter="/" getItems={async (query) => filterSuggestionItems([...getDefaultReactSlashMenuItems(editor), ...formulaItems(editor, t.editor)], query)} />
