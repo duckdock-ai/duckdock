@@ -524,7 +524,7 @@ one that changes on every run.
   stored format change comes with a migration that moves the existing data.
 - **Importing a module opens no data.** The database, its migrations, the starter agents and the data
   folder itself are opened only by an entry point that calls `openDatabase()` (`server/src/db/open.ts`):
-  the server (`server/src/index.ts`), the proofs, the search evaluation and the test preload
+  the server (`server/src/index.ts`), the proofs, the search evaluation, the map evaluation (`server/src/map/mapEval.ts`) and the test preload
   (`server/test/home.ts`). A module never reads or writes data, starts a fill or creates a folder at
   import; a start belongs to a function the entry point calls. Before `openDatabase()` every read
   fails with that reason, and `server/test/importOpensNothing.test.ts` imports every server module

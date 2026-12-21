@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4a36a284-d014-4b73-ba59-66635468ca07",
+  "id": "5715f735-195d-4db5-8329-d9f7d58b5022",
   "prevIds": [
-    "0084badb-22e9-4aac-b43d-c7b01a178d2a"
+    "4a36a284-d014-4b73-ba59-66635468ca07"
   ],
   "ddl": [
     {
@@ -9929,6 +9929,16 @@
     {
       "table": "map_node",
       "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_node",
+      "name": "words",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
