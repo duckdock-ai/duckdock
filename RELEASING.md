@@ -69,7 +69,7 @@ run anywhere else.
    `## X.Y.Z` section in the changelog. Intake writes the kind (`stable` or `canary`), the update
    channel (`latest` or `canary`), the parts and whether each job runs.
 2. **Parts.** Every part is built unless the claim left it out (`--only`, `--add`, `--drop`):
-   `checks` (the gate of `check.yml`), `install` (`install.yml`: a fresh install, and the newest stable
+   `checks` (the gate of `check.yml`), `install` (`install.yml` on Linux and macOS: a fresh install, and the newest stable
    version updated to this commit), `macos`, `windows` and `linux` (the packages, from `desktop.yml`),
    `smoke` (each package installed silently and its server started) and `sbom` (the SPDX bill of
    materials). `scripts/release-rules.ts` says which job each part runs.
