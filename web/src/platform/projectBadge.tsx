@@ -5,6 +5,7 @@ import { useT } from './i18n';
 
 const Projects = createContext<Pick<Project, 'id' | 'name'>[]>([]);
 export const ProjectsProvider = Projects.Provider;
+export const ProjectsContext = Projects;
 
 export const projectInput = (input: Record<string, unknown>): string | undefined => (typeof input.project_id === 'string' ? input.project_id : undefined);
 

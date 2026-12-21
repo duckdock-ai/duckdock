@@ -62,5 +62,6 @@ export interface DesktopBridge {
     watch: (listener: (state: UpdateState) => void) => () => void;
   };
   chooseFolder: () => Promise<string | null>;
+  pathOfFile: (file: File) => string;
   server: { restart: () => Promise<void>; openLog: () => Promise<void> };
 }

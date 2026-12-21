@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
-import { asksConsent, onePerVendor, quickWayOf, reachedOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
+import { onePerVendor, quickWayOf, reachedOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
+import { asksConsent } from '../../web/src/projects/projectStart.js';
 
 test('the first run opens on the introduction until a model works, then on the project, and a step the person picked stays', () => {
   expect(screenOf(null, false)).toBe('welcome');
   expect(screenOf(null, true)).toBe('project');
   expect(screenOf('model', true)).toBe('model');
-  expect(screenOf('ask', false)).toBe('ask');
+  expect(screenOf('project', false)).toBe('project');
 });
 
 test('the progress lets the person go back to every step they passed and to what is already done', () => {

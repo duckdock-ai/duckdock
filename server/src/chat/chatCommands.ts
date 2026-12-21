@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { markRead } from '../people/attention.js';
-import { compactChat, personConversation, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
+import { compactChat, personConversation, sendChat, sendQueuedNow, stopChat, unqueueChat, whenQuiet } from './chat.js';
 import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
 import { looking } from './chatLooking.js';
 import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
 import { askAside, asideIn } from './aside.js';
 import { CommandError, define, forbiddenText, isPerson, LEAD_MODES, personOf, type Actor } from '../platform/command.js';
-import { clearChat, deleteConversation, openConversation, updateConversation } from '../db.js';
+import { clearChat, deleteConversation, getProject, moveConversation, openConversation, updateConversation } from '../db.js';
 import { ownConversation, seenConversation } from './conversationAccess.js';
 import { signedBy } from '../people/people.ee.js';
 import type { Lane } from './chatQuestions.js';
@@ -126,6 +126,21 @@ export const conversationUpdate = define({
     if ((input.mode !== undefined || input.shared !== undefined) && !isPerson(actor)) throw new CommandError('forbidden', forbiddenText());
     ownConversation(input.id, actor);
     updateConversation(input.id, { ...(input.title === undefined ? {} : { title: input.title }), ...(input.archived === undefined ? {} : { archived: input.archived ? 1 : 0 }), ...(input.mode === undefined ? {} : { mode: input.mode }), ...(input.shared === undefined ? {} : { shared: input.shared ? 1 : 0 }) });
+  },
+});
+
+export const conversationMove = define({
+  name: 'conversation.move', effect: 'write', description: 'Move a conversation of the person to another project, when it turned out to be about that project: its messages, its waiting messages and its goal go with it, and it becomes the person\'s open conversation there. The lead agent of that project goes on with the earlier messages carried over. When the lead agent is answering in it, the move happens as soon as that answer ends. A thread about a task stays with its task. Answers when the move happened: now or after the current answer.',
+  input: z.object({ id: z.string().describe('The conversation to move.'), project_id: z.string().describe('The project to move it to: its id.') }),
+  run: (input, actor) => {
+    const conversation = ownConversation(input.id, actor);
+    if (conversation.task_id) throw new CommandError('invalid', m().threadStaysWithTask);
+    const target = getProject(input.project_id);
+    if (!target) throw new CommandError('not_found', m().projectMissing);
+    if (target.id === conversation.project_id) return { moved: 'now' as const, project_id: target.id };
+    const person = signedBy(personOf(actor));
+    const moved = whenQuiet(conversation.id, () => { if (moveConversation(conversation.id, target.id)) openConversation(target.id, person, conversation.id); });
+    return { moved, project_id: target.id };
   },
 });
 

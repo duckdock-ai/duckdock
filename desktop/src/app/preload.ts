@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import { BRIDGE_NAME, CHANNELS, desktopPlatform, titleBarOf, type DesktopBridge, type TitleBar, type UpdateState } from './bridge.js';
 
 const platform = desktopPlatform(process.platform);
@@ -28,6 +28,7 @@ const bridge: DesktopBridge = {
     },
   },
   chooseFolder: () => ipcRenderer.invoke(CHANNELS.chooseFolder),
+  pathOfFile: (file) => webUtils.getPathForFile(file),
   server: {
     restart: () => ipcRenderer.invoke(CHANNELS.serverRestart),
     openLog: () => ipcRenderer.invoke(CHANNELS.serverOpenLog),
