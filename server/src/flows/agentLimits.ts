@@ -7,7 +7,7 @@ import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type RuntimeNeed, type ToolOutcome } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getAsk, getConnection, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
+import { addEvent, getAgent, getAsk, type Ask, getConnection, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
 import { overBudget } from '../projects/budget.js';
 import { connectionBudgetSpent } from '../agents/connections.js';
 import type { Failure } from '../agents/providers.shared.js';
@@ -17,7 +17,7 @@ import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
 import { actionsOf, type Action } from './permissionActions.js';
 import type { RunOutcome } from './runtools.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
-import { freePort } from '../platform/net.js';
+import { freePort, resolvesPrivate } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
 import { fileWriters, guard, isolated, isolationOf, localReachOf, runTemp } from './policy.js';
@@ -82,14 +82,19 @@ function ranUnasked(run: AgentRun, kind: string, subject: string, decision: Deci
   run.outcome.unasked.push(key);
   noteUnasked({ kind, asker: 'task', subject, input: seen, risk: decision.rule.risk, place: run.worktree, project_id: run.at.project.id, task_id: run.task.id, run_id: run.state.runId, agent: run.at.stage.name, person: run.task.author || null, patterns: null }, decision.rule);
 }
-function askedReach(run: AgentRun, refused: GuardVerdict): GuardVerdict {
+const fromShell = (run: AgentRun, tool: string, decision: Extract<Decision, { effect: 'ask' }>): { why: string; decision: Extract<Decision, { effect: 'ask' }> } => {
+  if (tool !== NETWORK_ASK) return { why: '', decision };
+  return { why: run.outcome.lastShell, decision: readsPages(run) ? { ...decision, risk: m().riskShellReach } : decision };
+};
+function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVerdict {
   const reach = reachOf(refused);
   if (!asksForHosts(run)) return refused;
   const decision = decide({ kind: reach.kind, subject: reach.subject, where: whereOf(run), scoped: scopedOf(run) });
   if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
   if (decision.effect === 'allow') { ranUnasked(run, reach.kind, reach.subject, decision, reach.seen); return { allow: true }; }
   if (nobodyToAsk(run)) return unanswered(reach.subject);
-  asked(run, reach.kind, reach.subject, decision);
+  const shell = fromShell(run, tool, decision);
+  asked(run, reach.kind, reach.subject, shell.decision, shell.why);
   return { allow: false, reason: reach.said };
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
@@ -108,9 +113,18 @@ function permitted(run: AgentRun, tool: string, input: Record<string, unknown>):
   return { allow: true };
 }
 const subjectsOf = (ids: string[]) => ids.flatMap((id) => getAsk(id)?.subject ?? []);
+const SHELL_KIND = 'host';
+const SHELL_TOOLS = new Set(['Bash', 'BashSession']);
+const programOf = (command: string): string => command.trim().split(/\s+/)[0] ?? '';
+const fromTheShell = (ask: Ask): boolean => ask.kind === SHELL_KIND && !!ask.why;
+function heldText(asks: Ask[]): string {
+  const plain = asks.filter((ask) => !fromTheShell(ask)).map((ask) => ask.subject);
+  const shell = asks.filter(fromTheShell).map((ask) => m().ask.shellLine(ask.subject, programOf(ask.why), ask.risk === m().riskShellReach));
+  return m().ask.held(plain, shell);
+}
 export function heldForAsks(outcome: Pick<RunOutcome, 'asks' | 'pausedFor'>): Held | null {
   if (outcome.pausedFor.length) return holds(m().agentDenialsHeld(outcome.pausedFor), true, outcome.asks);
-  return outcome.asks.length ? holds(m().ask.held(subjectsOf(outcome.asks)), true, outcome.asks) : null;
+  return outcome.asks.length ? holds(heldText(outcome.asks.flatMap((id) => getAsk(id) ?? [])), true, outcome.asks) : null;
 }
 export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort'> {
   const effort = effortOf(agent.effort);
@@ -176,6 +190,11 @@ function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, 
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
 
+async function inThePrivateNetwork(verdict: GuardVerdict): Promise<GuardVerdict> {
+  if (!verdict.page || !(await resolvesPrivate(verdict.page.host))) return verdict;
+  return { allow: false, reason: m().denyHost(verdict.page.host), host: verdict.page.host };
+}
+
 export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0): RunSpec['guard'] {
   const { task, state: { runId }, worktree } = run;
   const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [], ...(isolation?.shut ? { shut: isolation.shut } : {}), localPorts: runPorts(run, port) };
@@ -184,8 +203,8 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const subagents = subagentGuard(run);
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
-    const own = (counted ? subagents(tool) : null) ?? guard(at, tool, toolInput);
-    if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own));
+    const own = await inThePrivateNetwork((counted ? subagents(tool) : null) ?? guard(at, tool, toolInput));
+    if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own, tool));
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
     const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id });
@@ -194,6 +213,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const denials = denialCount();
   return async (tool, toolInput, counted) => {
     if (tool === MALFORMED_CALL) return malformedVerdict(repeats, toolInput, told);
+    if (SHELL_TOOLS.has(tool) && typeof toolInput.command === 'string') run.outcome.lastShell = toolInput.command;
     if (run.outcome.pausedFor.length) return { allow: false, reason: m().denialsPaused };
     const parked = counted ? spentOut(run) : '';
     if (parked) return told(tool, { allow: false, reason: parked, end: parked });

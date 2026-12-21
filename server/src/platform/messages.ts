@@ -1553,15 +1553,17 @@ export interface Messages {
   riskStrictCommand: string;
   riskReadOnlySet: string;
   riskPageRead: string;
+  riskShellReach: string;
   riskPageNotListed: string;
   riskHostNotListed: string;
   riskWebSearch: string;
   riskSessionAsks: string;
   ask: {
     asked: (subject: string) => string;
+    shellLine: (host: string, program: string, pagesOpen: boolean) => string;
     ranUnasked: (kind: string, what: string, set: string) => string;
     pending: (subjects: string[]) => string;
-    held: (subjects: string[]) => string;
+    held: (subjects: string[], sentences?: string[]) => string;
     allowed: (subject: string, how: string) => string;
     refused: (subject: string) => string;
     refusedWith: (subject: string, note: string) => string;

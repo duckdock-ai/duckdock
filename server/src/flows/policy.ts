@@ -9,6 +9,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
+import { isPrivateName } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
@@ -92,7 +93,9 @@ function hostVerdict(host: string, at: Guarded): GuardVerdict {
 }
 function pageVerdict(url: unknown, at: Guarded): GuardVerdict {
   const verdict = hostVerdict(hostOfUrl(url), at);
-  return verdict.host && !isLocalName(hostParts(verdict.host).name) ? { allow: false, reason: m().denyPage(verdict.host), page: { host: verdict.host, url: String(url) } } : verdict;
+  if (!verdict.host) return verdict;
+  const { name } = hostParts(verdict.host);
+  return isLocalName(name) || isPrivateName(name) ? verdict : { allow: false, reason: m().denyPage(verdict.host), page: { host: verdict.host, url: String(url) } };
 }
 function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
   if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch, search: String(input.query ?? '').trim() } : null;

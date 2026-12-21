@@ -49,6 +49,7 @@ function AnswerRow({ ask, revoked }: { ask: AskShown; revoked: boolean }) {
   return <SettingRow label={ask.subject} hint={hint}><span className="perm-rule-end"><Badge variant={ask.choice === 'refuse' || ask.choice === 'stop' ? 'red' : 'gray'} label={ask.status === 'withdrawn' ? t.permissions.unanswered : choiceLabel(t, ask, ask.choice ?? ask.status)} /></span></SettingRow>;
 }
 
+const URL_TAIL = 24;
 const seenText = (ask: UnaskedShown): string => { const said = ask.seen.url ?? ask.seen.query; return typeof said === 'string' && said ? said : ask.subject; };
 function UnaskedRow({ ask, notify }: { ask: UnaskedShown; notify: (m: string) => void }) {
   const t = useT();
@@ -59,10 +60,16 @@ function UnaskedRow({ ask, notify }: { ask: UnaskedShown; notify: (m: string) =>
     command('permission.rule_set', { kind: ask.kind, pattern: ask.subject, effect: 'ask', scope: 'project', scope_id: ask.project_id }).then(() => notify(t.permissions.askingNow), (e: Error) => notify(e.message)).finally(() => setBusy(false));
   };
   const hint = [word(t.permissions.kinds, ask.kind), ask.agent, agoText(ask.asked_at, now, t), t.permissions.byRule(ask.reason.text)].filter(Boolean).join(' · ');
+  const seen = seenText(ask);
+  const cut = Math.max(0, seen.length - URL_TAIL);
   return (
-    <SettingRow label={seenText(ask)} hint={hint}>
-      <span className="perm-rule-end"><Button size="sm" variant="ghost" label={t.permissions.askNextTime} isLoading={busy} onClick={askNext} /></span>
-    </SettingRow>
+    <div className="perm-unasked-row">
+      <div className="perm-unasked-text">
+        <span className="perm-url" title={seen}><span className="perm-url-start">{seen.slice(0, cut)}</span><span className="perm-url-end">{seen.slice(cut)}</span></span>
+        <Text type="supporting" color="secondary">{hint}</Text>
+      </div>
+      <Button size="sm" variant="ghost" label={t.permissions.askNextTime} isLoading={busy} onClick={askNext} />
+    </div>
   );
 }
 
@@ -133,7 +140,7 @@ export function PermissionsPanel({ project, focus, notify }: { project: Project 
       )}
       {project && <NewRule project={project} notify={notify} />}
       <SettingGroup title={t.permissions.unasked} hint={t.permissions.unaskedHint}>
-        {list.unasked.length ? list.unasked.map((ask) => <UnaskedRow key={ask.id} ask={ask} notify={notify} />) : <div className="perm-empty"><Text color="secondary">{t.permissions.unaskedEmpty}</Text></div>}
+        {list.unasked.length ? <div className="perm-unasked">{list.unasked.map((ask) => <UnaskedRow key={ask.id} ask={ask} notify={notify} />)}</div> : <div className="perm-empty"><Text color="secondary">{t.permissions.unaskedEmpty}</Text></div>}
       </SettingGroup>
       <SettingGroup title={t.permissions.answered}>
         {list.answered.length ? list.answered.map((ask) => <AnswerRow key={ask.id} ask={ask} revoked={!!ask.rule_id && ask.choice !== 'once' && !live.has(ask.id)} />) : <div className="perm-empty"><Text color="secondary">{t.permissions.answeredEmpty}</Text></div>}

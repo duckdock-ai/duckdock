@@ -4,13 +4,14 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
-import { guardOf, isolationFor, readsOnly, readsPages } from '../src/flows/agentLimits.js';
+import { guardOf, heldForAsks, isolationFor, readsOnly } from '../src/flows/agentLimits.js';
+import { m } from '../src/platform/i18n.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { run } from '../src/platform/command.js';
 import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import { permissionList, permissionPresets, permissionTemplateApply } from '../src/flows/permissionCommands.js';
 import { applyTemplate } from '../src/flows/permissionTemplates.js';
-import { browserServer } from '../src/flows/browser.js';
+import { browserFor, privateReach } from '../src/flows/browser.js';
 import { createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
@@ -20,6 +21,8 @@ const copy = join(root, 'copy');
 mkdirSync(copy);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
+const BROWSER_PORT = 4999;
+const UNLISTED_PORT = 6553;
 const stage: Stage = { id: 's1', name: 'Researcher', agent_id: '', kind: 'work' };
 
 function projectWith(template: PermissionTemplate) {
@@ -121,8 +124,11 @@ test('in auto the browser and the page tool open a new site without asking, and 
   expect(await call(task, 'WebFetch', { url: 'https://new.example.org/docs', prompt: 'Read' })).toMatchObject({ allow: true });
   expect(await call(task, NETWORK_ASK, { host: 'new.example.org', port: 443 })).toMatchObject({ allow: false });
   expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['host', 'new.example.org']]);
-  expect(browserServer(task.id, [], 0, readsPages(runOf(task))).args).not.toContain('--allowed-origins');
-  expect(browserServer(task.id, [], 0, readsPages(runOf(taskIn('ask')))).args).toContain('--allowed-origins');
+  const auto = await browserFor(runOf(task), BROWSER_PORT, guardOf(runOf(task)));
+  expect(auto?.args).toContain('--proxy-server');
+  expect(auto?.args).not.toContain('--allowed-origins');
+  const asking = taskIn('ask');
+  expect((await browserFor(runOf(asking), BROWSER_PORT, guardOf(runOf(asking))))?.args).toContain('--allowed-origins');
 });
 
 test('in auto a run without a system sandbox reads a new page without asking, and its shell still asks about the same site', async () => {
@@ -132,4 +138,27 @@ test('in auto a run without a system sandbox reads a new page without asking, an
   expect(await guard('mcp__playwright__browser_navigate', { url: 'https://unboxed.example.org/' }, true)).toMatchObject({ allow: true });
   expect(await guard(NETWORK_ASK, { host: 'unboxed.example.org', port: 443 }, true)).toMatchObject({ allow: false });
   expect(openAsksOfTask(task.id).map((one) => one.kind)).toEqual(['host']);
+});
+
+test('in auto the private network stays closed to pages: this machine on an unlisted port, private ranges and .local names ask, and a public page goes through', async () => {
+  const task = taskIn('auto');
+  expect(await call(task, 'WebFetch', { url: `http://127.0.0.1:${UNLISTED_PORT}/admin`, prompt: 'Read' })).toMatchObject({ allow: false });
+  expect(await call(task, 'mcp__playwright__browser_navigate', { url: 'http://10.0.0.5/' })).toMatchObject({ allow: false });
+  expect(await call(task, 'WebFetch', { url: 'http://printer.local/status', prompt: 'Read' })).toMatchObject({ allow: false });
+  expect(await call(task, 'WebFetch', { url: 'http://localhost/status', prompt: 'Read' })).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id).map((one) => one.kind)).not.toContain('page');
+  expect(await call(task, 'WebFetch', { url: 'https://public.example.org/', prompt: 'Read' })).toMatchObject({ allow: true });
+  const reach = privateReach(guardOf(runOf(taskIn('auto'))));
+  expect(await reach('192.168.1.10:80')).toMatchObject({ allow: false });
+  expect(await reach('public.example.org:443')).toMatchObject({ allow: true });
+});
+
+test('when auto asks about an address the shell wants, the task says it came from the shell and that pages do not ask', async () => {
+  const task = taskIn('auto');
+  const agentRun = runOf(task);
+  const guard = guardOf(agentRun);
+  await guard('Bash', { command: 'curl -s https://developer.mozilla.org/en-US/' }, true);
+  await guard(NETWORK_ASK, { host: 'developer.mozilla.org', port: 443 }, true);
+  expect(heldForAsks(agentRun.outcome)?.text).toBe(m().ask.held([], [m().ask.shellLine('developer.mozilla.org', 'curl', true)]));
+  expect(m().ask.shellLine('developer.mozilla.org', 'curl', true)).toBe('The agent wants to connect to developer.mozilla.org from the shell (curl). Pages and searches don\'t ask; shell connections do.');
 });

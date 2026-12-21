@@ -59,7 +59,9 @@ change it rule by rule. Your own rules stay when you pick another preset.
 
 Reading a web page here means DuckDock's own page tool fetching it, or the agent's browser opening it. The shell,
 `git` and the package managers keep to the project's list of addresses: under **Auto** they still ask about a new
-one.
+one, and the task says that the shell asked, with the command. Pages never reach the private network on their own:
+this machine, private addresses (10.x, 172.16–31.x, 192.168.x, link-local) and `.local` names, also behind a public
+name, are open only on the ports and hosts the project lists, and anything else there is asked about.
 
 A task or an agent can have its own preset: pick it under **What agents may do** in the task panel. The task's
 preset wins over its agent's, and the agent's over the project's. Picking one needs the right to manage the
