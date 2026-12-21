@@ -1,13 +1,15 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, normalize, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { DUCKDOCK_HOME } from '../platform/home.js';
+import { asDuckDock, gitWith } from '../platform/gitRun.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
 import { isShadowed } from '../platform/shadow.js';
 import type { RecentRepo } from './starters.shared.js';
+import { MAX_CONTEXT_MIB } from './contextFiles.shared.js';
 
 const MAX_OUTPUT_BYTES = 8_388_608;
 const REPO_LIST_TIMEOUT_MS = 30_000;
@@ -47,7 +49,12 @@ export function browse(path: string | undefined) {
 const MAX_RECENT = 5;
 const GIT_MARKS = ['.git/index', '.git/HEAD', '.git'];
 const lastChange = (repo: string) => Math.max(0, ...GIT_MARKS.map((mark) => join(repo, mark)).filter((path) => existsSync(path)).map((path) => statSync(path).mtimeMs));
-const shownDirs = (at: string) => (existsSync(at) ? readdirSync(at, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules').map((e) => join(at, e.name)) : []);
+const CLOSED_TO_US = new Set(['EPERM', 'EACCES']);
+function entriesWeMayRead(at: string) {
+  try { return readdirSync(at, { withFileTypes: true }); }
+  catch (e) { if (e instanceof Error && 'code' in e && CLOSED_TO_US.has(String(e.code))) return []; throw e; }
+}
+const shownDirs = (at: string) => (existsSync(at) ? entriesWeMayRead(at).filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules').map((e) => join(at, e.name)) : []);
 
 export function recentRepos(home: string): RecentRepo[] {
   const roots = [home, ...PLACES.map((name) => join(home, name))];
@@ -107,4 +114,28 @@ export async function initRepo(path: string) {
   const git = (...args: string[]) => run('git', ['-C', path, ...args]);
   if (!existsSync(join(path, '.git'))) await git('init', '-b', 'main');
   await git('rev-parse', '--verify', 'HEAD').catch(() => git('commit', '--allow-empty', '-m', 'Initial commit'));
+}
+
+export interface ContextFile { path: string; data: string }
+const CONTEXT_COMMIT = 'Add the files the project started with';
+const MIB = 1_048_576;
+const MAX_CONTEXT_BYTES = MAX_CONTEXT_MIB * MIB;
+
+function placeInside(folder: string, path: string): string {
+  const relative = normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
+  const target = resolve(folder, relative);
+  if (!relative || relative.startsWith('..') || !target.startsWith(folder + sep) || relative.split('/').includes('.git')) throw new Error(m().contextFileBadPath(path));
+  return target;
+}
+
+export async function keepContextFiles(folder: string, files: ContextFile[]): Promise<void> {
+  if (!files.length) return;
+  const placed = files.map((file) => ({ target: placeInside(folder, file.path), bytes: Buffer.from(file.data, 'base64') }));
+  if (placed.reduce((sum, one) => sum + one.bytes.byteLength, 0) > MAX_CONTEXT_BYTES) throw new Error(m().contextFilesTooLarge(MAX_CONTEXT_MIB));
+  for (const { target, bytes } of placed) {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes);
+  }
+  await gitWith(folder, asDuckDock, ['add', '--all']);
+  await gitWith(folder, asDuckDock, ['commit', '--quiet', '-m', CONTEXT_COMMIT]);
 }

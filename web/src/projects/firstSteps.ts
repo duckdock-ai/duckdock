@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { api } from '../platform/api';
-import type { Plan } from '../projects/ProcessFile';
+import type { Plan } from './ProcessFile';
 
 export type Reading = { at: 'reading'; files: number } | { at: 'read'; files: number } | { at: 'failed'; detail: string };
 export interface FirstSteps { reading: Reading | null; plan: Plan | null }

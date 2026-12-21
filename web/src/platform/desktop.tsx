@@ -82,6 +82,14 @@ function desktopUpdates(): { updates: DesktopUpdates; version: () => Promise<str
   return { updates: update as DesktopUpdates, version: version as () => Promise<string> };
 }
 
+export function desktopPathOf(file: File): string | null {
+  const found: unknown = Reflect.get(window, 'duckdockDesktop');
+  const pathOf: unknown = found && typeof found === 'object' ? Reflect.get(found, 'pathOfFile') : null;
+  if (typeof pathOf !== 'function') return null;
+  const path: unknown = pathOf(file);
+  return typeof path === 'string' && path ? path : null;
+}
+
 export interface DesktopUpdateControl { state: UpdateState; version: string; check: () => void; apply: () => void }
 
 export function useDesktopUpdates(): DesktopUpdateControl | null {

@@ -1,10 +1,12 @@
 import { ContextMeter, type ContextFill } from './ContextMeter';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ask } from '../platform/confirm';
 import { Text } from '@astryxdesign/core/Text';
 import { api, onChat } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
+import { ProjectsContext } from '../platform/projectBadge';
+import { showProjectView } from '../platform/route';
 import { conversationsFor, searched, type Found } from './conversationSearch';
 
 interface Conversation { id: string; title: string; updated: number; created: number; archived: number; shared: number; mine: boolean; messages: number; context: ContextFill | null }
@@ -21,6 +23,8 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const projects = useContext(ProjectsContext).filter((one) => one.id !== projectId);
   const box = useRef<HTMLDivElement>(null);
   const fail = useCallback((e: unknown) => notify(e instanceof Error ? e.message : String(e)), [notify]);
 
@@ -57,6 +61,15 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); api(`/conversations/${id}`, 'PATCH', { title }).then(() => load(query)).catch(fail); };
   const share = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { shared: !c.shared }).then(() => load(query)).catch(fail);
   const archive = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { archived: !c.archived }).then(() => load(query)).catch(fail);
+  const move = (c: Conversation, to: string) => {
+    setMoving(null);
+    api<{ moved: 'now' | 'after' }>(`/conversations/${c.id}/move`, 'POST', { project_id: to }).then((r) => {
+      if (r.moved === 'after') { notify(t.chat.moveAfter); return load(query); }
+      setOpen(false);
+      showProjectView(to, 'board');
+      return undefined;
+    }).catch(fail);
+  };
   const remove = async (c: Conversation) => { if (await ask(t.chat.removeConversation(c.title || t.chat.untitled), t.common.delete)) api(`/conversations/${c.id}`, 'DELETE').then(() => load(query)).catch(fail); };
 
   const list = conversationsFor(all, found, query);
@@ -91,15 +104,27 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
                 {c.mine && <span className="chat-history-actions">
                   <button onClick={() => void share(c)} title={c.shared ? t.chat.unshareConversation : t.chat.shareConversation} aria-label={c.shared ? t.chat.unshareConversation : t.chat.shareConversation}><NavIcon name={c.shared ? 'lock' : 'globe'} /></button>
                   <button onClick={() => setRenaming({ id: c.id, title: c.title })} title={t.chat.rename} aria-label={t.chat.rename}><NavIcon name="edit" /></button>
+                  <button onClick={() => setMoving(moving === c.id ? null : c.id)} disabled={!projects.length} title={t.chat.moveConversation} aria-label={t.chat.moveConversation} aria-expanded={moving === c.id}><NavIcon name="move" /></button>
                   <button onClick={() => void archive(c)} title={c.archived ? t.chat.unarchive : t.chat.archive} aria-label={c.archived ? t.chat.unarchive : t.chat.archive}><NavIcon name={c.archived ? 'undo' : 'archive'} /></button>
                   <button className="danger" onClick={() => void remove(c)} title={t.common.delete} aria-label={t.common.delete}><NavIcon name="trash" /></button>
                 </span>}
+                {moving === c.id && <MoveTo projects={projects} onMove={(to) => move(c, to)} />}
               </div>
             ))}
           </div>
           {(archived || kept > 0) && <button className="chat-history-foot" onClick={() => setArchived(!archived)}><NavIcon name={archived ? 'back' : 'archive'} />{archived ? t.chat.showActive : t.chat.showArchived(kept)}</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+function MoveTo({ projects, onMove }: { projects: { id: string; name: string }[]; onMove: (to: string) => void }) {
+  const t = useT();
+  return (
+    <div className="chat-history-move" role="group" aria-label={t.chat.moveConversation}>
+      <Text type="supporting" color="secondary">{t.chat.moveTo}</Text>
+      {projects.map((one) => <button key={one.id} type="button" onClick={() => onMove(one.id)}>{one.name}</button>)}
     </div>
   );
 }

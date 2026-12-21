@@ -8,7 +8,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { showView } from '../platform/route';
 import { PlanBody } from '../projects/ProcessFile';
-import { useFirstSteps, type Reading } from './firstSteps';
+import { useFirstSteps, type Reading } from '../projects/firstSteps';
 
 export function useStarters(projectId: string): StarterAsk[] | null {
   const [got, setGot] = useState<{ id: string; starters: StarterAsk[] } | null>(null);

@@ -28,7 +28,7 @@ import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
 import { CommandError, type PersonRef } from '../platform/command.js';
 import { changedContext, forgetTold } from './turnContext.js';
-import { carriedHistory, SessionGone, sessionMovedAway } from './leadCarry.js';
+import { carriedHistory, historyLeftBehind, SessionGone, sessionMovedAway } from './leadCarry.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
 import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
@@ -183,7 +183,7 @@ function inboxOf(project: Project, conversation: Conversation, turn: Turn): Pick
 type Answering = Omit<Leading, 'tools'>;
 async function answered(at: Answering, spend: Spend): Promise<Worked> {
   const carry = () => carriedHistory({ ...at, person: signedBy(at.turn.sender) });
-  const moved = sessionMovedAway(at.conversation, at.place);
+  const moved = sessionMovedAway(at.conversation, at.place) || historyLeftBehind(at.conversation);
   try {
     return await answeredIn(at, spend, moved ? await carry() : null);
   } catch (e) {
@@ -479,6 +479,16 @@ async function drain(project: Project, conversation: Conversation) {
   answering.delete(conversation.id);
   busy.delete(conversation.id);
   announce({ type: 'chat_busy', ...said, busy: false });
+  const after = quietWork.get(conversation.id);
+  quietWork.delete(conversation.id);
+  for (const work of after ?? []) work();
+}
+
+const quietWork = new Map<string, (() => void)[]>();
+export function whenQuiet(conversationId: string, work: () => void): 'now' | 'after' {
+  if (!busy.has(conversationId)) { work(); return 'now'; }
+  quietWork.set(conversationId, [...(quietWork.get(conversationId) ?? []), work]);
+  return 'after';
 }
 
 const answering = new Map<string, string>();
