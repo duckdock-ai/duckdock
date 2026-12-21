@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
+  named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
+  hook stops the prompt, the session's end hook now runs too.
 - **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
   into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
   Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask

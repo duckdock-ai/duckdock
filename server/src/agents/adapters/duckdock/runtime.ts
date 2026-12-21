@@ -133,25 +133,32 @@ export const duckdock: AgentRuntime = {
     if (spec.isolation && !sandboxReady()) { yield { type: 'finished', ok: false, error: m().sandboxMissing }; return; }
     if (spec.sessionId && spec.fork !== true) reapShells(dbSessionStore, spec.sessionId);
     const bench = await workbench(spec);
-    const compactor = await compactorOf(spec, port);
-    const plugins = pluginRun(spec, bench.place, { port, scratch: bench.scratch, system: (own) => [BASE_PROMPT, own].filter(Boolean).join('\n\n'), tools: () => bench.tools });
-    const source = sessionSource(spec);
-    const started = await plugins.hooks.fire('SessionStart', { source }, source);
-    const submitted = await plugins.hooks.fire('UserPromptSubmit', { prompt: spec.prompt });
-    if (submitted.blocked !== null) { await bench.close(); yield { type: 'finished', ok: false, error: m().pluginHookStopped(submitted.blocked) }; return; }
-    const tools = plugins.agent ? [...bench.tools, plugins.agent] : bench.tools;
-    const prompt = promptOf({ ...spec, prompt: withCalledSkill(spec.prompt, spec.pluginParts, plugins.place) }, [...bench.notes, ...started.context, ...submitted.context]);
     try {
-      for await (const ev of runLoop({
-        port, model: spec.model, effort: spec.effort, system: systemOf(spec, plugins.skills), tools, prompt, hooks: plugins.loop,
-        maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.halt ? AbortSignal.any([spec.abort.signal, spec.halt]) : spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, streams: spec.streams, compactOnly: spec.compact, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing), nearKnowledge: spec.nearKnowledge,
-      })) {
-        if (ev.type === 'started') { bench.shells.bind(ev.sessionId); plugins.hooks.boundTo(ev.sessionId); }
-        yield ev;
-      }
+      yield* session(spec, port, bench);
     } finally {
-      await plugins.hooks.fire('SessionEnd', { reason: SESSION_END });
       await bench.close();
     }
   },
 };
+
+async function* session(spec: RunSpec, port: ModelPort, bench: Workbench): AsyncGenerator<AgentEvent> {
+  const plugins = pluginRun(spec, bench.place, { port, scratch: bench.scratch, system: (own) => [BASE_PROMPT, own].filter(Boolean).join('\n\n'), tools: () => bench.tools });
+  try {
+    const compactor = await compactorOf(spec, port);
+    const source = sessionSource(spec);
+    const started = await plugins.hooks.fire('SessionStart', { source }, source);
+    const submitted = await plugins.hooks.fire('UserPromptSubmit', { prompt: spec.prompt });
+    if (submitted.blocked !== null) { yield { type: 'finished', ok: false, error: m().pluginHookStopped(submitted.blocked) }; return; }
+    const tools = plugins.agent ? [...bench.tools, plugins.agent] : bench.tools;
+    const prompt = promptOf({ ...spec, prompt: withCalledSkill(spec.prompt, spec.pluginParts, plugins.place) }, [...bench.notes, ...started.context, ...submitted.context]);
+    for await (const ev of runLoop({
+      port, model: spec.model, effort: spec.effort, system: systemOf(spec, plugins.skills), tools, prompt, hooks: plugins.loop,
+      maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.halt ? AbortSignal.any([spec.abort.signal, spec.halt]) : spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, streams: spec.streams, compactOnly: spec.compact, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing), nearKnowledge: spec.nearKnowledge,
+    })) {
+      if (ev.type === 'started') { bench.shells.bind(ev.sessionId); plugins.hooks.boundTo(ev.sessionId); }
+      yield ev;
+    }
+  } finally {
+    await plugins.hooks.fire('SessionEnd', { reason: SESSION_END });
+  }
+}
