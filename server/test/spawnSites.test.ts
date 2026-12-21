@@ -29,7 +29,8 @@ const KNOWN: Record<string, string> = {
   'plugins/standard/upload.ts': 'converts a file the person uploaded',
   'platform/serverStop.ts': 'taskkill /T /F on a process tree the server ends (a held program, an agent shell, a left shell, a background process), on Windows only, with fixed arguments',
   'platform/processStarted.ts': 'reads the start time of a process, with ps or on Windows with PowerShell Get-Process, fixed arguments and a number for the pid',
-  'platform/opener.ts': 'opens the owner-only sign-in page in the default browser with open or xdg-open and a fixed file address',
+  'platform/opener.ts': 'opens the owner-only sign-in page in the default browser with open, xdg-open or rundll32 and a fixed file address',
+  'admin/startAtLogin.ts': 'launchctl, systemctl --user, schtasks, taskkill and wscript to start DuckDock at login, with fixed arguments and the files DuckDock wrote',
 };
 
 function sourcesUnder(folder: string): string[] {
