@@ -16,9 +16,9 @@ export const taskOpenCopy = define({
   input: z.object({ id: z.string() }),
   run: ({ id }, actor) => {
     if (!isPerson(actor)) throw new CommandError('forbidden', m().roleForbids);
-    if (!opensFolders()) throw new CommandError('invalid', m().noFolderOpener);
     const task = reach(id, actor);
     if (!task.worktree || !existsSync(task.worktree)) throw new CommandError('not_found', m().noWorkingCopy);
+    if (!opensFolders()) throw new CommandError('invalid', m().noFolderOpener);
     openOnDesktop(task.worktree);
     return { opened: task.worktree };
   },
