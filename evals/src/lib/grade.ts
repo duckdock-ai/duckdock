@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostEnv, sh } from './shell.js';
 import type { DraftCall } from '../record.js';
+import type { QueueFacts } from './queue.js';
 
 const TEST_TIMEOUT_MS = 180_000;
 const PASSED = /^\(pass\) (.+?)(?: \[[\d.]+m?s\])?$/;
@@ -30,6 +31,7 @@ export interface GradeContext {
   drafts: DraftCall[];
   made: Made;
   calls: ToolCall[] | null;
+  queue?: QueueFacts;
 }
 
 export interface Grade { score: number; notes: string[] }

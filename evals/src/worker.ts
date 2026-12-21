@@ -10,7 +10,8 @@ import type { GradeContext } from './lib/grade.js';
 import { answerOf, leadToolCounts, toolCalls, lessonsOf, routeOf, runsOpen, runtimeCounts, snapshot, spendByKind, startingContexts, stepsOf, toolCounts, type Snapshot } from './metrics.js';
 import { recordShape, type CellRecord } from './record.js';
 import { connectionPlan, MODEL_KEY, OPENAI_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
-import { scriptedModel, type ScriptedModel } from './lib/scriptedModel.js';
+import { scriptedModel, scriptedParts, type ScriptedModel } from './lib/scriptedModel.js';
+import { queueFacts, type QueueFacts } from './lib/queue.js';
 import { loadSuite, taskIn } from './suite.js';
 import { cellRoot } from './lib/places.js';
 import { InfraError, sh } from './lib/shell.js';
@@ -48,6 +49,7 @@ const prepareOf = (task: BatteryTask) => task.prepareCommand ?? PREPARE;
 
 function scriptedFor(cell: Cell): ScriptedModel | null {
   if (!cell.scripted) return null;
+  if (cell.task.scripts) return scriptedParts(cell.task.scripts);
   if (!cell.task.script) throw new InfraError(`${cell.task.id} has no script for the scripted model`);
   return scriptedModel(cell.task.script, cell.task.entry.kind === 'task' ? cell.task.entry.title : cell.task.entry.text);
 }
@@ -86,7 +88,7 @@ async function gradedTree(repo: string, base: string, snap: Snapshot, into: stri
   return { delivered, changed };
 }
 
-function recordOf(cell: Cell, commit: string, driven: Driven, snap: Snapshot, graded: { score: number; notes: string[]; delivered: boolean; changed: string[] }): CellRecord {
+function recordOf(cell: Cell, commit: string, driven: Driven, snap: Snapshot, graded: { score: number; notes: string[]; delivered: boolean; changed: string[]; queue: QueueFacts }): CellRecord {
   const route = routeOf(snap);
   const walked = stepsOf(snap);
   const tools = toolCounts(snap.events);
@@ -106,7 +108,7 @@ function recordOf(cell: Cell, commit: string, driven: Driven, snap: Snapshot, gr
     approvals: driven.approvals, user_roundtrips: driven.roundtrips, manual_starts: driven.manualStarts,
     tasks_created: snap.tasks.length, delivered: graded.delivered, changed_files: graded.changed,
     answer: answerOf(snap, driven.sentAt).slice(0, ANSWER_CHARS),
-    contexts: startingContexts(snap), lessons: lessonsOf(snap), drafts: draftCalls(driven),
+    contexts: startingContexts(snap), lessons: lessonsOf(snap), drafts: draftCalls(driven), queue: graded.queue,
   });
 }
 
@@ -135,9 +137,10 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     writeFileSync(`${cell.out}.transcript.json`, JSON.stringify({ ...snap, measured }));
     const tree = await gradedTree(repo, base, snap, join(dir, 'graded'), prepareOf(cell.task));
     const route = routeOf(snap);
-    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven), made: madeIn(home, projectId, driven.sentAt, { started: new Set(driven.started), before: new Set(driven.before) }), calls: toolCalls(snap) };
+    const queue = queueFacts(snap, driven);
+    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven), made: madeIn(home, projectId, driven.sentAt, { started: new Set(driven.started), before: new Set(driven.before) }), calls: toolCalls(snap), queue };
     const grade = await cell.task.grade(context).catch((crash: unknown) => ({ score: 0, notes: [`grader crashed: ${String(crash)}`] }));
-    return recordOf(cell, commit, driven, snap, { ...grade, ...tree });
+    return recordOf(cell, commit, driven, snap, { ...grade, ...tree, queue });
   } finally { await stopAll(); }
 }
 
