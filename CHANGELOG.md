@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
+- **Small local models read files again.** DuckDock's own Read refused `offset: 0`, which small models send for "from
+  the start"; a Researcher on `qwen3:1.7b` then concluded the file did not exist. 0 now means the first line, as in
+  Claude Code.
 - **A local model no longer stalls DuckDock on background work.** Search terms and the other background roles
   asked through Claude Code had no limit on the answer, so a small Ollama model could write for half an hour and hold
   Ollama while your tasks waited. The answer is now capped as it is for a direct request.
