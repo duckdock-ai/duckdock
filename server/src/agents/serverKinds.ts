@@ -10,9 +10,7 @@ const ANTHROPIC_RUNTIME = 'claude-code';
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_FORBIDDEN = 403;
 
-export const SERVER_KINDS = ['ollama', 'lmstudio', 'llamacpp', 'openai', 'anthropic'] as const;
-export type ServerKind = (typeof SERVER_KINDS)[number];
-export type Found = { found: true; kind: ServerKind; base_url: string; runtime: string; models: string[]; added_v1: boolean } | { found: false; reason: 'nothing' | 'key' | 'no_models' };
+import type { Found } from './serverKinds.shared.js';
 
 const ollamaShape = z.object({ models: z.array(z.object({ name: z.string() })) });
 const lmstudioShape = z.object({ models: z.array(z.object({ key: z.string() })) });

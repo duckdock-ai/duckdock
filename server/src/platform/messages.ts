@@ -1267,6 +1267,8 @@ export interface Messages {
   toolServerNeedsAuth: string;
   toolServerFields: string;
   connectionNotFound: string;
+  connectionNoProperties: string;
+  connectionNoModel: (model: string) => string;
   localNoSpace: (needed: string, free: string) => string;
   localDamaged: string;
   localNetwork: (host: string, tries: number) => string;

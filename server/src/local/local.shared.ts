@@ -65,3 +65,10 @@ export interface LocalJob {
   started_at: number;
   updated_at: number;
 }
+
+export const SERVER_STATUSES = ['off', 'starting', 'running', 'failed'] as const;
+export type ServerStatus = (typeof SERVER_STATUSES)[number];
+export interface ServerView { status: ServerStatus; port: number | null; base_url: string | null; error: string; engine: string | null; restarts: number }
+export interface LocalLoading { stage: string; percent: number | null; at: number }
+export interface LocalServerModel { id: string; window: number; native: number; spilled: boolean; refused: boolean; state: string; steps: number[]; chosen: number | null }
+export interface LocalServer extends ServerView { release: string; connection_id: string | null; chat_model: string | null; models: LocalServerModel[]; loading: Record<string, LocalLoading> }

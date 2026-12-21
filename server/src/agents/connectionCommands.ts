@@ -16,6 +16,9 @@ import { connectionSpend, unitOf, weightedOfAmount } from './connectionSpend.js'
 import { planUsage } from './usage.js';
 import { createConnection, deleteConnection, getConnection, setConnection, type Connection } from '../db.js';
 import { m } from '../platform/i18n.js';
+import { directApiOf } from './directApi.js';
+import { chosenProperties } from './modelLimits.js';
+import type { ChosenProperties, ModelProperties } from './modelProperties.shared.js';
 
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -205,6 +208,50 @@ export const connectionUsage = define({
   description: 'How much of the provider plan a connection has used: the plan windows (five hours, seven days, per model) with the percentage used and when each resets. Answers no windows when the connection has no plan limits (an API key, an own server) or is not working, and failed: true when the provider could not be asked.',
   input: z.object({ id: z.string() }),
   run: ({ id }) => planUsage(id).then((usage) => usage ?? { windows: [], failed: false }).catch((e: unknown) => { throw new CommandError('not_found', e instanceof Error ? e.message : String(e)); }),
+});
+
+async function propertiesOf(c: Connection): Promise<ModelProperties[]> {
+  const port = directApiOf(c)?.port(c);
+  if (!port?.properties) throw new CommandError('conflict', m().connectionNoProperties);
+  const read = port.properties;
+  return Promise.all(modelIds(c.models).map((model) => read(model)));
+}
+
+export const connectionModelProperties = define({
+  name: 'connection.model_properties',
+  effect: 'read',
+  description: "What DuckDock knows about each model of a connection that DuckDock's own runtime speaks to: its context window, whether it calls tools, and whether it reads images, each with where the value comes from: user (set with connection.model_property_set), server (the server said so), catalog (the model catalog) or assumed (nobody said; a window of 32K is assumed until it is set).",
+  input: z.object({ id: z.string() }),
+  run: async ({ id }) => {
+    const c = getConnection(id);
+    if (!c) throw new CommandError('not_found', m().connectionNotFound);
+    return propertiesOf(c);
+  },
+});
+
+export const connectionModelPropertySet = define({
+  name: 'connection.model_property_set',
+  effect: 'write',
+  description: "Set what a model of a connection can do when its server does not say, or says it wrongly: window (context window in tokens), tools (whether it calls tools; off makes DuckDock write tool calls as text), images (whether it reads images; off leaves them out of what it is sent). null returns a property to what the server or the catalog says. Answers the model's properties as connection.model_properties gives them.",
+  input: z.object({ id: z.string(), model: z.string().trim().min(1), window: z.number().int().positive().nullable().optional(), tools: z.boolean().nullable().optional(), images: z.boolean().nullable().optional() }),
+  run: async ({ id, model, ...change }, actor) => {
+    manage(actor);
+    const c = getConnection(id);
+    if (!c) throw new CommandError('not_found', m().connectionNotFound);
+    if (!modelIds(c.models).includes(model)) throw new CommandError('not_found', m().connectionNoModel(model));
+    const all = chosenProperties(c.properties);
+    const next: ChosenProperties = { ...all[model] };
+    for (const key of ['window', 'tools', 'images'] as const) {
+      const value = change[key];
+      if (value === null) delete next[key];
+      else if (value !== undefined) Object.assign(next, { [key]: value });
+    }
+    const saved = setConnection(id, { properties: JSON.stringify({ ...all, [model]: next }) });
+    if (!saved) throw new CommandError('not_found', m().connectionNotFound);
+    const one = (await propertiesOf(saved)).find((p) => p.model === model);
+    if (!one) throw new CommandError('not_found', m().connectionNoModel(model));
+    return one;
+  },
 });
 
 const OWNER_FOLDER = 0o700;

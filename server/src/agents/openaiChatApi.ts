@@ -3,7 +3,7 @@ import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
 import { chatCompat, imagePart, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
 import { modelPort } from './modelPort.js';
-import { llamaServerWindow } from './modelLimits.js';
+import { chosenProperties, llamaServerWindow } from './modelLimits.js';
 import { providerAt } from './modelCatalog.js';
 
 interface ChatClient { sdk: OpenAI; compat: ChatCompat }
@@ -29,9 +29,10 @@ export const openaiChatApi = sdkApi<ChatClient>({
     const text = withoutThinking(response.choices[0]?.message.content ?? '').trim();
     return { text, spent: { tokens_in: response.usage?.prompt_tokens ?? 0, tokens_out: response.usage?.completion_tokens ?? 0 } };
   },
-  port: ({ sdk, compat }) => {
+  port: ({ sdk, compat }, connection) => {
+    const chosen = chosenProperties(connection.properties);
     const own = sdk.withOptions({ maxRetries: 0 });
-    const place = providerAt(own.baseURL) ? { baseUrl: own.baseURL } : { baseUrl: own.baseURL, own: (model: string) => llamaServerWindow(own.baseURL, own.apiKey ?? '', model) };
+    const place = providerAt(own.baseURL) ? { baseUrl: own.baseURL, chosen } : { baseUrl: own.baseURL, chosen, own: (model: string) => llamaServerWindow(own.baseURL, own.apiKey ?? '', model) };
     return modelPort(place, openaiChatTurns(streamsOf(own), compat));
   },
 });
