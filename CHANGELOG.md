@@ -7,6 +7,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
+  into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
+  Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask
+  asks about the address.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
