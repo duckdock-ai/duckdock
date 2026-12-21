@@ -645,7 +645,15 @@ What a task touches is `tasks.touched` (`shapes/touched.shared.ts`): the files i
 it changed none, the paths its brief's `write_scope` names. `overlapOf` in `tasks/overlap.ts` is the one answer
 to "do these two tasks meet": the shared paths, their code areas and how much of the smaller task they cover;
 tasks already ordered by `needs` and branches of one fork do not count. The project map adds its own kinds of
-meeting inside the same function, so every reader gets them. A task that is created or given a new write scope
+meeting inside the same function, so every reader gets them: when a worktree's changes are read, DuckDock also reads
+the old side of its diff against the fork point and keeps the declarations of the base branch the hunks fall in
+(`map_touch`, `map/taskTouch.ts`; only for files whose blob at the fork point is the one the map read, so line
+numbers match). Two tasks that changed the same declaration meet as `symbols`, before any file-level match; two
+tasks whose changed declarations call each other meet as `dependency`, even in different files. The context of a
+task (`task_context`) gets a short slice of the map: the areas its title and brief point to with their key files
+and the live tasks working there, what its write scope is used from and the tests that reach it, and the tasks it
+meets. The change map of a task carries one line on what the change reaches (`task.code_reach`): per area, the
+declarations changed, the callers outside the change and the changed declarations no test reaches. A task that is created or given a new write scope
 names the running and queued tasks it meets in its feed, and `create_task` and `update_task` answer the lead
 with them; the lead decides whether the new task waits, is folded into the other one or runs beside it.
 While tasks run, the facts are kept by DuckDock's events, never by polling: an edit tool call adds its file at

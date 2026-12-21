@@ -1344,6 +1344,9 @@ export interface Dict {
     mapNoneText: string;
     mapMissing: (list: string) => string;
     mapReading: string;
+    reachAreas: (list: string) => string;
+    reachArea: (area: string, outside: number, untested: number) => string;
+    reachOverlap: { files: string; symbols: string; dependency: string };
     mapCounts: (areas: number, files: number, units: number) => string;
     openBox: string;
     foldBox: string;

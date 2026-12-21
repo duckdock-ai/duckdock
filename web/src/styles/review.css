@@ -199,6 +199,7 @@
 .cc-hint { position: absolute; inset-block-end: var(--spacing-3); inset-inline-start: 50%; translate: -50% 0; z-index: 6; pointer-events: none; padding: 4px 12px; border: var(--border-width) solid var(--color-border); border-radius: 999px; background: var(--color-background-card); color: var(--color-text-secondary); font-size: 12px; }
 .change-canvas.held { border-color: var(--color-border-emphasized); }
 .review-run { display: flex; align-items: center; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-muted); }
+.change-reach { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .map-canvas { min-width: 0; display: flex; flex-direction: column; }
 .map-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); }
 .map-search { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }

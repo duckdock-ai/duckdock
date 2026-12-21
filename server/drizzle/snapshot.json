@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ca8a3f3e-5c92-4c53-a048-d51fba951271",
+  "id": "212227f8-9225-42a1-83dc-19ff612f160d",
   "prevIds": [
-    "2203d06e-0ba7-4593-ab68-9d87d4005f4e"
+    "ca8a3f3e-5c92-4c53-a048-d51fba951271"
   ],
   "ddl": [
     {
@@ -328,6 +328,10 @@
     },
     {
       "name": "map_state",
+      "entityType": "tables"
+    },
+    {
+      "name": "map_touch",
       "entityType": "tables"
     },
     {
@@ -10181,6 +10185,36 @@
       "entityType": "columns"
     },
     {
+      "table": "map_touch",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_touch",
+      "name": "task_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_touch",
+      "name": "node_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "chat",
       "name": "chat_project",
       "columns": [
@@ -11199,6 +11233,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "map_touch",
+      "name": "map_touch_project",
+      "columns": [
+        {
+          "value": "project_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "agent_session_entries",
       "name": "fk_agent_session_entries_session_id_agent_sessions_id_fk",
       "columns": [
@@ -12144,6 +12192,21 @@
       "entityType": "fks"
     },
     {
+      "table": "map_touch",
+      "name": "fk_map_touch_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "agent_session_entries",
       "name": "agent_session_entries_pk",
       "columns": [
@@ -12318,6 +12381,16 @@
       "columns": [
         "project_id",
         "person"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "map_touch",
+      "name": "map_touch_pk",
+      "columns": [
+        "task_id",
+        "node_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
