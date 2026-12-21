@@ -1,8 +1,8 @@
 import { HOOK_EVENTS } from '../../agents/adapters/duckdock/pluginHooks.js';
 import { CODEX_HOOK_EVENTS } from '../../agents/adapters/codexHooks.js';
 import type { Contents } from './formats.js';
+import { RUNTIMES } from './runtimes.shared.js';
 
-export const RUNTIMES = ['claude-code', 'duckdock', 'codex'] as const;
 type Runtime = (typeof RUNTIMES)[number];
 export interface PartReach { part: 'skills' | 'commands' | 'agents' | 'hooks' | 'mcp'; runtimes: Runtime[]; event?: string }
 

@@ -322,15 +322,15 @@ function DialogFrame({ trail, title, actions, onClose, footer, children }: Frame
   );
 }
 
-function useAgentPreset(agent: Agent | null): string {
+function useAgentPreset(agent: Agent | null, notify: (m: string) => void): string {
   const [preset, setPreset] = useState('');
   useEffect(() => {
     if (!agent) return undefined;
-    const load = () => { command<{ agent: string }>('permission.presets', { agent_id: agent.id }).then((now) => setPreset(now.agent)).catch(() => setPreset('')); };
+    const load = () => { command<{ agent: string }>('permission.presets', { agent_id: agent.id }).then((now) => setPreset(now.agent)).catch((e: Error) => notify(e.message)); };
     load();
     window.addEventListener(ASKS_CHANGED, load);
     return () => window.removeEventListener(ASKS_CHANGED, load);
-  }, [agent]);
+  }, [agent, notify]);
   return preset;
 }
 
@@ -344,7 +344,7 @@ export function AgentForm(props: Props) {
   const setForm = setFormValue;
   useAgentDraft(draft, setForm, setPart, t);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setFormValue((f) => ({ ...f, [k]: v }));
-  const preset = useAgentPreset(agent);
+  const preset = useAgentPreset(agent, notify);
   const [access, setAccess] = useState<Access | null>(null);
   const shownAccess = access ?? accessOf(form, preset);
   const dirty = !agent || FORM_KEYS.some((key) => form[key] !== agent[key]) || shownAccess !== accessOf(agent, preset);
