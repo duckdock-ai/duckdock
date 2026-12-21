@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "81e4f4dd-7571-4515-8307-e779ae7f7e44",
+  "id": "68d56075-72bb-4060-8706-11d2fdc45df4",
   "prevIds": [
-    "98e11e48-d34b-4e85-b579-7491bbc75e91"
+    "81e4f4dd-7571-4515-8307-e779ae7f7e44"
   ],
   "ddl": [
     {
@@ -5903,6 +5903,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "brief",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
       "generated": null,
       "entityType": "columns"
     },

@@ -28,7 +28,7 @@ function leadTool(conversation: Conversation, name: string, said = '') {
 }
 const titled = (title: string) => listTasks().filter((one) => one.project_id === project.id && one.title === title);
 const proposals = () => listChat(currentConversation(project.id, signedBy()).id).filter((line) => line.role === 'proposal');
-const task = (title: string) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.' });
+const task = (title: string) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.', objective: 'Answer the person.', deliver: 'An answer.', check: 'The person reads it.' });
 
 test('a new conversation starts in Discuss, where the lead only reads and proposes', () => {
   expect(openConversation(project.id, signedBy()).mode).toBe('read');
