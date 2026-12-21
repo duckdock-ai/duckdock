@@ -16,6 +16,7 @@ import { pulseMeter } from '../pulse.js';
 import { m } from '../../platform/i18n.js';
 import { madeNames, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type RunsAt, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
+import { standardModel } from '../models.js';
 
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -351,6 +352,6 @@ export const claudeCode: AgentRuntime = {
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     const outdated = await claudeCodeRefusal();
     if (outdated) { yield { type: 'finished', ok: false, error: outdated }; return; }
-    yield* claudeSession(spec);
+    yield* claudeSession({ ...spec, model: spec.model || await standardModel(spec.connectionId ?? null) });
   },
 };
