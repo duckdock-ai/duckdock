@@ -79,7 +79,7 @@ another direct write.
    Types for the new data go in `web/src/platform/api.ts`. Navigation state goes through `useRoute` in
    `web/src/platform/route.ts`.
 5. **Test.** A test of the behaviour under `server/test/` (§12).
-6. **Check.** Run `bun run check` (§9) and fix what it reports. Do not switch a rule off to pass.
+6. **Check.** Run `bun run check:static` and the test files the change touches, and fix what they report; CI runs the whole `bun run check` (§9). Do not switch a rule off to pass.
 
 ## 3. Abstraction rules
 

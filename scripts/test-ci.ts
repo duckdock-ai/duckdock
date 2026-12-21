@@ -46,7 +46,9 @@ function announce(flaky: string[]) {
 
 const started = Date.now();
 const files = testFiles();
-const workers = availableParallelism();
+const LOCAL_SHARE = 2;
+const asked = Number(process.env.DUCKDOCK_TEST_WORKERS);
+const workers = asked > 0 ? asked : process.env.CI ? availableParallelism() : Math.max(1, Math.floor(availableParallelism() / LOCAL_SHARE));
 process.stdout.write(`test-ci: ${files.length} file(s), each in its own process, ${workers} at a time\n`);
 const failed = (await runAll(files, workers)).filter((ran) => ran.code !== 0).map((ran) => ran.file).sort();
 process.stdout.write(`test-ci: ${files.length - failed.length} of ${files.length} file(s) passed in ${Math.round((Date.now() - started) / MILLISECONDS)} s\n`);

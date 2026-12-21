@@ -340,3 +340,4 @@
 .ctx-copy > .ctx-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx-copy > .link { flex: none; white-space: nowrap; }
 .task-brief:not([open]) { padding-block: var(--spacing-2); }
+.brief-lines-list > .brief-line { min-height: 24px; }

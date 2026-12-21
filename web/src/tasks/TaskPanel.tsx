@@ -58,7 +58,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
-import { agentLine, api, tellTask, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { agentLine, api, BRIEF_FIELDS, type BriefField, tellTask, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -68,6 +68,7 @@ import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
 import { copySourceOf, reasonOf } from './decision';
 import { useTaskReplay, type TaskReplay } from './taskReplay';
+import { briefKey } from './briefKeys';
 import { fieldMark, ReplayNote, typedOf, typedText } from '../platform/drafts';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
@@ -280,14 +281,18 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   );
 }
 
+const typedBrief = (typed: Record<string, unknown> | null): Partial<Record<BriefField, string>> | null => {
+  const given = BRIEF_FIELDS.flatMap((field) => { const value = typed?.[briefKey(field)]; return typeof value === 'string' ? [[field, value] as const] : []; });
+  return given.length ? Object.fromEntries(given) : null;
+};
 const RESULT_FIRST: readonly Task['status'][] = ['review', 'done'];
 const resultFirst = (task: Pick<Task, 'status'>) => RESULT_FIRST.includes(task.status);
 
-function OverviewTop({ task, events, notify }: { task: Task; events: TaskEvent[]; notify: (m: string) => void }) {
+function OverviewTop({ task, events, typed, notify }: { task: Task; events: TaskEvent[]; typed: Record<string, unknown> | null; notify: (m: string) => void }) {
   const first = resultFirst(task);
   return (
     <>
-      <TaskBriefLines task={task} notify={notify} />
+      <TaskBriefLines task={task} typed={typedBrief(typed)} notify={notify} />
       <CatchUpNote task={task} />
       {first && <Account task={task} notify={notify} />}
       <FirstBrief events={events} open={!first} />
@@ -574,7 +579,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><OverviewTop task={task} events={feed.events} notify={notify} /><TaskMadePart task={task} /></>}
+          {tab === OVERVIEW && <><OverviewTop task={task} events={feed.events} typed={typed} notify={notify} /><TaskMadePart task={task} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}

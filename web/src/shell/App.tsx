@@ -31,7 +31,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNod
 import { Button } from '@astryxdesign/core/Button';
 import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
-import { NEW_ITEM, placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
+import { placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
 import { DraftCard, draftArrived, MissedNote, missReplay, replay, replaying, watchMissed } from '../platform/drafts';
 import { EnvironmentMarks } from '../projects/Environments';
 import { FlowList } from '../flows/FlowList';
@@ -69,6 +69,7 @@ import { sectionView } from '../../../server/src/platform/screens.shared';
 import { deliver, received, type Shown, type StreamHandlers } from '../../../server/src/platform/stream.shared';
 import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
+import { forSomeoneElse } from '../platform/forPerson';
 import { currentDict, I18nProvider, useT, type Dict } from '../platform/i18n';
 import { ProjectDialog } from '../projects/NewProject';
 import { HostDialog, hostsView } from '../settings/HostOffer';
@@ -91,7 +92,7 @@ function pointAtFlow(flow: Pipeline) {
 }
 const HOME: Partial<Record<PointKind, Pick<Shown, 'view' | 'section'>>> = { task: { view: 'board' }, agent: { view: 'agents' }, step: { view: 'pipelines' }, setting: { view: 'settings', section: 'project' } };
 const homeOf = (at: Pick<Pointed, 'kind' | 'id'>): Pick<Shown, 'view' | 'section'> | undefined => { const view = at.kind === 'view' ? PANEL_VIEWS.find((one) => one === at.id) : undefined; return view ? { view } : HOME[at.kind]; };
-const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => (at.act === 'creates' ? { view: 'board', item: NEW_ITEM } : { view: 'board', task: at.id }), page: (at) => ({ view: 'memory', item: at.id }) };
+const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => ({ view: 'board', task: at.id }), page: (at) => ({ view: 'memory', item: at.id }) };
 const filled = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
 const didText = (words: Dict, at: Pointed) => {
   const title = at.input?.title;
@@ -204,13 +205,13 @@ function usePanelLayout(openTask: string | null) {
 function useAgentShows(me: string | null, open: (shown: Shown) => void, notify: Notify, withPanel: () => void): [boolean, (on: boolean) => void] {
   const [follow, setFollow] = useFollow();
   const onShow = useEffectEvent((shown: Shown) => {
-    if (shown.person && shown.person !== me) return;
+    if (forSomeoneElse(shown.person, me)) return;
     const words = currentDict();
     if (follow && !screenHeld() && !personBusy(WORK_AREA)) pointAt({ kind: shown.task ? 'task' : 'view', id: shown.task ?? shown.view, act: 'opens', shownFirst: true, go: () => open(shown), ...(shown.task ? {} : { text: words.pointer.opens(words.chat.agent, viewLabels(words)[shown.view]) }) });
     else notify(words.app.agentShows(viewLabels(words)[shown.view]), () => open(shown));
   });
   const onPoint = useEffectEvent((at: Pointed) => {
-    if (at.person && at.person !== me) return;
+    if (forSomeoneElse(at.person, me)) return;
     const free = follow && (replaying() || (!screenHeld() && !personBusy(WORK_AREA)));
     const words = currentDict();
     const replayed = replayOf(at);
@@ -228,7 +229,7 @@ function useAgentShows(me: string | null, open: (shown: Shown) => void, notify: 
     else notify(didText(words, at), go);
   });
   const onDraft = useEffectEvent((shown: DraftShown) => {
-    if (shown.person && shown.person !== me) return;
+    if (forSomeoneElse(shown.person, me)) return;
     const free = follow && !screenHeld() && !personBusy(WORK_AREA);
     draftArrived(shown, free);
     const place = shown.draft ? placeOf(shown.draft) : null;

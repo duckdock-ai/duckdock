@@ -5,6 +5,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, BRIEF_FIELDS, briefOf, isEpic, type BriefField, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { fieldMark } from '../platform/drafts';
+import { briefKey } from './briefKeys';
 
 type Notify = (m: string) => void;
 type Given = Partial<Record<BriefField, string>>;
@@ -50,11 +51,23 @@ function BriefForm({ fields, onSave, onCancel }: { fields: BriefField[]; onSave:
   );
 }
 
-export function TaskBriefLines({ task, notify }: { task: Task; notify: Notify }) {
+function TypedBrief({ typed }: { typed: Given }) {
+  const words = useT().task.brief;
+  const shown = BRIEF_FIELDS.filter((field) => typed[field] !== undefined);
+  if (!shown.length) return null;
+  return (
+    <section className="brief-lines" aria-label={words.title}>
+      <dl className="brief-lines-list">{shown.map((field) => <div key={field} className="brief-line" {...fieldMark(briefKey(field))}><dt>{words[field]}</dt><dd><span className="brief-line-text"><Text>{typed[field]}</Text></span></dd></div>)}</dl>
+    </section>
+  );
+}
+
+export function TaskBriefLines({ task, typed, notify }: { task: Task; typed?: Given | null; notify: Notify }) {
   const words = useT().task.brief;
   const [adding, setAdding] = useState(false);
   const brief = briefOf(task);
   if (isEpic(task)) return null;
+  if (typed) return <TypedBrief typed={typed} />;
   const given = BRIEF_FIELDS.filter((field) => brief[field].trim());
   const missing = BRIEF_FIELDS.filter((field) => !brief[field].trim());
   const invite = given.length ? words.addMissing(missing.map((field) => words.named[field])) : words.add;
