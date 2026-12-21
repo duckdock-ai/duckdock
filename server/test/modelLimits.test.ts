@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { catalogFromModelsDev, catalogModel, providerAt } from '../src/agents/modelCatalog.js';
-import { DEFAULT_WINDOW_TOKENS, OUTPUT_TOKENS_CAP, OUTPUT_SHARE_OF_WINDOW, modelProfile, outputFor } from '../src/agents/modelLimits.js';
+import { DEFAULT_WINDOW_TOKENS, OUTPUT_TOKENS_CAP, OUTPUT_SHARE_OF_WINDOW, llamaServerWindow, modelProfile, outputFor } from '../src/agents/modelLimits.js';
 import { fakeModel, json, type Reply } from './fakeModel.js';
 
 const OLLAMA_SET = 32_768;
@@ -77,4 +77,18 @@ test('the catalog keeps windows and reasoning controls from models.dev and finds
     openai: { 'gpt-plain': { context: 1_000_000, output: 32_000, reasoning: null } },
   });
   expect(catalogModel('openrouter', 'anthropic/claude-x-1', catalog)?.context).toBe(200_000);
+});
+
+const LLAMA_LOADED = 98_304;
+const LLAMA_PLANNED = 147_456;
+
+test('a local llama.cpp engine tells the window it granted, loaded or not, and only to its key', async () => {
+  const guarded = (reply: Reply): Reply => (request) => (request.headers.get('authorization') === 'Bearer local-key' ? reply(request) : json(401, { error: 'key' })(request));
+  const loaded = fakeModel([], route({ '/props': guarded(json(200, { default_generation_settings: { n_ctx: LLAMA_LOADED } })) }));
+  expect(await llamaServerWindow(`${loaded.url}/v1`, 'local-key', 'qwen3.5-9b')).toEqual({ window: LLAMA_LOADED, output: null });
+  expect(await llamaServerWindow(`${loaded.url}/v1`, 'wrong', 'qwen3.5-9b')).toBeNull();
+  loaded.stop();
+  const unloaded = fakeModel([], route({ '/props': json(400, { error: 'model is not loaded' }), '/models': guarded(json(200, { data: [{ id: 'qwen3.5-9b', status: { value: 'unloaded', args: ['--ctx-size', String(LLAMA_PLANNED)] } }] })) }));
+  expect(await llamaServerWindow(`${unloaded.url}/v1`, 'local-key', 'qwen3.5-9b')).toEqual({ window: LLAMA_PLANNED, output: null });
+  unloaded.stop();
 });

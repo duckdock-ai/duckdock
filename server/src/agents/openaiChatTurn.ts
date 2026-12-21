@@ -46,7 +46,8 @@ export type ChatBody = ChatCompletionCreateParamsStreaming;
 type ToolMessage = ChatCompletionToolMessageParam & { name?: string };
 type ToolResult = Extract<Part, { type: 'tool_result' }>;
 type ToolCall = Extract<Part, { type: 'tool_call' }>;
-interface Shaping { compat: ChatCompat; textual: boolean; names: Map<string, string> }
+interface Shaping { compat: ChatCompat; textual: boolean; images: boolean; names: Map<string, string> }
+export const IMAGES_LEFT_OUT = (count: number) => `[${count} image(s) left out: this model does not read images]`;
 
 export const imagePart = (type: string, data: string): ChatCompletionContentPart => ({ type: 'image_url', image_url: { url: dataUrl(type, data) } });
 const resultText = (r: ToolResult) => (r.isError ? `Error: ${r.text}` : r.text);
@@ -58,9 +59,10 @@ function toolMessage(r: ToolResult, shaping: Shaping): ToolMessage {
   return message;
 }
 
-function userContent(parts: Part[], lead: string[]): ChatCompletionMessageParam[] {
-  const texts = [...lead, ...parts.flatMap((p) => (p.type === 'text' && p.text ? [p.text] : []))];
-  const images = parts.flatMap((p) => (p.type === 'image' ? [imagePart(p.picture.type, p.picture.data)] : p.type === 'tool_result' ? p.pictures.map((pic) => imagePart(pic.type, pic.data)) : []));
+function userContent(parts: Part[], lead: string[], readsImages: boolean): ChatCompletionMessageParam[] {
+  const pictures = parts.flatMap((p) => (p.type === 'image' ? [imagePart(p.picture.type, p.picture.data)] : p.type === 'tool_result' ? p.pictures.map((pic) => imagePart(pic.type, pic.data)) : []));
+  const images = readsImages ? pictures : [];
+  const texts = [...lead, ...parts.flatMap((p) => (p.type === 'text' && p.text ? [p.text] : [])), ...(pictures.length && !readsImages ? [IMAGES_LEFT_OUT(pictures.length)] : [])];
   if (!texts.length && !images.length) return [];
   if (!images.length) return [{ role: 'user', content: texts.join('\n\n') }];
   return [{ role: 'user', content: [...texts.map((text): ChatCompletionContentPart => ({ type: 'text', text })), ...images] }];
@@ -68,8 +70,8 @@ function userContent(parts: Part[], lead: string[]): ChatCompletionMessageParam[
 
 function userMessages(parts: Part[], shaping: Shaping): ChatCompletionMessageParam[] {
   const results = parts.flatMap((p) => (p.type === 'tool_result' ? [p] : []));
-  if (shaping.textual) return userContent(parts, results.map((r) => textToolResponse(shaping.names.get(r.id) ?? '', r.text, r.isError)));
-  return [...results.map((r) => toolMessage(r, shaping)), ...userContent(parts, [])];
+  if (shaping.textual) return userContent(parts, results.map((r) => textToolResponse(shaping.names.get(r.id) ?? '', r.text, r.isError)), shaping.images);
+  return [...results.map((r) => toolMessage(r, shaping)), ...userContent(parts, [], shaping.images)];
 }
 
 const callArguments = (call: ToolCall) => unparsedOf(call.input) ?? JSON.stringify(call.input);
@@ -86,8 +88,8 @@ function assistantMessages(parts: Part[], shaping: Shaping): ChatCompletionMessa
   return [{ role: 'assistant', content: text || null, tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: callArguments(c) } })) }];
 }
 
-export function chatMessages(request: Pick<TurnRequest, 'system' | 'tools' | 'messages'>, compat: ChatCompat, textual: boolean): ChatCompletionMessageParam[] {
-  const shaping: Shaping = { compat, textual, names: new Map() };
+export function chatMessages(request: Pick<TurnRequest, 'system' | 'tools' | 'messages'>, compat: ChatCompat, textual: boolean, images = true): ChatCompletionMessageParam[] {
+  const shaping: Shaping = { compat, textual, images, names: new Map() };
   const system = textual && request.tools.length ? `${request.system}\n\n${textToolsPrompt(request.tools)}` : request.system;
   const head: ChatCompletionMessageParam = compat.developerRole ? { role: 'developer', content: system } : { role: 'system', content: system };
   return [head, ...request.messages.flatMap((m: Message) => (m.role === 'user' ? userMessages(m.parts, shaping) : assistantMessages(m.parts, shaping)))];
@@ -99,7 +101,7 @@ export function chatRequest(request: TurnRequest, output: number, compat: ChatCo
   const limit = compat.maxTokensField === 'max_completion_tokens' ? { max_completion_tokens: output } : { max_tokens: output };
   return {
     model: request.model,
-    messages: chatMessages(request, compat, textual),
+    messages: chatMessages(request, compat, textual, shape.images !== false),
     stream: true,
     ...(compat.usageInStream ? { stream_options: { include_usage: true } } : {}),
     ...limit,
@@ -217,7 +219,7 @@ export const refusesTools = (error: unknown): boolean => error instanceof Error 
 export function openaiChatTurns(client: ChatStreams, compat: ChatCompat): ShapedTurn {
   const textual = new Set<string>();
   return async function* (request, output, quiet, shape) {
-    const way: ChatWay = { compat, quiet, shape, textual: textual.has(request.model) };
+    const way: ChatWay = { compat, quiet, shape, textual: textual.has(request.model) || shape.tools === false };
     if (way.textual || !request.tools.length) { yield* openaiChatTurn(client, request, output, way); return; }
     try { yield* openaiChatTurn(client, request, output, way); }
     catch (error) {
