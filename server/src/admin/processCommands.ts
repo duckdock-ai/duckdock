@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { getProject, getTask, listPipelines, openNoticesOf, updateProject, type Project } from '../db.js';
+import { getProject, getSetting, getTask, listPipelines, listProjects, openNoticesOf, recentChanges, rowsOf, setSetting, updateProject, type Project } from '../db.js';
 import { readJson } from '../platform/stored.js';
 import { stepType } from '../flows/steps.js';
 import { raise, settle } from '../people/attention.js';
@@ -119,22 +119,77 @@ export const processRead = define({
   },
 });
 
+const SYNCED = 'process_synced:';
+const PROCESS_TABLES = new Set(['projects', 'pipelines', 'agents', 'permission_rules', 'places', 'rule_sets', 'rules']);
+const CHANGES_LOOKED_AT = 200;
+const onDisk = (project: Project): ProcessFiles => filesInFolder(project.repo_path, FORMAT);
+const keepsFile = (project: Project) => !!project.repo_path && onDisk(project)[FORMAT.main] !== undefined;
+const syncedRef = (project: Project) => getSetting(`${SYNCED}${project.id}`) ?? '';
+const markSynced = (project: Project, files: ProcessFiles) => setSetting(`${SYNCED}${project.id}`, filesRef(files));
+
+function writeFiles(project: Project, files: ProcessFiles): void {
+  for (const path of Object.keys(onDisk(project))) rmSync(join(project.repo_path, path), { force: true });
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(project.repo_path, path)), { recursive: true });
+    writeFileSync(join(project.repo_path, path), text);
+  }
+  markSynced(project, files);
+}
+
+export function keepFileInStep(project: Project): void {
+  if (!keepsFile(project)) return;
+  const disk = onDisk(project);
+  const files = exported(project);
+  if (filesRef(files) === filesRef(disk)) { markSynced(project, disk); return; }
+  if (filesRef(disk) !== syncedRef(project) && syncedRef(project)) return;
+  writeFiles(project, files);
+}
+
+when('changeKept', ({ tables }) => {
+  if (!tables.some((table) => PROCESS_TABLES.has(table))) return;
+  for (const project of listProjects()) {
+    try { keepFileInStep(project); } catch (e) { console.error('duckdock process file sync failed:', said(e)); }
+  }
+});
+
 export const processWrite = define({
   name: 'process_file.write',
   effect: 'write',
   lead: 'ask',
-  description: `Write the process of a project into its folder under ${FORMAT.dir}, replacing the process files there, for a person to review and commit. A project imported with a layer writes only its base.`,
+  description: `Write the process of a project into its folder under ${FORMAT.dir}, replacing the process files there, for a person to review and commit. A project imported with a layer writes only its base. Once the file is there, DuckDock keeps it in step: every change of the project's settings, pipelines, agents and permission rules is written into it, unless the file was changed outside since; then process_file.status shows both sides.`,
   input: z.object({ project_id: z.string() }),
   run: ({ project_id }, actor) => {
     manage(actor);
     const project = projectOf(project_id);
     const files = exported(project);
-    for (const path of Object.keys(filesInFolder(project.repo_path, FORMAT))) rmSync(join(project.repo_path, path), { force: true });
-    for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(project.repo_path, path)), { recursive: true });
-      writeFileSync(join(project.repo_path, path), text);
-    }
+    writeFiles(project, files);
     return { folder: project.repo_path, files: Object.keys(files) };
+  },
+});
+
+async function fileChangedBy(project: Project): Promise<{ name: string; at: number } | null> {
+  const line = await git(project.repo_path, 'log', '-1', '--format=%an%x09%at', '--', FORMAT.dir).catch(() => '');
+  const [name, at] = line.trim().split('\t');
+  return name && at ? { name, at: Number(at) * MS_PER_SECOND } : null;
+}
+function settingsChangedBy(): { name: string; at: number; command: string } | null {
+  const change = recentChanges(CHANGES_LOOKED_AT).find((one) => rowsOf(one).some((row) => PROCESS_TABLES.has(row.table)));
+  return change ? { name: change.by_name, at: change.created, command: change.command } : null;
+}
+const MS_PER_SECOND = 1000;
+
+export const processStatus = define({
+  name: 'process_file.status',
+  effect: 'read',
+  description: `Whether the project's process file under ${FORMAT.dir} and its settings say the same. kept: the file is in the project folder, so DuckDock keeps it in step. same: the file on disk and the settings agree. file_changed: the file was changed outside DuckDock since it last wrote or read it (by a person, a pull or an agent); settings_changed: the settings changed since then. file_by and settings_by say who changed each last and when. When they differ, process_file.import with folder takes the file, and process_file.write writes the settings.`,
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }) => {
+    const project = projectOf(project_id);
+    if (!keepsFile(project)) return { kept: false, path: FORMAT.main, same: true, file_changed: false, settings_changed: false, file_by: null, settings_by: null };
+    const disk = filesRef(onDisk(project));
+    const now = filesRef(exported(project));
+    const synced = syncedRef(project);
+    return { kept: true, path: FORMAT.main, same: disk === now, file_changed: disk !== now && disk !== synced, settings_changed: disk !== now && now !== synced, file_by: await fileChangedBy(project), settings_by: settingsChangedBy() };
   },
 });
 
@@ -162,7 +217,9 @@ export const processImport = define({
   run: async (input, actor) => {
     manage(actor);
     const project = projectOf(input.project_id);
-    return applyProcess(project, await importedOf(project, input), { actor, dry: input.dry, also: input.also, lenient: input.dry });
+    const result = applyProcess(project, await importedOf(project, input), { actor, dry: input.dry, also: input.also, lenient: input.dry });
+    if (!input.dry && input.folder && keepsFile(project)) markSynced(project, onDisk(project));
+    return result;
   },
 });
 

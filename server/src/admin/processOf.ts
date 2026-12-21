@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   getPipeline, getRuleSet, listAgents, listConnections, listPlaces, listProjects, listServiceConnections, listTasks, livePermissionRules, rulesOf, END, START,
   type Agent, type PermissionRule, type Pipeline, type Project, type Rule, type Stage,
+  templateRulesOf,
 } from '../db.js';
 import { defaultProperties, parseProperties, type Property } from '../fields/properties.js';
 import { projectStatuses } from '../fields/statuses.js';
@@ -137,6 +138,7 @@ export const agentOf = (agent: Agent, names: Names): ProcessAgent => ({
   skills: readJson(agent.skills, z.array(z.string()), []), max_turns: agent.max_turns, look: agent.look,
   connection: agent.connection_id ? listConnections().find((one) => one.id === agent.connection_id)?.name ?? null : null,
   place: names.place(agent.place_id), prompt: agent.prompt.trimEnd(),
+  preset: known(PERMISSION_TEMPLATES, templateRulesOf('agent', agent.id).find((rule) => known(PERMISSION_TEMPLATES, rule.template))?.template ?? ''),
 });
 
 function projectPart(project: Project, names: Names): ProcessProject {

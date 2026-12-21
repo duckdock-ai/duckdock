@@ -611,6 +611,7 @@ const en: Dict = {
   processFile: {
     title: 'Process in the repository',
     hint: 'The statuses, settings, pipelines, agents, rules and permissions of the project as files in .duckdock/, reviewed and discussed like code. Keys and connections never go into the files, only their names.',
+    statusLabel: 'The file and the settings', notKept: (path) => `There is no ${path} in the project folder yet. Write it once, and every change of these settings goes into it.`, inStep: (path) => `${path} and these settings say the same. A change here is written into the file; a change of the file shows here.`, differ: (path) => `${path} and these settings differ.`, fileSide: (who) => `The file was changed outside DuckDock (${who}).`, settingsSide: (who) => `The settings were changed here (${who}) and not written, so the file's change is not overwritten.`, notCommitted: 'not committed yet', takeFile: 'Take the file', writeSettings: 'Write the settings into it',
     writeLabel: 'Files in the project folder',
     write: 'Write the files',
     writeHint: 'The files appear in .duckdock/ of the project folder; commit them.',

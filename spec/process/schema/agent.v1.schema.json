@@ -72,6 +72,16 @@
       "maximum": 9007199254740991,
       "description": "How many turns one run may take"
     },
+    "preset": {
+      "type": "string",
+      "enum": [
+        "read",
+        "ask",
+        "auto",
+        "full"
+      ],
+      "description": "Its own permission preset in every project (read, ask, auto or full); left out, it follows each project"
+    },
     "look": {
       "type": "string",
       "description": "How its duck looks"

@@ -44,6 +44,21 @@ duckdock process export
 The command `process_file.export` gives the same files; `process_file.write` writes them into the
 project folder.
 
+## One source
+
+Once the file is in the project folder, the project settings and the file are one source:
+
+- A change in the settings (a screen, the lead agent, an import) is written into the file at once. Commit it
+  like any other change.
+- A change of the file (your edit, a pull, a merge) is never overwritten. The settings show that the two
+  differ, who changed each side last, and two ways on: <Label>Take the file</Label> brings the file in with
+  its plan, <Label>Write the settings into it</Label> writes the settings over it.
+
+`process_file.status` gives the same answer to a script or an agent.
+
+The project's permission preset is `permission_template` under `project:` (`read`, `ask`, `auto` or `full`), and an
+agent can carry its own as `preset`; see [Permissions](../concepts/permissions.md#presets).
+
 ## Import the files
 
 DuckDock does not apply the files on its own. It compares them with the project and shows a plan:
