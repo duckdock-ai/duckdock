@@ -92,7 +92,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     systemPrompt: spec.base === 'none' ? spec.systemPrompt : { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(spec.repoSettings === true))].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
-    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...quietAt(spec.at) }),
+    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...(spec.maxOutput ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(spec.maxOutput) } : {}), ...quietAt(spec.at) }),
     ...spawnedAt(spec.at, spec.cwd),
     forwardSubagentText: true,
     canUseTool: async (name, input) => {
