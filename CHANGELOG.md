@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A conflict found while bringing in the base names its files.** When the merge itself failed after the preview saw
+  no conflict, the task was told of a conflict in no file and blamed every task that had landed since it started. It
+  now names the files and only the tasks that changed them.
 - **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
   outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
   and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
