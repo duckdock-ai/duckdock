@@ -22,11 +22,15 @@ const ANY = new Set(['', '*']);
 const TEXT_CONTEXT = new Set<string>(['SessionStart', 'UserPromptSubmit']);
 const HEARD_NOTHING: HookHeard = { context: [], blocked: null };
 
+const INPUT_NOT_READ = 'EPIPE';
 interface Ran { code: number | null; out: string; err: string }
 
 function matches(matcher: string, target: string | undefined): boolean {
   if (ANY.has(matcher) || target === undefined) return true;
-  try { return new RegExp(`^(?:${matcher})$`).test(target); } catch { return matcher === target; }
+  try { return new RegExp(`^(?:${matcher})$`).test(target); } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return matcher === target;
+  }
 }
 
 function ranHook(place: ShellPlace, hook: PluginHook, input: string): Promise<Ran> {
@@ -41,7 +45,7 @@ function ranHook(place: ShellPlace, hook: PluginHook, input: string): Promise<Ra
     const timer = setTimeout(() => child.kill('SIGTERM'), hook.timeout * MS_IN_SECOND);
     child.stdout.on('data', (chunk: Buffer) => { ran.out = (ran.out + chunk.toString('utf8')).slice(0, HOOK_OUTPUT_CHARS); });
     child.stderr.on('data', (chunk: Buffer) => { ran.err = (ran.err + chunk.toString('utf8')).slice(0, HOOK_OUTPUT_CHARS); });
-    child.stdin.on('error', () => undefined);
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => { if (error.code !== INPUT_NOT_READ) ran.err = (ran.err + error.message).slice(0, HOOK_OUTPUT_CHARS); });
     child.on('error', (error) => { clearTimeout(timer); resolve({ ...ran, err: error.message }); });
     child.on('close', (code) => { clearTimeout(timer); resolve({ ...ran, code }); });
     child.stdin.end(input);

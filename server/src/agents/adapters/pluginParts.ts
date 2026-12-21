@@ -77,8 +77,8 @@ export function withCalledSkill(prompt: string, parts: Pick<PluginParts, 'skills
 }
 
 export function writtenSkills(skills: SkillRef[], scratch: string, place: SkillPlace): SkillRef[] {
-  return skills.map((ref) => {
-    const path = join(scratch, COPIES, ref.plugin ?? '', ref.name, SKILL_FILE);
+  return skills.map((ref, at) => {
+    const path = join(scratch, COPIES, String(at), SKILL_FILE);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, skillText(ref, place, null));
     return { ...ref, path };

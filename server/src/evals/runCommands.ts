@@ -10,7 +10,7 @@ import { caseArchive } from './caseArchive.js';
 import { evalProject } from './evalCommands.js';
 import { storedCase } from './evalPrograms.js';
 import { reasonOf, resultsOf, transcriptFor } from './runResults.js';
-import { EXTRA_TRIALS, runEval, runningEvalRuns, stopEvalRun, type Arm, type ConnectionSpec } from './evalRun.js';
+import { EXTRA_TRIALS, runChanged, runEval, runningEvalRuns, stopEvalRun, type Arm, type ConnectionSpec } from './evalRun.js';
 
 const NOW_ARM = 'now';
 const armShape = z.object({ name: z.string(), seed: z.unknown() });
@@ -54,6 +54,7 @@ export async function startEvalRun(asked: Asked): Promise<EvalRun> {
     project_id: asked.project.id, improvement_id: asked.improvementId, arms: JSON.stringify(asked.arms), case_ids: JSON.stringify(cases.map((row) => row.id)), connection_id: connection.id,
     model: estimate.model, estimate: estimate.weighted, budget: estimate.budget_weighted, started_by: actorName(asked.actor),
   });
+  runChanged(run);
   void runEval({ run, cases: stored, arms: asked.arms, connection: specOf(connection), secret: connection.secret ? open(connection.secret) : '', model: estimate.model, budget: run.budget, onEnd: asked.onEnd ?? (async () => undefined) });
   return run;
 }
@@ -74,7 +75,7 @@ const runReach = (id: string, actor: Actor): EvalRun => {
 
 export function recoverEvalRuns(): void {
   const live = new Set(runningEvalRuns());
-  for (const run of evalRunsIn('running')) if (!live.has(run.id)) setEvalRun(run.id, { state: 'stopped', note: m().evals.runInterrupted, ended: Date.now() });
+  for (const run of evalRunsIn('running')) if (!live.has(run.id)) runChanged(setEvalRun(run.id, { state: 'stopped', note: m().evals.runInterrupted, ended: Date.now() }));
 }
 
 const runInput = {

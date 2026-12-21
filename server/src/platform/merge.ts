@@ -5,6 +5,7 @@ import type { Cleanup, Delivered, MergedFile, MergeMethod } from './merge.shared
 
 export const TASK_TRAILER = 'DuckDock-Task';
 export async function tasksLandedOn(worktree: string, target: string, files: string[]): Promise<string[]> {
+  if (!files.length) return [];
   const fork = (await git(worktree, 'merge-base', target, 'HEAD')).trim();
   const said = await git(worktree, 'log', '--first-parent', `--format=%(trailers:key=${TASK_TRAILER},valueonly)`, `${fork}..${target}`, '--', ...files);
   return [...new Set(said.split('\n').map((line) => line.trim()).filter(Boolean))];

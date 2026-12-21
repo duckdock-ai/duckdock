@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { markRead } from '../people/attention.js';
-import { compactChat, personConversation, sendChat, sendQueuedNow, stopChat, unqueueChat, whenQuiet } from './chat.js';
+import { afterAnswer, compactChat, personConversation, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
 import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
 import { looking } from './chatLooking.js';
 import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
@@ -144,8 +144,9 @@ when('rowsPutBack', ({ table, rows }) => {
   }
 });
 
+const CONVERSATION_MOVE = 'conversation.move';
 export const conversationMove = define({
-  name: 'conversation.move', effect: 'write', description: 'Move a conversation of the person to another project, when it turned out to be about that project: its messages, its waiting messages and its goal go with it, and it becomes the person\'s open conversation there. The lead agent of that project goes on with the earlier messages carried over. When the lead agent is answering in it, the move happens as soon as that answer ends. A thread about a task stays with its task. Answers when the move happened: now or after the current answer.',
+  name: CONVERSATION_MOVE, effect: 'write', description: 'Move a conversation of the person to another project, when it turned out to be about that project: its messages, its waiting messages and its goal go with it, and it becomes the person\'s open conversation there. The lead agent of that project goes on with the earlier messages carried over. When the lead agent is answering in it, the move happens as soon as that answer ends. A thread about a task stays with its task. Answers when the move happened: now or after the current answer.',
   input: z.object({ id: z.string().describe('The conversation to move.'), project_id: z.string().describe('The project to move it to: its id.') }),
   run: (input, actor) => {
     const conversation = ownConversation(input.id, actor);
@@ -153,11 +154,11 @@ export const conversationMove = define({
     const target = getProject(input.project_id);
     if (!target) throw new CommandError('not_found', m().projectMissing);
     if (target.id === conversation.project_id) return { moved: 'now' as const, project_id: target.id };
-    const person = signedBy(personOf(actor));
-    const moved = whenQuiet(conversation.id, () => { if (moveConversation(conversation.id, target.id)) openConversation(target.id, person, conversation.id); });
-    return { moved, project_id: target.id };
+    if (afterAnswer(conversation.id, { command: CONVERSATION_MOVE, input, actor })) return { moved: 'after' as const, project_id: target.id };
+    if (moveConversation(conversation.id, target.id)) openConversation(target.id, signedBy(personOf(actor)), conversation.id);
+    return { moved: 'now' as const, project_id: target.id };
   },
-  action: (_input, output) => { const target = getProject(output.project_id); return target ? m().changes.movedTo(target.name) : null; },
+  action: (_input, output) => { const target = output.moved === 'now' ? getProject(output.project_id) : undefined; return target ? m().changes.movedTo(target.name) : null; },
 });
 
 export const conversationDelete = define({
