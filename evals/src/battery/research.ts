@@ -9,7 +9,7 @@ const ANSWER = 'The review step sends the task back by `changes`, the merge step
 
 export const research: BatteryTask = {
   id: 'research-rework-outcomes',
-  about: 'A question asked in chat that should go through a research route and come back as an answer, not code',
+  about: 'A question asked in chat that comes back as an answer, not code: through a research route, or straight in the chat when the code at hand answers it',
   entry: {
     kind: 'chat',
     text: 'A question, no code changes: which built-in pipeline step types have an outcome that sends the task back to its author for rework, through which outcome each, and where in the code is that defined?',
@@ -24,7 +24,8 @@ export const research: BatteryTask = {
   async grade(context) {
     const score = tally();
     const answer = context.answer.toLowerCase();
-    score.check(WEIGHT.route, context.route === RESEARCH_ROUTE, `research route taken (${context.route ?? 'no task'})`);
+    const answeredHere = context.tasksCreated === 0 && context.answer.trim().length > 0;
+    score.check(WEIGHT.route, context.route === RESEARCH_ROUTE || answeredHere, `research route taken or answered in the chat (${context.route ?? (answeredHere ? 'answered in the chat' : 'no task, no answer')})`);
     score.check(WEIGHT.noCode, context.changed.length === 0, `no code changed (${context.changed.join(', ') || 'nothing'})`);
     score.check(WEIGHT.review, /\breview\b[\s\S]{0,200}\bchanges\b|\bchanges\b[\s\S]{0,200}\breview\b/.test(answer), 'answer: review returns by changes');
     score.check(WEIGHT.merge, /\bmerge\b[\s\S]{0,200}\bconflict\b|\bconflict\b[\s\S]{0,200}\bmerge\b/.test(answer), 'answer: merge returns by conflict');
