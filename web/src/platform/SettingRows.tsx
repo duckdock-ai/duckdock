@@ -28,7 +28,7 @@ function GroupHint({ hint, more }: { hint: string; more: string | undefined }) {
   );
 }
 
-const ROWS = '.pref-row, .transfer';
+const ROWS = '.pref-row, .pref-link, .transfer';
 function useRowCount() {
   const body = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
