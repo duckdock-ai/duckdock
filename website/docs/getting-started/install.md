@@ -80,7 +80,8 @@ Your data is not there: it is in `~/.duckdock` on every system (see [Configurati
 2. When DuckDock does not run yet, it asks whether to start it now and whenever you log in. Yes installs the
    background service (see [Start at login](./setup.md#start-at-login)); no runs DuckDock in this terminal
    until you press Ctrl+C.
-3. It lists the setup steps and checks the agent connection with a real request.
+3. It lists the setup steps without sending a request to the model; `duckdock setup` checks the agent connection
+   with a real request.
 4. It opens the interface in your browser, signed in, at the [introduction](./introduction.md).
 
 Once everything is set up, `duckdock` in a terminal talks to the lead agent of the project in that folder, and
