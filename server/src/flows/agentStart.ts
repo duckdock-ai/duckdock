@@ -3,7 +3,7 @@ import { carryFiles } from '../projects/carried.js';
 import { readJson } from '../platform/stored.js';
 import { environmentBrief } from '../projects/environments.js';
 import { linkedProjects, linkedPrompt } from '../projects/linked.js';
-import { picturesIn } from '../platform/files.js';
+import { givenFiles } from './taskPictures.js';
 import { skillsPrompt, taskSkills } from '../knowledge/skills.js';
 import { skillNames } from '../db/skillNames.js';
 import { tmpdir } from 'node:os';
@@ -205,8 +205,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
-  const images = sessionId ? [] : picturesIn(fresh.description);
-  if (images.length) prompt = `${prompt}\n\n${m().picturesAttached(images.length)}`;
+  const given = givenFiles(fresh, { fresh: !sessionId, edge: runtime.pictureEdge(connection.id), temp: sandbox.TMPDIR ?? tmpdir(), here: placed.entered.at.here, inline: runtime.meets('pictures') });
+  prompt = [prompt, given.note].filter(Boolean).join('\n\n');
   const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
   const { isolation, ...limits } = limitsOf(run, runtime, env);
   const afterPerson = sessionId !== null && !!taskReport(fresh).held;
@@ -219,7 +219,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     nearKnowledge: knowledgeNear(project.id, worktree),
     connectionId: connection.id,
     native: own.native,
-    images,
+    images: given.images,
+    reads: given.reads,
     prompt: brief ? `${brief}\n\n---\n\n${prompt}` : prompt,
     systemPrompt: [runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)), pointer, ...projectText].filter(Boolean).join('\n\n'),
     model,

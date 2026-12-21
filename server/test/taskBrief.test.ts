@@ -37,7 +37,7 @@ test('a task without its brief is not created, and the lead is told which fields
 
 test('the task agent reads the brief, and a pipeline step reads how to check it', () => {
   const made = run(taskCreate, { project_id: project.id, title: 'Explain the cart', brief: { objective: 'Know why carts drop.', deliver: 'An answer.', scope: 'nothing', check: 'It names the step where carts drop.' } }, operator);
-  expect(briefText(made)).toContain('Objective: Know why carts drop.');
+  expect(briefText(made)).toContain('\n- Objective: Know why carts drop.');
   expect(briefText(made)).toContain('How the result is checked: It names the step where carts drop.');
   expect(withTask('Check: {{task.check}} / {{task.scope}}', made)).toBe('Check: It names the step where carts drop. / nothing');
 });

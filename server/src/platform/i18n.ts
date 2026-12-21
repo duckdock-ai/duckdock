@@ -10,7 +10,6 @@ export type { Messages, OpenEpicWords, ReportMissing, StepLimits } from './messa
 export type Language = 'en';
 const gigabytes = (bytes: number, locale: string) => (bytes / GIB).toLocaleString(locale, { maximumFractionDigits: 1 });
 const enWords = {
-  pictures: { one: 'picture', other: 'pictures' },
   views: { one: 'view', other: 'views' },
   numbers: { one: 'number', other: 'numbers' },
   people: { one: 'person', other: 'people' },
@@ -44,7 +43,6 @@ const enWords = {
   actions: { one: 'action', other: 'actions' },
   agents: { one: 'agent', other: 'agents' },
   lines: { one: 'line', other: 'lines' },
-  theyAre: { one: 'it is', other: 'they are' },
   are: { one: 'is', other: 'are' },
   were: { one: 'was', other: 'were' },
   have: { one: 'has', other: 'have' },
@@ -55,7 +53,17 @@ const enWords = {
 const en: Messages = {
   operator: 'operator',
   skillsAttached: (names) => `Skills attached: ${names}`,
-  picturesAttached: (n) => `The task description refers to ${counted('en', n, enWords.pictures)}; ${pluralWord('en', n, enWords.theyAre)} attached to this message in the order they appear in the description.`,
+  taskFilesGiven: (lines) => `Pictures and files of this task, in the order the description gives them. A picture shown above is made smaller to fit the model; when you need its detail, open the original at its path with your read tool.\n${lines}`,
+  taskPictureShown: (n, shown, path) => `${n}. Picture, shown above as picture ${shown}: ${path}`,
+  taskPictureByPath: (n, path) => `${n}. Picture, not shown above; open it to see it: ${path}`,
+  taskFileByPath: (n, name, path) => `${n}. File ${name}: ${path}`,
+  taskFilesAway: (lines) => `Pictures and files of this task, in the order the description gives them. They are kept on the machine that runs DuckDock, not where you work, so there is no path to open; a picture shown above is made smaller to fit the model.\n${lines}`,
+  taskPictureShownAway: (n, shown) => `${n}. Picture, shown above as picture ${shown}`,
+  taskPictureAway: (n) => `${n}. Picture, not shown here; ask the person if you need it`,
+  taskFileAway: (n, name) => `${n}. File ${name}, not sent here; ask the person if you need it`,
+  pictureBelow: 'the picture below',
+  attachmentsOutsideChat: 'Attachments come from the conversation the task is created in; this call has no conversation.',
+  attachmentNotInChat: (name) => `${name} is not a file attached in this conversation. Pass the names the person's messages list as attached.`,
   proposedFrom: (project, task) => `Proposed from the project "${project}"${task ? `, task ${task}` : ''}.`,
   statusNames: { backlog: 'Backlog', ready: 'Queued', running: 'In progress', review: 'Needs you', done: 'Done', blocked: 'Stopped' },
   moverDock: 'DuckDock',
@@ -1475,6 +1483,7 @@ The version pull request may be merged only when its checks are green on a head 
   leadSwitched: (was, now) => `The lead agent now runs on another model: ${was} → ${now}.`,
   chatNoProject: 'Project not found',
   chatSeeImage: 'Look at the attached image.',
+  chatAttachmentNames: (names) => `Attached to this message: ${names}. To hand one to a task, pass its name in attachments of create_task.`,
   chatSeeFile: 'Look at the attached file.',
   chatAttachedPage: (page, text) => `--- page ${page} ---\n${text}`,
   chatFileUnreadable: (name, why) => `Could not read ${name}: ${why}`,

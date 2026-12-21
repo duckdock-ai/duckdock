@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { admitInput, changeInputs, createConversation, createProject, currentConversation, queuedInputs, updateConversation } from '../src/db.js';
 import { run } from '../src/platform/command.js';
 import { chatQueue } from '../src/chat/chat.js';
-import { chatImagesDir } from '../src/chat/chatTurn.js';
+import { chatImagesDir } from '../src/platform/files.js';
 import { chatCompact, chatSendNow, chatUnqueue } from '../src/chat/chatCommands.js';
 
 const project = createProject({ name: 'Queue', repo_path: '/nowhere', base_branch: 'main', slots: 1 });

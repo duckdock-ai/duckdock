@@ -30,7 +30,7 @@ function accepted(task: Task): string {
 const BRIEF_TITLES: Record<BriefField, string> = { objective: 'Objective', deliver: 'Deliver', scope: 'Where you may change things (change nothing outside it; if the work needs more, say so in your report)', check: 'How the result is checked' };
 export function briefText(task: Pick<Task, 'brief'>): string {
   const brief = taskBrief(task);
-  const rows = BRIEF_FIELDS.filter((field) => brief[field].trim()).map((field) => `${BRIEF_TITLES[field]}: ${brief[field].trim()}`);
+  const rows = BRIEF_FIELDS.filter((field) => brief[field].trim()).map((field) => `- ${BRIEF_TITLES[field]}: ${brief[field].trim()}`);
   return rows.length ? `## Brief\n${rows.join('\n')}` : '';
 }
 const BRIEF_COMMENTS = 10;
