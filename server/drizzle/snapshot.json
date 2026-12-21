@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "41ade1b5-e950-480b-b02a-8d2eb87874d4",
+  "id": "c21b90e7-f949-4e75-8db2-65a1670b3742",
   "prevIds": [
-    "212227f8-9225-42a1-83dc-19ff612f160d"
+    "4a86484d-bdc6-4426-9ff1-943146cdc8eb"
   ],
   "ddl": [
     {
@@ -4465,6 +4465,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "14",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "copy_days",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
       "generated": null,
       "entityType": "columns"
     },

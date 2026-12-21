@@ -37,6 +37,7 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'base_branch', section: 'project', part: SETTING_PARTS.base_branch, label: (t) => t.settings.baseBranch },
   { mark: 'pipeline_id', section: 'project', part: SETTING_PARTS.pipeline_id, label: (t) => t.settings.defaultPipeline },
   { mark: 'archive_days', section: 'project', part: SETTING_PARTS.archive_days, label: (t) => t.settings.archiveDays },
+  { mark: 'copy_days', section: 'project', part: SETTING_PARTS.copy_days, label: (t) => t.copies.title },
   { mark: 'prepare_command', section: 'project', part: SETTING_PARTS.prepare_command, label: (t) => t.settings.projectPrepare },
   { mark: 'check_command', section: 'project', part: SETTING_PARTS.check_command, label: (t) => t.settings.projectCheck },
   { mark: 'commands', section: 'project', part: SETTING_PARTS.commands, label: (t) => t.commands.title },
