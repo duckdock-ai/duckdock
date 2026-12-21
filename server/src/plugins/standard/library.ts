@@ -16,6 +16,7 @@ import { checkedValues } from '../../platform/fieldCheck.js';
 import { fieldsOf } from '../../platform/fields.shared.js';
 import { runPartsOf, type RunParts } from './runParts.js';
 import { describedOf, type Described } from '../described.js';
+import { textOf } from '../../platform/jsonish.shared.js';
 import { gitUrl, readMarketplace, type Entry, type Marketplace } from './marketplace.js';
 
 const HOME = () => join(DUCKDOCK_HOME, 'standard-plugins');
@@ -66,7 +67,7 @@ export const marketplaceAdd = define({
   effect: 'write',
   lead: 'ask',
   grants: true,
-  description: 'Add a plugin marketplace in the format Claude Code, Cursor and Codex share (.claude-plugin/marketplace.json, .cursor-plugin/marketplace.json or .agents/plugins/marketplace.json): an owner/repo on GitHub, a git address, or a folder on this machine. Its plugins can then be looked at and installed.',
+  description: 'Add a plugin marketplace in the shared format (.claude-plugin/marketplace.json, .cursor-plugin/marketplace.json, .agents/plugins/marketplace.json, .github/plugin/marketplace.json or .plugin/marketplace.json): an owner/repo on GitHub, a git address, or a folder on this machine. Its plugins can then be looked at and installed.',
   input: z.object({ source: z.string().trim().min(1).max(MAX_SOURCE_CHARS).refine((s) => !s.startsWith('-')) }),
   run: async ({ source }, actor) => {
     manage(actor);
@@ -133,7 +134,10 @@ export const marketplacePlugins = define({
       const read = readMarketplace(one.folder);
       return (read?.entries ?? [])
         .filter((entry) => asked.every((word) => `${entry.name} ${entry.description}`.toLowerCase().includes(word)))
-        .map((entry) => ({ marketplace: one.name, name: entry.name, description: entry.description, version: entry.version, category: entry.category, installed: have.has(`${entry.name}@${one.name}`), supported: entry.source.kind !== 'unsupported', described: describedOf(entry.manifest, offerFolderManifest(read, entry), { author: read?.owner ?? '' }) }));
+        .map((entry) => {
+          const own = offerFolderManifest(read, entry);
+          return { marketplace: one.name, name: entry.name, description: entry.description || textOf(own?.description), version: entry.version || textOf(own?.version), category: entry.category, installed: have.has(`${entry.name}@${one.name}`), supported: entry.source.kind !== 'unsupported', described: describedOf(entry.manifest, own, { author: read?.owner ?? '' }) };
+        });
     });
   },
 });
@@ -215,7 +219,7 @@ export const standardInstall = define({
   effect: 'write',
   lead: 'ask',
   grants: true,
-  description: 'Install a plugin of a marketplace (Claude Code, Cursor, Codex or Agent Plugins format) into the DuckDock library. It stays off until it is turned on for a project or for all. A plugin in another format is brought to the Claude Code layout, so Claude agents load it as it is.',
+  description: 'Install a plugin of a marketplace (Claude Code, Cursor, Codex, Copilot CLI, Antigravity or Agent Plugins format) into the DuckDock library. It stays off until it is turned on for a project or for all. A plugin in another format is brought to the Claude Code layout, so Claude agents load it as it is.',
   input: z.object({ marketplace: z.string().min(1), plugin: z.string().min(1) }),
   run: async ({ marketplace, plugin }, actor) => {
     manage(actor);

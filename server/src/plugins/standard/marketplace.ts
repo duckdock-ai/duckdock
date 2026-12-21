@@ -11,7 +11,7 @@ export type Source =
 export interface Entry { name: string; description: string; version: string; category: string; source: Source; strict: boolean; manifest: Node }
 export interface Marketplace { name: string; owner: string; description: string; root: string; entries: Entry[] }
 
-export const MARKETPLACE_FILES = ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', '.agents/plugins/marketplace.json'];
+export const MARKETPLACE_FILES = ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', '.agents/plugins/marketplace.json', '.github/plugin/marketplace.json', '.plugin/marketplace.json'];
 const GITHUB = 'https://github.com/';
 const OWNER_REPO = /^[\w.-]+\/[\w.-]+$/;
 

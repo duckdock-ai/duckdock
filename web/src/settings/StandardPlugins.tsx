@@ -9,10 +9,11 @@ import { useBusy } from '../platform/useBusy';
 import { tryPlugin } from '../chat/trying';
 import { SchemaForm, uploadFile } from '../platform/SchemaForm';
 import { SourceField } from './Plugins';
+import { triedPart } from './triedPart';
 
 type Notify = (m: string) => void;
 interface Named { name: string; description: string }
-export interface Contents { described?: Described; name: string; version: string; description: string; skills: Named[]; commands: Named[]; agents: Named[]; hooks: { event: string; command: string }[]; mcp: { name: string; kind: string; target: string }[]; bin: boolean; skipped: string[]; dialect: string; runsCode: boolean }
+export interface Contents { described?: Described; name: string; version: string; description: string; skills: Named[]; commands: Named[]; agents: Named[]; hooks: { event: string; matcher?: string; command: string }[]; mcp: { name: string; kind: string; target: string }[]; bin: boolean; skipped: string[]; dialect: string; runsCode: boolean }
 interface Market { name: string; source: string; owner: string; description: string; plugins: number }
 export interface Offered { described?: Described; marketplace: string; name: string; description: string; version: string; category: string; installed: boolean; supported: boolean }
 export interface Installed extends Partial<Contents> { installed?: number; sha?: string; id: string; name: string; marketplace: string; version: string; dialect: string; enabled: boolean; projects: 'all' | string[]; settingsSchema?: Record<string, unknown> | null; settings?: Record<string, unknown>; secretsSet?: string[]; missing?: string[] }
@@ -29,9 +30,6 @@ export function useLibrary(notify: Notify) {
   return { markets, offered, installed, load };
 }
 
-
-
-const firstPart = (plugin: Installed) => plugin.skills?.[0]?.name ?? plugin.commands?.[0]?.name ?? '';
 
 function ConfigureDialog({ plugin, schema, onClose, onDone, notify }: { plugin: Installed; schema: Record<string, unknown>; onClose: () => void; onDone: () => void; notify: Notify }) {
   const t = useT();
@@ -54,6 +52,7 @@ export function InstalledControls({ plugin, projectId, onChange, notify }: { plu
   const t = useT();
   const everywhere = plugin.projects === 'all';
   const [configuring, setConfiguring] = useState(false);
+  const tried = triedPart(plugin);
   const here = everywhere || (projectId !== '' && plugin.projects.includes(projectId));
   const turn = (name: string, input: object) => command(name, { id: plugin.id, ...input }).then(onChange).catch((e: Error) => notify(e.message));
   return (
@@ -62,7 +61,7 @@ export function InstalledControls({ plugin, projectId, onChange, notify }: { plu
         {projectId && !everywhere && <Switch label={t.standard.inProject} value={here} onChange={(on) => turn(on ? 'standard.enable' : 'standard.disable', { project_id: projectId })} />}
         <Switch label={t.standard.everywhere} value={everywhere} onChange={(on) => turn(on ? 'standard.enable' : 'standard.disable', {})} />
         <span className="spacer" />
-        {firstPart(plugin) && <Button size="sm" variant="secondary" label={t.standard.tryIt} onClick={() => tryPlugin({ id: plugin.id, name: plugin.name, draft: `/${plugin.name}:${firstPart(plugin)} ` })} />}
+        {tried && <Button size="sm" variant="secondary" label={t.standard.tryIt} onClick={() => tryPlugin({ id: plugin.id, name: plugin.name, draft: `/${plugin.name}:${tried} ` })} />}
         {plugin.settingsSchema && <Button size="sm" variant={plugin.missing?.length ? 'primary' : 'secondary'} label={t.standard.configure} onClick={() => setConfiguring(true)} />}
         <Button size="sm" variant="ghost" label={t.standard.remove} onClick={() => turn('standard.remove', {})} />
       </div>
@@ -75,7 +74,7 @@ export function InstalledControls({ plugin, projectId, onChange, notify }: { plu
 export function partsOf(t: Dict, contents: Partial<Contents>): { title: string; items: string[] }[] {
   return [
     { title: t.standard.skills, items: (contents.skills ?? []).map((one) => one.name) }, { title: t.standard.commands, items: (contents.commands ?? []).map((one) => `/${one.name}`) },
-    { title: t.standard.agents, items: (contents.agents ?? []).map((one) => one.name) }, { title: t.standard.hooks, items: (contents.hooks ?? []).map((one) => `${one.event}: ${one.command}`) },
+    { title: t.standard.agents, items: (contents.agents ?? []).map((one) => one.name) }, { title: t.standard.hooks, items: (contents.hooks ?? []).map((one) => t.standard.hookLine(one.event, one.matcher ?? '', one.command)) },
     { title: t.standard.mcp, items: (contents.mcp ?? []).map((one) => `${one.name} · ${one.target}`) },
   ];
 }

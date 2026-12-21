@@ -1142,6 +1142,7 @@ export interface Dict {
     mcp: string;
     bin: string;
     skipped: (parts: string) => string;
+    hookLine: (event: string, matcher: string, command: string) => string;
     runsCode: string;
     upload: string;
     uploadHint: string;
