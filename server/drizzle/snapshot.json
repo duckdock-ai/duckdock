@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4a36a284-d014-4b73-ba59-66635468ca07",
+  "id": "cc7b4d33-7b58-4e71-b68a-e7c0019373a1",
   "prevIds": [
-    "0084badb-22e9-4aac-b43d-c7b01a178d2a"
+    "4a36a284-d014-4b73-ba59-66635468ca07"
   ],
   "ddl": [
     {
@@ -4593,6 +4593,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'off'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "queue_overlaps",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'apart'",
       "generated": null,
       "entityType": "columns"
     },

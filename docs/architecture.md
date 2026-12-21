@@ -668,6 +668,10 @@ editable like any rule, sends a task that waits for the person back to that step
 the task open (`task.open`): a decision being made is never pulled away, and the merge step brings the base in again
 anyway. When the agents cannot settle it within the rework rounds, the hold names the reason the step gave.
 `bun run prove` walks every shipped template and fails when one hands a conflict to a person before an agent.
+In a long queue the order matters more than any reconciliation: with the project setting `queue_overlaps` at `apart`
+(the default), the dispatcher's order is priority, then whether the task meets a running one, then age, so tasks on
+the same files go one after another while the others fill the free slots. It only reorders: a higher priority is never
+held back, and when only overlapping tasks wait they start.
 
 ## People
 

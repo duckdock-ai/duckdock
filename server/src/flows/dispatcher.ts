@@ -13,8 +13,9 @@ import { performedFor } from './stepPerformer.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, LIFTED_BY, liftProblemsOfConnection, openProblemWith, type RunFailed, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskBrief, taskReport, taskTouched, waitsFor, END, setTask, START, LIFTED_BY, liftProblemsOfConnection, openProblemWith, type RunFailed, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { STEP } from '../shapes/steps.shared.js';
+import { QUEUE_OVERLAPS, sharedPaths, touchedPaths } from '../shapes/touched.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
@@ -135,12 +136,20 @@ function wakeHere(seat: Seat, gate: Gate) {
   }
 }
 
+const [QUEUE_APART] = QUEUE_OVERLAPS;
+const pathsOfTask = (task: Task): string[] => touchedPaths(taskTouched(task), taskBrief(task).scope);
+function meetsRunning(project: Project): (task: Task) => boolean {
+  if (project.queue_overlaps !== QUEUE_APART) return () => false;
+  const running = runningTasks(project.id).map(pathsOfTask);
+  return (task) => { const mine = pathsOfTask(task); return running.some((theirs) => sharedPaths(mine, theirs).length > 0); };
+}
 function queued(seats: Seat[]): { task: Task; seat: Seat }[] {
   const ranked = seats.flatMap((seat) => {
     const schema = projectProperties(seat.project);
-    return readyTasks(seat.project.id).filter((task) => !task.problem_id && !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)) }));
+    const meets = meetsRunning(seat.project);
+    return readyTasks(seat.project.id).filter((task) => !task.problem_id && !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)), apart: meets(task) ? 1 : 0 }));
   });
-  return ranked.sort((a, b) => a.rank - b.rank || a.task.updated - b.task.updated);
+  return ranked.sort((a, b) => a.rank - b.rank || a.apart - b.apart || a.task.updated - b.task.updated);
 }
 
 function startIfRoom(t: Task, seat: Seat, gate: Gate) {
