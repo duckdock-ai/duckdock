@@ -104,6 +104,14 @@ async function until<T>(what: string, withinMs: number, check: () => T | null | 
   return fail(`${what}: not within ${withinMs} ms`);
 }
 
+async function explained<T>(taskId: string, waiting: Promise<T>): Promise<T> {
+  try { return await waiting; } catch (e) {
+    console.error(JSON.stringify(await duckdock('task.catch_up', { id: taskId }), null, 2));
+    console.error(JSON.stringify(await duckdock('permission.list', {}), null, 2));
+    throw e;
+  }
+}
+
 async function finished(taskId: string, onWaiting: () => Promise<void> = async () => {}): Promise<string> {
   return until(`task ${taskId} to finish`, TASK_WITHIN_MS, async () => {
     const status = await statusOf(taskId);
@@ -146,19 +154,19 @@ try {
 
   step('a task on the DuckDock runtime writes a file');
   const work = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Write the smoke file', description: WORK_ASK, agent_id: coder.id, start: true }));
-  console.log(`smoke: work task ended as ${await finished(work.id)}`);
+  console.log(`smoke: work task ended as ${await explained(work.id, finished(work.id))}`);
   const report = JSON.stringify(await duckdock('task.report', { id: work.id }));
   if (!report.includes(WORK_FILE)) fail(`the report of the work task does not name ${WORK_FILE}: ${report}`);
 
   step(noSandbox ? 'a task that only reads asks once to run without a system sandbox, and runs after the person allows it' : 'a task that only reads runs in the system sandbox');
   const read = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Read the readme', description: READ_ASK, agent_id: reader.id, start: true }));
   let allowed = false;
-  console.log(`smoke: reading task ended as ${await finished(read.id, async () => {
+  console.log(`smoke: reading task ended as ${await explained(read.id, finished(read.id, async () => {
     const ask = allowed ? undefined : await unsandboxedAsk(read.id);
     if (!ask) return;
     await duckdock('ask.answer', { id: ask.id, choice: ALLOW_FOR_PROJECT });
     allowed = true;
-  })}`);
+  }))}`);
   if (noSandbox && !allowed) fail('the reading task ran without asking to run without a system sandbox');
   if (!modelAsked.some((one) => one.includes(READ_ASK))) fail('the reading task never reached the model');
 } finally {
