@@ -873,6 +873,9 @@ export interface Messages {
   notAtPersonStep: string;
   changes: {
     created: (label: string) => string;
+    createdEntity: (entity: string, label: string) => string;
+    deletedEntity: (entity: string, label: string) => string;
+    folderStays: (folder: string) => string;
     deleted: (label: string) => string;
     changed: (fields: string, label: string) => string;
     changedEntity: (entity: string, label: string) => string;
@@ -1224,6 +1227,10 @@ export interface Messages {
   mergeConflict: (base: string) => string;
   checkAfterBase: (base: string, command: string) => string;
   cloneBadSource: string;
+  contextFileBadPath: (path: string) => string;
+  contextFilesTooLarge: (mib: number) => string;
+  contextFilesWithFolder: string;
+  threadStaysWithTask: string;
   cloneFailed: (error: string) => string;
   toolServerNotFound: string;
   toolServerEmpty: string;

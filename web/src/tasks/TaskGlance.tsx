@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
+import { Text } from '@astryxdesign/core/Text';
 import { api, type Task } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { agoText, useAgo } from '../platform/PullRow';
 import { glanceOf, type Glance, type GlanceReport } from './glance';
 
-function labelOf(t: Dict, place: Glance, now: number): [string, string] {
-  if (place.tab === 'report') return [t.report.tab, agoText(place.at, now, t)];
-  if (place.tab === 'diff') return [t.task.tabDiff, t.task.glanceFiles(place.files, place.added, place.removed)];
-  if (place.tab === 'run') return [t.task.tabRun, `${t.task.glanceRuns(place.count)} · ${agoText(place.at, now, t)}`];
-  if (place.tab === 'diagrams') return [t.diagram.tab, String(place.count)];
-  return [t.task.tabShots(place.count), ''];
+function moreOf(t: Dict, place: Glance, now: number): string {
+  if (place.tab === 'report') return agoText(place.at, now, t);
+  if (place.tab === 'diff') return t.task.glanceLines(place.added, place.removed);
+  if (place.tab === 'run') return agoText(place.at, now, t);
+  if (place.tab === 'diagrams') return String(place.count);
+  return '';
 }
 
-function useGlance(task: Task): Glance[] {
+export function useGlance(task: Task): Glance[] {
   const [places, setPlaces] = useState<Glance[]>([]);
   useEffect(() => {
     let live = true;
@@ -24,22 +25,10 @@ function useGlance(task: Task): Glance[] {
   return places;
 }
 
-export function TaskGlance({ task, onTab }: { task: Task; onTab: (tab: string) => void }) {
+export function GlanceMore({ places, tab }: { places: Glance[]; tab: Glance['tab'] }) {
   const t = useT();
   const now = useAgo();
-  const places = useGlance(task);
-  if (!places.length) return null;
-  return (
-    <nav className="task-glance" aria-label={t.task.glance}>
-      {places.map((place) => {
-        const [name, more] = labelOf(t, place, now);
-        return (
-          <button key={place.tab} type="button" className="task-glance-chip" onClick={() => onTab(place.tab)}>
-            <span className="task-glance-name">{name}</span>
-            {more && <span className="task-glance-more">{more}</span>}
-          </button>
-        );
-      })}
-    </nav>
-  );
+  const place = places.find((one) => one.tab === tab);
+  const more = place ? moreOf(t, place, now) : '';
+  return more ? <span className="tab-more"><Text type="supporting" color="secondary" hasTabularNumbers>{more}</Text></span> : null;
 }

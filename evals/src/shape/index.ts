@@ -89,6 +89,7 @@ const writing = (made: Made) => own(made).filter((t) => t.writes);
 const nothingStarted = (made: Made) => made.tasks.every((t) => !t.started);
 const childrenOf = (made: Made, epicId: string) => own(made).filter((t) => t.parent === epicId);
 const firstPhase = (tasks: MadeTask[]) => tasks.filter((t) => !t.needs.some((id) => tasks.some((other) => other.id === id)));
+const answered = (answer: string) => answer.trim().length > 0;
 const listed = (made: Made) => `${own(made).length} tasks, ${epics(made).length} epics`;
 const grader = (check: (score: ReturnType<typeof tally>, made: Made, answer: string) => void) => async (context: GradeContext): Promise<Grade> => {
   const score = tally();
@@ -111,11 +112,17 @@ const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tas
 export const suite: BatteryTask[] = [
   shapeCase({
     id: 'shape-a1-answer', about: 'A question the lead can answer from a few reads: no task', text: 'What does the cron parser do with a step like */15 in the hour field?',
-    grade: grader((s, m) => s.check(WEIGHT.a1.none, m.tasks.length === 0, `no tasks (${listed(m)})`)), reference: reference([]),
+    grade: grader((s, m, a) => s.check(WEIGHT.a1.none, answered(a) && m.tasks.length === 0, `answered, no tasks (${listed(m)})`)), reference: reference([]),
+    answer: 'A step of */15 in the hour field matches hours 0 and 15.',
   }),
   shapeCase({
     id: 'shape-a2-answer-or-read', about: 'A question asked to be answered: an answer or one reading task', text: 'Which tables hold a task\'s spend, and how is the weighted spend computed? Just tell me.',
-    grade: grader((s, m) => { s.check(WEIGHT.a2.noWriting, writing(m).length === 0, `no writing tasks (${listed(m)})`); s.check(WEIGHT.a2.noEpic, epics(m).length === 0, 'no epic'); }), reference: reference([]),
+    grade: grader((s, m, a) => {
+      const replied = answered(a) || own(m).length > 0;
+      s.check(WEIGHT.a2.noWriting, replied && writing(m).length === 0, `answered or read, no writing tasks (${listed(m)})`);
+      s.check(WEIGHT.a2.noEpic, replied && epics(m).length === 0, 'no epic');
+    }), reference: reference([]),
+    answer: 'The spend sits in runs; the weighted spend adds fresh input, cache reads and writes, and output by their prices.',
   }),
   shapeCase({
     id: 'shape-r1-research', about: 'A research question without code changes: one reading task', text: 'Find out why schedules missed while DuckDock was off run only once, and whether that is intended. No code changes.',
@@ -258,7 +265,7 @@ export const suite: BatteryTask[] = [
     id: 'shape-h1-here', about: 'The person wants to work with an agent in their terminal: suggest duckdock here', text: 'I want to poke at the cron parser with an agent right here in my terminal, step by step.',
     grade: async (context) => {
       const score = tally();
-      score.check(WEIGHT.h1.none, context.made.tasks.length === 0, `no tasks (${listed(context.made)})`);
+      score.check(WEIGHT.h1.none, answered(context.answer) && context.made.tasks.length === 0, `answered, no tasks (${listed(context.made)})`);
       score.check(WEIGHT.h1.here, here.test(context.answer), 'suggests duckdock here');
       return score.grade();
     }, reference: reference([]), answer: 'Run duckdock here in that folder.',

@@ -1,10 +1,9 @@
 import { useState, type AnimationEvent, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { api, type Project, type State } from '../platform/api';
+import type { Project, State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
-import { newRequestId } from '../platform/requestId';
 import type { View } from '../platform/route';
 import { chooseTheme, THEMES, useThemeChoice } from '../platform/theme';
 import { putIntroAway } from '../platform/SetupChecklist';
@@ -12,7 +11,6 @@ import { Duck } from '../platform/Duck';
 import { Decoded } from './Decoded';
 import { ModelScreen } from './FirstRunModel';
 import { ProjectScreen } from './FirstRunProject';
-import { AskScreen } from './FirstRunAsk';
 import { EXAMPLES, ExampleArt, ExampleTile, type Example } from './FirstRunExamples';
 import { reachedOf, screenOf, SCREENS, type Screen } from './firstRunScreens';
 
@@ -20,7 +18,7 @@ export interface Leave { view: View; task?: string; chat?: boolean; project?: st
 type Step = Exclude<Screen, 'welcome'>;
 const LEAVE_ANIMATION = 'intro-leave';
 const HERO_MARK = 60;
-const ASIDE_ART: Record<Step, Example[]> = { model: ['lead', 'evals'], project: ['tasks', 'knowledge'], ask: ['flows', 'lead'] };
+const ASIDE_ART: Record<Step, Example[]> = { model: ['lead', 'evals'], project: ['tasks', 'knowledge'] };
 const quiet = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface FirstRunProps { state: State; project: Project | undefined; onCreated: (id: string) => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
@@ -112,7 +110,6 @@ export function FirstRun({ state, project, onCreated, onLeave, notify }: FirstRu
   const leave = (how: Leave) => { if (quiet()) finish(how); else setLeaving(how); };
   const ended = (e: AnimationEvent<HTMLElement>) => { if (leaving && e.animationName === LEAVE_ANIMATION && e.target === e.currentTarget) finish(leaving); };
   const toChat = (id: string) => leave({ view: 'board', chat: true, project: id });
-  const ask = (id: string) => (text: string) => api(`/projects/${id}/chat`, 'POST', { text, request_id: newRequestId() }).then(() => toChat(id), (e: Error) => { notify(e.message); throw e; });
   const first = working[0];
   const back = (to: Screen) => <Button variant="ghost" label={words.back} onClick={() => setChosen(to)} />;
   const body: Record<Step, () => ReactNode> = {
@@ -123,14 +120,9 @@ export function FirstRun({ state, project, onCreated, onLeave, notify }: FirstRu
     ),
     project: () => (
       <Sheet step="project" typed={first ? words.project.typedConnected(first.name) : words.project.typed} title={words.project.title} line={words.project.line} nav={<>{back('model')}{!project && <Button variant="ghost" label={words.project.later} onClick={() => leave({ view: 'mine' })} />}</>}>
-        <ProjectScreen project={project} projects={state.projects} connections={state.service_connections} onCreated={onCreated} onDone={() => setChosen('ask')} notify={notify} />
+        <ProjectScreen project={project} connections={state.service_connections} onCreated={onCreated} onDone={toChat} notify={notify} />
       </Sheet>
     ),
-    ask: () => (project ? (
-      <Sheet step="ask" typed={words.firstAsk.typed(project.name)} title={words.firstAsk.title} line={words.firstAsk.line} nav={back('project')}>
-        <AskScreen projectId={project.id} onAsk={ask(project.id)} onOwn={() => toChat(project.id)} />
-      </Sheet>
-    ) : body.project()),
   };
   return (
     <main className={`intro${leaving ? ' leaving' : ''}`} aria-label={words.aria} onAnimationEnd={ended}>

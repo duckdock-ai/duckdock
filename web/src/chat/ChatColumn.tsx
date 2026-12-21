@@ -16,6 +16,9 @@ import { GoalStrip, projectGoals } from './LeadGoal';
 import { ContextToggle } from './ContextPanel';
 
 const LEAD_SIZE = 24;
+const CHAT_WIDTH = 400;
+const CHAT_MIN = 280;
+const CHAT_MAX = 1600;
 interface ChatColumnProps {
   me: string | null;
   project: Project; state: State; tasks: Task[];
@@ -46,7 +49,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
       <MainChat key={project.id} me={me} project={project} state={state} tasks={tasks} onSettings={onSettings} notify={notify} onBusy={setWorking} />
       <PluginSlot name="chat:bottom" props={{ project }} />
       {footer(<ModelMenu model={state.chat_model} effort={state.chat_effort} notify={notify} />)}
-      <Resizer name="chat" edge="end" initial={400} min={280} max={900} />
+      <Resizer name="chat" edge="end" initial={CHAT_WIDTH} min={CHAT_MIN} max={CHAT_MAX} />
     </section>
     </FileScopeProvider>
   );

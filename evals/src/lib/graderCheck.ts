@@ -11,7 +11,7 @@ const empty = (checkout: string): GradeContext => ({ checkout, changed: [], deli
 
 export interface GraderCheck { bare: Grade; solved: Grade[]; ok: boolean }
 
-const hasReference = (task: BatteryTask) => task.reference.edits.length > 0 || !!task.reference.patch;
+const hasReference = (task: BatteryTask) => task.reference.edits.length > 0 || !!task.reference.patch || Object.keys(task.reference.context).length > 0;
 
 async function solvedTree(task: BatteryTask, repo: string, root: string, prepare: string): Promise<string> {
   const tree = join(root, task.id, 'solved');

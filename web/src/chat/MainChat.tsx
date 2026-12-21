@@ -22,7 +22,7 @@ import { JumpLatest, StickyPrompt } from './Navigation';
 import { ModeSwitch, modeNamed, useLeadMode } from './ModeSwitch';
 import { ContextPanel } from './ContextPanel';
 import { useWidthOf } from './contextShown';
-import { CommandsPalette, usePaletteKeys } from './CommandsPalette';
+import { openPalette, useChatInPalette } from './CommandsPalette';
 import type { SlashDeps } from './slashActions';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
 import { keepPrompt, usePromptHistory } from './promptHistory';
@@ -237,6 +237,8 @@ function ChatEmpty({ project, tasks, onPost }: { project: Project; tasks: Task[]
   );
 }
 
+const onlyGreeted = (chat: Conversation, asked: ChatLine | undefined, tasks: Task[]) => chat.state === 'ready' && chat.lines.length > 0 && !asked && !chat.busy && !tasks.length;
+
 interface MessagesProps { project: Project; chat: Conversation; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; onRetry: () => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[] }
 function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify, queue, tasks }: MessagesProps) {
   const t = useT();
@@ -248,6 +250,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const tail = items.at(-1);
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
+  const greeted = onlyGreeted(chat, asked, tasks);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
@@ -265,6 +268,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
       {busy && current === null && live.parts.length > 0 && <LiveAnswer parts={live.parts} />}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
       {busy && !question && <WorkingLine live={live} lines={lines} />}
+      {greeted && <div className="chat-empty"><FirstAsks projectId={project.id} onPost={onPost} /></div>}
       <QueuedMessages queued={chat.queued} held={chat.held} {...queue} />
     </ChatMessageList>
   );
@@ -332,18 +336,17 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   useEffect(() => { const taken = asked ? takeDraft() : ''; if (taken) setDraft(taken); }, [asked, setDraft]);
   const mention = useMention(draft, setDraft, context);
   const lead = useLeadMode(project.id, chat.conversation, notify);
-  const [palette, setPalette] = useState(false);
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   useWidthOf(row);
-  usePaletteKeys(setPalette);
   const slashDeps: SlashDeps = {
     t, projectId: project.id, conversationId: chat.conversation, path: chat.path, tasks, setDraft, notify, post: (text) => void post(text, []),
     lastAnswer: () => chat.lines.findLast((line) => line.role === 'agent')?.text ?? '',
     rewind: () => { const line = chat.lines.findLast((one) => one.role === 'user'); if (line) void branching.rewind(line); },
     takeQueued: () => { const last = chat.queued.at(-1); if (last) queue.actions.onCancel(last.id); },
     setMode: (word) => { const mode = modeNamed(t, word); if (mode) lead.pick(mode); else lead.cycle(); },
-    openPalette: () => setPalette(true),
+    openPalette,
   };
+  useChatInPalette(slashDeps);
   const slash = useSlash(draft, slashDeps);
   const cycleMode = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Tab' && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inComposer(e.target)) { e.preventDefault(); lead.cycle(); } };
   const waveMode: WaveMode | null = !talk ? null : voice.speaking > 0 ? 'speaking' : busy ? 'thinking' : 'listening';
@@ -390,7 +393,6 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
       <div className={`chat-under${talk ? ' talking' : ''}`} aria-live="polite">
         {talkState && <Text type="supporting" color="secondary" maxLines={1}>{talkState}</Text>}
       </div>
-      <CommandsPalette isOpen={palette} onClose={() => setPalette(false)} deps={slashDeps} />
       <QuoteSelection onQuote={(text) => setDraft((d) => `${d.trim() ? `${d.trimEnd()}\n\n` : ''}${quoted(text)}`)} />
       <input ref={picker} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ''; }} />
     </div>

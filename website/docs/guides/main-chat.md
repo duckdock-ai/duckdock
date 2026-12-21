@@ -47,8 +47,8 @@ While the task runs, its head says who works on which step, what it does now and
 - the route as a small diagram of steps, each with its state: passed, going, waiting for a decision, failed or
   skipped, and who decides at a person step;
 - the brief: what the agent was sent at its step, word for word, with the project context folded under it;
-- <Label>Where to look</Label>: the report, the changes, the diagrams, the screenshots and the runs, once there
-  is something in them.
+- the tabs: the report, the changes, the run and the diagrams, each saying what it holds once there is
+  something in it.
 
 Across projects, the line in the header counts what runs, what waits for you and what is stuck. The project's
 <Label>State</Label> screen shows the whole picture: every epic with its tasks, what each agent does now, what

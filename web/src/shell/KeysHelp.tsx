@@ -5,6 +5,8 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import { useT, type Dict } from '../platform/i18n';
 import { inComposer, layerOpen, typingIn } from '../platform/keys';
+import { viewLabels } from '../platform/viewLabels';
+import { GO_VIEWS, goKeysOf } from './goKeys';
 
 const HELP_KEY = '?';
 const DIALOG_WIDTH = 640;
@@ -23,8 +25,9 @@ function keyGroups(t: Dict): KeyGroup[] {
       { keys: ['enter'], what: k.nextStep }, { keys: ['tab', 'mod+enter'], what: k.now }, { keys: ['alt+enter'], what: k.afterTurn }, { keys: ['esc'], what: k.stop },
     ] },
     { title: k.asks, rows: [{ keys: ['1'], what: k.pickFirst }, { keys: ['2'], what: k.pickSecond }, { keys: ['3'], what: k.pickThird }, { keys: ['esc'], what: k.deny }] },
+    { title: k.goTo, rows: GO_VIEWS.flatMap((view) => { const keys = goKeysOf(view); return keys ? [{ keys: [keys], what: viewLabels(t)[view] }] : []; }) },
     { title: k.tasks, rows: [{ keys: ['alt+up', 'alt+down'], what: k.nextTask }, { keys: ['esc'], what: k.closeTask }] },
-    { title: k.elsewhere, rows: [{ keys: ['mod+k'], what: k.searchSettings }, { keys: ['mod+p'], what: k.findFile }, { keys: ['mod+z'], what: k.undo }, { keys: ['shift+mod+z'], what: k.redo }] },
+    { title: k.elsewhere, rows: [{ keys: ['mod+k'], what: k.findAnything }, { keys: ['mod+p'], what: k.findFile }, { keys: ['mod+z'], what: k.undo }, { keys: ['shift+mod+z'], what: k.redo }] },
   ];
 }
 
