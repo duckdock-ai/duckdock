@@ -1306,6 +1306,7 @@ The version pull request may be merged only when its checks are green on a head 
   repoDirty: 'The main repository has uncommitted changes. Commit or remove them first.',
   operatorName: 'Owner',
   leftoverGone: 'This data is gone already, or a living project uses it.',
+  toolInputMissing: (tool, missing, given, schema) => `Invalid arguments for tool "${tool}": ${missing.join(', ')} is required${given.length ? `; given: ${given.join(', ')}` : ''}. Its input: ${schema}. Fix the arguments and call it again.`,
   undoNothing: 'The changes of this task were never merged into the base branch: there is nothing to undo.',
   undoAlready: 'The changes of this task are already undone.',
   undoConflict: (base) => `The undo did not go through: later changes in ${base} touch the same lines. Nothing was changed. Put a task that takes these changes out by hand.`,

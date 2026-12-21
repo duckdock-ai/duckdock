@@ -156,7 +156,7 @@ export function runSkills(project: { id: string; repo_path: string }, names: str
   return listSkills(project.repo_path).filter((s) => s.enabled && !s.unmet.length && (wanted.has(s.name) || s.learned === project.id) && !(nativeProject && s.scope === 'project'));
 }
 
-const workerPointer = (skill: string) => `You work on this task inside DuckDock: how to hand in work, when to ask the person or decide, how to find and keep the project knowledge, how to cite references and keep results, the sandbox and how to get access, and the limits are in the skill ${skill}; load it with skill_read and the reference it names when you reach that moment.`;
+const workerPointer = (skill: string) => `You work on this task inside DuckDock: how to hand in work, when to ask the person or decide, how to find and keep the project knowledge, how to cite references and keep results, the sandbox, installing packages and reaching hosts, and how to get access, and the limits are in the skill ${skill}; load it with skill_read, name "${skill}", and then the reference it names with its path as file, when you reach that moment.`;
 export interface TaskSkills { skills: Skill[]; listed: Skill[]; pointer: string }
 export function taskSkills(project: { id: string; repo_path: string }, names: string[], nativeProject: boolean): TaskSkills {
   const skills = runSkills(project, [WORKER_SKILL, ...names], nativeProject);

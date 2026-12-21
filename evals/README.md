@@ -51,6 +51,16 @@ published repository leaves `evals/results/` out.
   question is put aside. The graders read what was made (`src/lib/made.ts`): tasks with their kind,
   epic, needs, whether the route writes or delivers, follow_up, changes_files and pages, and the saved
   schedules. Only the lead agent's turn is paid for, so the suite runs on a subscription.
+- `src/skills/` — the `skills` suite (`--suite=evals/src/skills/index.ts`): does an agent read the built-in skill reference a
+  moment needs, and then act as it says? One case per reference: eight requests to the lead agent (a board column, a
+  permission for one command, spending limits, sub-agents for the Coder, lessons from finished work, one task that runs past
+  its person step, a route that merges only what is green on a fresh base, a missing tool filed as an improvement) and two
+  worker tasks (installing a package with pip in a project without a sandbox, handing in work that could not be finished).
+  Half the score is the read, counted from the run's tool calls (`skill_read` of the skill with the reference as `file`, or
+  `Read` of its path, as Anthropic's skill-creator counts a skill as triggered from the `Skill` or `Read` calls of a
+  transcript); the other half is the outcome the reference asks for, graded from the drafts, the commands and the files,
+  never from the wording. `--scripted` plays every case through the scripted model (it reads the reference, then acts),
+  and `server/test/evalSkills.test.ts` checks each grader against its reference run and an untouched one.
 - `src/recall/` — does an agent of DuckDock's own runtime still know what matters after its context is
   compacted? A fixed work history (`history.ts`) plants six facts in the part compaction replaces: a file
   that must not be touched, a configured value, an exact error, a decision, a created file and a person's

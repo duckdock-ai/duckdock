@@ -1275,6 +1275,7 @@ export interface Messages {
   repoDirty: string;
   operatorName: string;
   leftoverGone: string;
+  toolInputMissing: (tool: string, missing: string[], given: string[], schema: string) => string;
   undoNothing: string;
   undoAlready: string;
   undoConflict: (base: string) => string;
