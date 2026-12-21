@@ -21,7 +21,6 @@ import { ruleLink, type AskReason } from '../../../server/src/flows/askReason.sh
 
 const NOTE_ROWS = 2;
 const PAUSE = 'pause';
-const UNSANDBOXED = 'unsandboxed';
 const SEARCH = 'search';
 const ONCE = 'once';
 const REMEMBERING = new Set(['project', 'always']);
@@ -39,7 +38,7 @@ export const usePermissions = (projectId: string | null): PermissionList | null 
 
 const named = (words: Record<string, string>, key: string, fallback: string) => Object.entries(words).find(([one]) => one === key)?.[1] ?? fallback;
 export const askHeadline = (t: Dict, ask: Pick<AskShown, 'kind'>) => named(t.asks.kinds, ask.kind, t.asks.other);
-const choiceWords = (t: Dict, kind: string): Record<string, string> => (kind === PAUSE ? t.asks.pauseChoices : kind === UNSANDBOXED ? t.asks.unsandboxedChoices : t.asks.choices);
+const choiceWords = (t: Dict, kind: string): Record<string, string> => (kind === PAUSE ? t.asks.pauseChoices : t.asks.choices);
 export const choiceLabel = (t: Dict, ask: Pick<AskShown, 'kind'>, choice: string) => named(choiceWords(t, ask.kind), choice, choice);
 
 function Fact({ label, children }: { label: string; children: string }) {
@@ -110,7 +109,7 @@ function AskActions({ ask, buttons, busy, offerNote, onAnswer, onNote }: Actions
   const t = useT();
   const pause = ask.kind === PAUSE;
   const { allow, here, deny, stop } = buttons;
-  const allowLabel = allow === ONCE && !pause ? t.asks.allowOnce : ask.kind === UNSANDBOXED ? choiceLabel(t, ask, allow ?? '') : named(t.asks.here, allow ?? '', choiceLabel(t, ask, allow ?? ''));
+  const allowLabel = allow === ONCE && !pause ? t.asks.allowOnce : named(t.asks.here, allow ?? '', choiceLabel(t, ask, allow ?? ''));
   const plain = (choice: string, label: string, variant: 'primary' | 'ghost') => <Button key={choice} size="sm" variant={variant} label={label} isLoading={busy === choice} isDisabled={busy !== null} onClick={() => onAnswer(choice)} />;
   return (
     <div className="ask-item-actions">

@@ -34,5 +34,5 @@ jobs:
           git config --global user.name "DuckDock CI"
           git config --global user.email "ci@duckdock.invalid"
           git config --global init.defaultBranch main
-      - name: Start the server, first run, a project, a task on DuckDock's runtime against a scripted model allowed once without a sandbox, a reading task, stop
+      - name: Start the server, first run, a project, a task on DuckDock's runtime against a scripted model, a reading task, with no sandbox question, stop
         run: bun scripts/server-smoke.ts

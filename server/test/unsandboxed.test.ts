@@ -6,10 +6,9 @@ import '../src/flows/dispatcher.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import { guardOf, hostsFor, isolationFor, mayGuardInsteadOfSandbox, needsOf, runIsolated } from '../src/flows/agentLimits.js';
-import { AskedFirst, guardInsteadOfSandbox, UNSANDBOXED_ASK } from '../src/flows/unsandboxed.js';
+import { guardInsteadOfSandbox } from '../src/flows/unsandboxed.js';
 import { PlaceRefused } from '../src/flows/policy.js';
 import { readOnlyCommand } from '../src/flows/catalogue.js';
-import { askAnswer } from '../src/flows/permissionCommands.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { claudeCode } from '../src/agents/adapters/claude.js';
 import { codex } from '../src/agents/adapters/codex.js';
@@ -17,7 +16,6 @@ import { duckdock } from '../src/agents/adapters/duckdock/runtime.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { placeRefusal } from '../src/places/places.js';
 import { LOCAL_PLACE } from '../src/db/schema/places.js';
-import { projectUpdate } from '../src/projects/projectCommands.js';
 import { run, CommandError } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { STARTED_ORIGIN } from '../src/shapes/autonomy.shared.js';
@@ -144,70 +142,49 @@ test('an unattended task gets a refusal with the reason instead of a question', 
   expect(openAsksOfTask(autonomous.id)).toEqual([]);
 });
 
-test('without the setting the person is asked once; allowing for the project stores the setting through a command', async () => {
-  updateProject(project.id, { unsandboxed: 'off' });
+test('without a system sandbox a step that only reads runs guarded at once: no question, the read-only rule holds', () => {
   const task = taskOf();
-  const first = runOf(task, false);
-  expect(() => guardInsteadOfSandbox(first, duckdock, true)).toThrow(AskedFirst);
-  const [ask] = openAsksOfTask(task.id);
-  expect(ask?.kind).toBe(UNSANDBOXED_ASK);
-  expect(ask?.subject).toBe(m().unsandboxedAsk);
-  expect(ask?.risk).toContain('DuckDock checks every action itself');
-  expect(first.outcome.asks).toEqual([ask?.id ?? '']);
-  setTask(task.id, { status: 'review' });
-  await run(askAnswer, { id: ask?.id ?? '', choice: 'project' }, operator);
-  expect(getProject(project.id)?.unsandboxed).toBe('on');
-  const again = runOf(getTask(task.id) ?? task, false);
-  guardInsteadOfSandbox(again, claudeCode, true);
-  expect(again.guardOnly).toBe(true);
-  expect(runIsolated(again)).toBe(false);
-  expect(needsOf(again)).not.toContain('readOnly');
-  expect(needsOf(again)).not.toContain('isolation');
+  const reading = runOf(task, false);
+  guardInsteadOfSandbox(reading, claudeCode, true);
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  expect(reading.guardOnly).toBe(true);
+  expect(runIsolated(reading)).toBe(false);
+  expect(needsOf(reading)).not.toContain('readOnly');
+  expect(needsOf(reading)).not.toContain('isolation');
 });
 
 test('codex is refused when the step would run without a sandbox', () => {
-  updateProject(project.id, { unsandboxed: 'on' });
   expect(() => guardInsteadOfSandbox(runOf(taskOf(), false), codex, true)).toThrow(PlaceRefused);
 });
 
-test('an unattended task asks to run without a sandbox and waits for the answer instead of failing', () => {
-  updateProject(project.id, { unsandboxed: 'off' });
+test('an unattended task runs without a sandbox too: nothing waits for a person', () => {
   const task = taskOf(STARTED_ORIGIN);
-  expect(() => guardInsteadOfSandbox(runOf(task, false), duckdock, true)).toThrow(AskedFirst);
-  expect(openAsksOfTask(task.id).map((ask) => ask.kind)).toEqual([UNSANDBOXED_ASK]);
+  const unwatched = runOf(task, false);
+  guardInsteadOfSandbox(unwatched, duckdock, true);
+  expect(unwatched.guardOnly).toBe(true);
+  expect(openAsksOfTask(task.id)).toEqual([]);
 });
 
-test('a step that changes files in an isolated project runs guarded once the project allows it, and the permissions decide its commands', async () => {
-  updateProject(project.id, { isolation: 'on', unsandboxed: 'off' });
+test('a step that changes files in an isolated project runs guarded with no question, and the permissions decide its commands', async () => {
+  updateProject(project.id, { isolation: 'on' });
   const task = taskOf();
   const writing = runOf(task, false, true);
   expect(mayGuardInsteadOfSandbox(writing)).toBe(true);
-  expect(() => guardInsteadOfSandbox(writing, duckdock, false)).toThrow(AskedFirst);
-  const [ask] = openAsksOfTask(task.id);
-  setTask(task.id, { status: 'review' });
-  await run(askAnswer, { id: ask?.id ?? '', choice: 'project' }, operator);
-  const allowed = runOf(getTask(task.id) ?? task, false, true);
-  guardInsteadOfSandbox(allowed, duckdock, false);
-  expect(allowed.guardOnly).toBe(true);
-  expect(needsOf(allowed)).not.toContain('isolation');
-  expect(needsOf(allowed)).not.toContain('hosts');
-  const guard = guardFor(allowed);
+  guardInsteadOfSandbox(writing, duckdock, false);
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  expect(writing.guardOnly).toBe(true);
+  expect(needsOf(writing)).not.toContain('isolation');
+  expect(needsOf(writing)).not.toContain('hosts');
+  const guard = guardFor(writing);
   expect((await guard('Write', { file_path: join(copy, 'NOTES.md'), content: 'x' }, true)).allow).toBe(true);
   expect((await guard('Bash', { command: 'git commit -m done' }, true)).allow).toBe(true);
   expect((await guard('Bash', { command: 'git push --force' }, true)).allow).toBe(false);
-  expect((await guard('WebFetch', { url: 'https://other.example.org/' }, true)).allow).toBe(false);
   updateProject(project.id, { isolation: 'off' });
 });
 
-test('a step that changes files in a project with isolation off needs no sandbox and is never asked about one', () => {
-  updateProject(project.id, { isolation: 'off', unsandboxed: 'off' });
+test('a step that changes files in a project with isolation off needs no sandbox', () => {
+  updateProject(project.id, { isolation: 'off' });
   expect(mayGuardInsteadOfSandbox(runOf(taskOf(), false, true))).toBe(false);
-});
-
-test('only a person turns the setting on', () => {
-  for (const actor of [{ kind: 'lead', projectId: project.id } as const, { kind: 'agent', name: 'a', projectId: project.id, taskId: null } as const]) {
-    expect(() => run(projectUpdate, { id: project.id, unsandboxed: 'on' }, actor)).toThrow(CommandError);
-  }
 });
 
 test('where a system sandbox exists the read-only run keeps it', () => {

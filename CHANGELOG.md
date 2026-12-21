@@ -8,16 +8,19 @@ version is cut is in `RELEASING.md`.
 ### Fixed
 
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
-  DuckDock to keep the step in the system sandbox". Now the first step of a project asks once: "Run steps in this
-  project without a system sandbox?". Allowed, DuckDock checks every action itself and the project's permissions decide
-  each command. The project's Isolation settings show it and turn it off again. Scheduled tasks wait for the question
-  instead of failing.
-
-### Fixed
-
+  DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
+  first, and the project's Isolation setting says it is not available on this system.
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.
+
+### Changed
+
+- **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
+  question (installing packages, downloading files), and each address is listed under Ran without asking. The private
+  network stays closed: this machine, private ranges, link-local and cloud metadata addresses and the like are refused,
+  by the address a name resolves to. Uploading files, copying to another machine, raw sockets and tokens or the
+  environment going out now ask even inside the sandbox. Read only and Ask still ask about every address.
 
 ## 0.1.7 — 2026-12-18
 

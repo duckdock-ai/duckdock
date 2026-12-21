@@ -207,10 +207,6 @@ export interface Messages {
   laterAgain: (text: string) => string;
   onlyPersonDeletes: string;
   onlyPersonRepoSettings: string;
-  onlyPersonUnsandboxed: string;
-  unsandboxedAsk: string;
-  unsandboxedRisk: string;
-  unsandboxedAllowed: (project: string) => string;
   unsandboxedStarted: string;
   unsandboxedWorkStarted: string;
   unsandboxedBrief: string;
@@ -1574,6 +1570,7 @@ export interface Messages {
   riskShellReach: string;
   riskPageNotListed: string;
   riskHostNotListed: string;
+  riskPrivateNetwork: string;
   riskWebSearch: string;
   riskSessionAsks: string;
   ask: {

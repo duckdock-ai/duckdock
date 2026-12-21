@@ -115,17 +115,16 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'unsandboxed', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
+const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
-interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; unsandboxed?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
-function extrasOf({ isolation, agents_start, repo_settings, unsandboxed, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
+interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
+function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
   return {
     ...(gate ? { gate: JSON.stringify(gate) } : {}),
     ...(risk_paths ? { risk_paths: JSON.stringify(risk_paths) } : {}),
     ...(isolation ? { isolation } : {}),
     ...(agents_start ? { agents_start } : {}),
     ...(repo_settings ? { repo_settings } : {}),
-    ...(unsandboxed ? { unsandboxed } : {}),
     ...(hosts ? { hosts: unique(hosts) } : {}),
     ...(carried ? { carried: unique(carried) } : {}),
     ...(task_budget_tokens !== undefined ? { task_budget_tokens } : {}),
@@ -151,7 +150,6 @@ function settingsForm(input: HostsGiven & Record<string, unknown>): DraftForm {
 
 const personsOnly = (given: unknown, actor: Actor) => { if (given !== undefined && !isPerson(actor)) throw new CommandError('forbidden', m().riskPlacesPersonOnly); };
 const trustByPerson = (repoSettings: string | undefined, actor: Actor) => { if (repoSettings !== undefined && (actor.kind === 'lead' || actor.kind === 'agent')) throw new CommandError('forbidden', m().onlyPersonRepoSettings); };
-const unsandboxedByPerson = (given: string | undefined, actor: Actor) => { if (given !== undefined && (actor.kind === 'lead' || actor.kind === 'agent')) throw new CommandError('forbidden', m().onlyPersonUnsandboxed); };
 
 export const projectUpdate = define({
   name: 'project.update',
@@ -174,7 +172,6 @@ export const projectUpdate = define({
     isolation: z.enum(ISOLATION).optional(),
     agents_start: z.enum(ISOLATION).optional(),
     repo_settings: z.enum(ISOLATION).optional(),
-    unsandboxed: z.enum(ISOLATION).optional().describe('on: on a machine without a system sandbox, steps run anyway with DuckDock checking every action itself. A step that only reads gets no file writers and a shell of read-only commands inside the project; a step that changes files works in its own working copy and the permissions of the project decide each command. A new address or a search is asked. Off by default, ignored where a system sandbox exists; only a person changes it.'),
     hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
     remove_hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
     carried: z.array(carriedPath).max(MAX_CARRIED).optional(),
@@ -192,7 +189,6 @@ export const projectUpdate = define({
   run: (input, actor) => {
     manage(actor);
     trustByPerson(input.repo_settings, actor);
-    unsandboxedByPerson(input.unsandboxed, actor);
     personsOnly(input.risk_paths, actor);
     const { id } = input;
     const repo = getProject(id)?.repo_path;

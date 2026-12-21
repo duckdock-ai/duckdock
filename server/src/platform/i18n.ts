@@ -196,10 +196,6 @@ const en: Messages = {
   laterAgain: (text) => `You put the work off: ${text}. Check the cause is gone and go on.`,
   onlyPersonDeletes: 'Only a person deletes tasks',
   onlyPersonRepoSettings: 'Only a person decides whether to trust the settings of the repository',
-  onlyPersonUnsandboxed: 'Only a person decides whether steps may run without a system sandbox',
-  unsandboxedAsk: 'Run steps in this project without a system sandbox?',
-  unsandboxedRisk: 'On this machine the agent can\'t be put in a system sandbox, so DuckDock checks every action itself. A step that only reads gets no tool that changes files, and its shell runs only read-only commands inside the project on its own. A step that changes files writes in its own working copy, and the permissions of the project decide each of its commands, so a command they allow can change files anywhere this user can. A new address and a web search are asked first.',
-  unsandboxedAllowed: (project) => `Steps may now run without a system sandbox in ${project}; DuckDock checks every action itself. Turn it off in the project settings (Isolation).`,
   unsandboxedStarted: 'This machine has no system sandbox: DuckDock blocks writes itself for this step, lets the shell run only read-only commands inside the project and asks about anything else.',
   unsandboxedWorkStarted: 'This machine has no system sandbox: DuckDock checks every action of this step itself, and the permissions of the project decide each command.',
   unsandboxedBrief: 'This machine has no system sandbox, so DuckDock checks every call itself. Tools that change files are refused. The shell runs read-only commands inside the project (ls, cat, rg, grep, find, git log, git diff, git show and the like, joined only by pipes) at once; any other command, a path outside the project, a new address and a web search go to the person first, so prefer Read, Grep and Glob.',
@@ -1607,6 +1603,7 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
   riskShellReach: 'pages and searches run without asking under this preset, but the shell can send data, so it asks before reaching an address that is not listed',
   riskPageRead: 'the page is read by DuckDock and its text comes back to the agent; nothing is sent from the shell',
   riskHostNotListed: 'the address is not on the project list',
+  riskPrivateNetwork: 'the address is in the private network or on this machine (loopback, a private range, link-local or a cloud metadata address); in Auto commands reach only the public internet and the hosts the project lists',
   riskWebSearch: 'a search brings text from any site to the agent',
   riskSessionAsks: 'in this session the agent asks before every such action',
   ask: {

@@ -12,10 +12,8 @@ const WORK_ASK = `Write ${WORK_FILE} with the word smoke.`;
 const READ_ASK = 'Say what README.md is about.';
 const WORK_DONE = `Wrote ${WORK_FILE}.`;
 const READ_DONE = 'README.md describes a smoke project.';
-const UNSANDBOXED = 'unsandboxed';
 const LOCAL_HEADER = 'x-duckdock-local';
 const LOCAL_KEY = 'local.key';
-const ALLOW_FOR_PROJECT = 'project';
 const POLL_MS = 500;
 const READY_WITHIN_MS = 60_000;
 const TASK_WITHIN_MS = 180_000;
@@ -92,7 +90,8 @@ const Asks = z.object({ open: z.array(Ask) }).loose();
 const CaughtUp = z.object({ task: z.object({ status: z.string() }).loose() }).loose();
 
 const statusOf = async (id: string) => CaughtUp.parse(await duckdock('task.catch_up', { id })).task.status;
-const unsandboxedAsk = async (taskId: string) => Asks.parse(await duckdock('permission.list', {})).open.find((one) => one.kind === UNSANDBOXED && one.task_id === taskId);
+const openAsks = async (taskId: string) => Asks.parse(await duckdock('permission.list', {})).open.filter((one) => one.task_id === taskId);
+const noQuestion = (taskId: string) => async () => { const asked = await openAsks(taskId); if (asked.length) fail(`task ${taskId} asked: ${asked.map((one) => one.kind).join(', ')}`); };
 
 async function until<T>(what: string, withinMs: number, check: () => T | null | undefined | Promise<T | null | undefined>): Promise<T> {
   const deadline = Date.now() + withinMs;
@@ -154,24 +153,15 @@ try {
   const coder = agents.find((one) => one.seed === 'coder') ?? fail('no built-in Coder');
   const reader = agents.find((one) => one.read_only === 1) ?? fail('no built-in agent that only reads');
 
-  step(noSandbox ? 'a task on the DuckDock runtime asks once to run without a system sandbox, runs after the person allows it, and writes a file' : 'a task on the DuckDock runtime writes a file in the system sandbox');
+  step(noSandbox ? 'a task on the DuckDock runtime writes a file with no system sandbox and no question' : 'a task on the DuckDock runtime writes a file in the system sandbox');
   const work = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Write the smoke file', description: WORK_ASK, agent_id: coder.id, start: true }));
-  let allowed = false;
-  console.log(`smoke: work task ended as ${await explained(work.id, finished(work.id, async () => {
-    const ask = allowed ? undefined : await unsandboxedAsk(work.id);
-    if (!ask) return;
-    await duckdock('ask.answer', { id: ask.id, choice: ALLOW_FOR_PROJECT });
-    allowed = true;
-  }))}`);
-  if (noSandbox && !allowed) fail('the work task ran without asking to run without a system sandbox');
+  console.log(`smoke: work task ended as ${await explained(work.id, finished(work.id, noQuestion(work.id)))}`);
   const report = JSON.stringify(await duckdock('task.report', { id: work.id }));
   if (!report.includes(WORK_FILE)) fail(`the report of the work task does not name ${WORK_FILE}: ${report}`);
 
-  step(noSandbox ? 'a task that only reads runs without asking again, since the project allows it' : 'a task that only reads runs in the system sandbox');
+  step(noSandbox ? 'a task that only reads runs with no system sandbox and no question' : 'a task that only reads runs in the system sandbox');
   const read = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Read the readme', description: READ_ASK, agent_id: reader.id, start: true }));
-  let askedAgain = false;
-  console.log(`smoke: reading task ended as ${await explained(read.id, finished(read.id, async () => { if (await unsandboxedAsk(read.id)) askedAgain = true; }))}`);
-  if (askedAgain) fail('the reading task asked again although the project allows running without a system sandbox');
+  console.log(`smoke: reading task ended as ${await explained(read.id, finished(read.id, noQuestion(read.id)))}`);
   if (!modelAsked.some((one) => one.includes(READ_ASK))) fail('the reading task never reached the model');
 } catch (e) {
   failure = e;

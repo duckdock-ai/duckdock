@@ -153,7 +153,7 @@ async function enter(place: PlaceRef, entering: Entering): Promise<Entered> {
   const relay = await relayProgram(await targetOf(settings.image));
   const { name, recreated } = await containerFor(place, entering, relay, settings);
   const session = relayFor(name, relay, recreated);
-  const proxy = settings.network === 'proxy' ? await startProxy(entering.check) : null;
+  const proxy = settings.network === 'proxy' ? await startProxy(entering.check, undefined, { privates: true }) : null;
   try {
     await session.reverse(serverPort());
     if (proxy) await session.reverse(Number(new URL(proxy.url).port));
