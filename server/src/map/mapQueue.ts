@@ -4,6 +4,7 @@ import { announce, when } from '../platform/lifecycle.js';
 import { announce as tell } from '../platform/bus.js';
 import { baseCommit } from './baseTree.js';
 import { buildMap } from './mapBuild.js';
+import { redrawMapDiagrams } from './mapDiagramPages.js';
 import { BASE_MOVE, MAP_STATUS, type BaseMove } from './mapShapes.shared.js';
 
 const SETTLE_MS = 5_000;
@@ -18,11 +19,14 @@ async function pass(projectId: string, full: boolean): Promise<void> {
   const project = getProject(projectId);
   if (!project?.repo_path) return;
   tell({ type: 'map', project_id: projectId });
+  let built = false;
   try {
     await buildMap(project, full);
+    built = true;
   } catch (e) {
     setMapState(projectId, { status: MAP_STATUS.failed, stage: '', last_error: said(e) });
   }
+  if (built) await redrawMapDiagrams(projectId).catch((e: unknown) => setMapState(projectId, { last_error: said(e) }));
   tell({ type: 'map', project_id: projectId });
 }
 

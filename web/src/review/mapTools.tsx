@@ -117,12 +117,13 @@ export function MapKeysHelp() {
   );
 }
 
-export function CardActs({ isArea, onPath, onImpact }: { isArea: boolean; onPath: () => void; onImpact: () => void }) {
+export function CardActs({ isArea, isDeclaration, onPath, onImpact, onDraw }: { isArea: boolean; isDeclaration: boolean; onPath: () => void; onImpact: () => void; onDraw: () => void }) {
   const t = useT();
   return (
     <>
       {!isArea && <Button variant="secondary" size="sm" label={t.review.mapPathFrom} onClick={onPath} />}
       <Button variant="secondary" size="sm" label={t.review.mapImpact} onClick={onImpact} />
+      {(isArea || isDeclaration) && <Button variant="secondary" size="sm" label={isArea ? t.review.mapDrawArea : t.review.mapDrawFlow} onClick={onDraw} />}
     </>
   );
 }
