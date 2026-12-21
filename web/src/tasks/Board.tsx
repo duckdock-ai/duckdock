@@ -2,7 +2,7 @@ import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
 import { useNewTaskAsk } from '../platform/newTask';
 import { TaskContext, TaskQuick, finishing, type Act } from './taskActions';
 import { BulkBar } from './BulkBar';
@@ -44,6 +44,7 @@ import { Popover } from '@astryxdesign/core/Popover';
 import { api, engineLabel, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
+import type { EditorHandle } from '../knowledge/typedText';
 import { WatchCardLine } from './WatchLine';
 import { columnOrder } from './columnOrder';
 import { PullChip } from '../platform/PullRow';
@@ -655,14 +656,14 @@ const NEW_TASK_ORDER = ['title', 'description', 'props', 'parent_id', 'skills', 
 function useNewTaskReplay(replayed: Owned | null, to: Typed, onDone: () => void) {
   useDraftFill(replayed ? { fill: replayed.fill, input: replayed.item.input, order: NEW_TASK_ORDER } : null, (key, value) => typedInto(to, key, value));
   const done = replayed ? () => skipReplay(replayed.draft) : onDone;
-  return { done, started: replayed?.item.input.start === true, saving: (create: (status?: Status) => void) => (replayed ? done : create) };
+  return { done, started: replayed?.item.input.start === true, saving: (create: (status: Status | undefined, description: string | undefined) => void) => (replayed ? done : create) };
 }
-function SaveButtons({ blocked, started, onSave }: { blocked: boolean; started: boolean; onSave: (status?: Status) => void }) {
+function SaveButtons({ blocked, started, typed, onSave }: { blocked: boolean; started: boolean; typed: RefObject<EditorHandle | null>; onSave: (status: Status | undefined, description: string | undefined) => void }) {
   const t = useT();
   return (
     <>
-      <span {...(started ? {} : saveMark())}><Button label={t.board.toBacklog} isDisabled={blocked} onClick={() => onSave()} /></span>
-      <span {...(started ? saveMark() : {})}><Button variant="primary" label={t.common.startWork} isDisabled={blocked} onClick={() => onSave('ready')} /></span>
+      <span {...(started ? {} : saveMark())}><Button label={t.board.toBacklog} isDisabled={blocked} onClick={() => onSave(undefined, typed.current?.flush())} /></span>
+      <span {...(started ? saveMark() : {})}><Button variant="primary" label={t.common.startWork} isDisabled={blocked} onClick={() => onSave('ready', typed.current?.flush())} /></span>
     </>
   );
 }
@@ -690,8 +691,9 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, repl
   const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
   const blocked = !title.trim() || !!missing;
   const { done, started, saving } = useNewTaskReplay(replayed, { setTitle, setDescription, setType, setEpic, setSkills, setPages, setChanges }, onDone);
-  const save = saving((status?: Status) => {
-    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), ...workerBody(worker), changes_files: changes, ...(form ? { inputs: values } : {}) })
+  const typedDescription = useRef<EditorHandle>(null);
+  const save = saving((status: Status | undefined, typed: string | undefined) => {
+    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description: typed ?? description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), ...workerBody(worker), changes_files: changes, ...(form ? { inputs: values } : {}) })
       .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
       .then(onDone)
       .catch((e) => notify(e.message));
@@ -705,7 +707,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, repl
         <div className="doc-field" {...fieldMark('description')}>
           <Text type="label">{t.board.description}</Text>
           <Text type="supporting" color="secondary">{t.board.descriptionPlaceholder}</Text>
-          <KnowledgeEditor compact value={description} onChange={setDescription} notify={notify} />
+          <KnowledgeEditor compact value={description} onChange={setDescription} notify={notify} handle={typedDescription} />
         </div>
         {types.length > 0 && <div {...fieldMark('props')}><Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} /></div>}
         {epics.length > 0 && <div {...fieldMark('parent_id')}><Selector label={t.board.epic} options={[{ value: NO_EPIC, label: t.board.noEpic }, ...epics.map((x) => ({ value: x.id, label: x.title }))]} value={epic} onChange={(v) => v && setEpic(v)} /></div>}
@@ -725,7 +727,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, repl
           <Button variant="ghost" label={t.common.cancel} onClick={done} />
           {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}
           {missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}
-          <SaveButtons blocked={blocked} started={started} onSave={save} />
+          <SaveButtons blocked={blocked} started={started} typed={typedDescription} onSave={save} />
         </div>
       </div>
     </Dialog>

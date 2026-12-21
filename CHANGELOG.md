@@ -10,9 +10,15 @@ version is cut is in `RELEASING.md`.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
+- **A local model no longer stalls DuckDock on background work.** Search terms and the other background roles
+  asked through Claude Code had no limit on the answer, so a small Ollama model could write for half an hour and hold
+  Ollama while your tasks waited. The answer is now capped as it is for a direct request.
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.
+- **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
+  To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
+  The text is now saved the moment you press a button or leave the editor.
 
 ### Changed
 
