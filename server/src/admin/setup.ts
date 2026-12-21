@@ -7,7 +7,7 @@ import { DEFAULT_DOCUMENT_GLOBS, documentGlobs, previewDocuments } from '../know
 import { placeService } from '../agents/ask.js';
 import { connectionCreate } from '../agents/connectionCommands.js';
 import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
-import { accounts } from '../people/auth.js';
+import { accountAt } from '../people/auth.js';
 import { cache } from '../platform/cache.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -27,13 +27,12 @@ const shownNames = (names: string[]): string => {
   return names.length > NAMES_SHOWN ? m().setup.andMore(shown, names.length - NAMES_SHOWN) : shown;
 };
 
-interface MachineFacts { programs: SetupStep[]; claude: { installed: boolean; signedIn: boolean } | null }
+interface MachineFacts { programs: SetupStep[]; claude: { installed: boolean; signedIn: boolean } }
 const MACHINE_KEY = 'here';
 const MACHINE_FACTS_KEPT = 1;
 async function readMachine(): Promise<MachineFacts> {
-  const [programs, signedIn] = await Promise.all([machineSteps(), accounts()]);
-  const claude = signedIn.find((a) => a.provider === 'claude');
-  return { programs, claude: claude ? { installed: claude.installed, signedIn: claude.signedIn } : null };
+  const [programs, claude] = await Promise.all([machineSteps(), accountAt('claude')]);
+  return { programs, claude: { installed: claude.installed, signedIn: claude.signedIn } };
 }
 const machine = cache<MachineFacts>({ name: 'setup.machine', maxEntries: MACHINE_FACTS_KEPT, dropOn: () => ({ auth: () => { rereadMachine(); } }) });
 const machineFacts = (recheck: boolean) => machine.load(MACHINE_KEY, readMachine, { anew: recheck });
@@ -45,7 +44,7 @@ function agentStep(facts: MachineFacts): SetupStep {
   const working = listConnections().filter((c) => c.ok).map(connectionShown);
   if (working.length) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: shownNames(working), hint: '', checkable: true };
   const { claude } = facts;
-  const hint = !claude?.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
+  const hint = !claude.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
   return { id: 'agent', required: true, state: SETUP_STATE.todo, title: words.agent, value: words.notSet, hint, checkable: listConnections().length > 0 };
 }
 
