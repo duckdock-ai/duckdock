@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { SizeWords } from './units';
 import type { GateSays } from '../tasks/gateWords';
 import type { Starter } from '../../../server/src/projects/starters.shared';
 
@@ -8,6 +9,7 @@ export interface Dict {
   lang: Language;
   common: {
     search: string;
+    sizes: SizeWords;
     nothingFound: string;
     resize: string;
     resizeHint: string;
@@ -1169,6 +1171,7 @@ export interface Dict {
     skipped: (parts: string) => string;
     hookLine: (event: string, matcher: string, command: string) => string;
     whereTitle: string;
+    listed: (items: string[]) => string;
     runtimes: Record<string, string>;
     reachParts: Record<'skills' | 'commands' | 'agents' | 'hooks' | 'mcp', string>;
     reachPartsInList: Record<'skills' | 'commands' | 'agents' | 'hooks' | 'mcp', string>;
@@ -1423,6 +1426,7 @@ export interface Dict {
     mapGroups: string;
     mapRootGroup: string;
     chipsLess: string;
+    chipsMore: (n: number) => string;
     mapLines: string;
     cardUsedBy: (n: number) => string;
     cardUses: (n: number) => string;

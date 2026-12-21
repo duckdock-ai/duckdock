@@ -5,6 +5,7 @@ import { getProject, type Project } from '../db.js';
 import { foundByMeaning, memoryBrief, type DockTool } from '../knowledge/memory.js';
 import { z } from 'zod';
 import { fileInside } from '../platform/fileInside.js';
+import { touchesGitFolder } from '../platform/pathGuard.js';
 import { listOf, readJson } from '../platform/stored.js';
 
 export interface ProjectLink { project_id: string; note: string }
@@ -69,7 +70,7 @@ const linkedRead: DockTool = {
   inputSchema: { type: 'object', properties: { project: projectProp, path: { type: 'string' }, from: { type: 'number', description: 'First line, counted from 1' } }, required: ['project', 'path'] },
   run: inLinked((p, args) => {
     const target = resolve(p.repo_path, str(args.path));
-    const file = target.startsWith(p.repo_path + sep) && !target.includes(`${sep}.git${sep}`) ? fileInside(p.repo_path, target) : null;
+    const file = target.startsWith(p.repo_path + sep) && !touchesGitFolder(target.slice(p.repo_path.length)) ? fileInside(p.repo_path, target) : null;
     if (!file) return 'No such file in that project.';
     if (!gitOut(p.repo_path, ['ls-files', '--', target]).trim()) return 'That file is not tracked by git and cannot be read from here.';
     const lines = readFileSync(file, 'utf8').split('\n');

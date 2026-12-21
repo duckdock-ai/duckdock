@@ -15,24 +15,24 @@ import { PULLS_CHANGED } from '../projects/PullRequests';
 import { liveRefOf, REF_PATTERN, type Known, type LiveRef } from '../../../server/src/hosting/liveRefs.shared';
 import { useMemoryList } from '../platform/memoryList';
 
-interface Refs { projectId: string; known: Known; byId: Map<string, Task> }
+interface Refs { projectId: string; known: Known; byId: Map<string, Task>; notify: (m: string) => void }
 const RefsContext = createContext<Refs | null>(null);
 const NO_REFS: PullRefs = { pulls: [], repos: [] };
 const HOSTS_WITH_MARK = new Set(['github', 'gitlab']);
 
-export function LiveRefsProvider({ project, tasks, children }: { project: Pick<Project, 'id'> | undefined; tasks: Task[]; children: ReactNode }) {
+export function LiveRefsProvider({ project, tasks, notify, children }: { project: Pick<Project, 'id'> | undefined; tasks: Task[]; notify: (m: string) => void; children: ReactNode }) {
   const projectId = project?.id ?? '';
   const [refs, setRefs] = useState<PullRefs>(NO_REFS);
   useEffect(() => {
     if (!projectId) return undefined;
     let alive = true;
-    const load = () => { command<PullRefs>('pull.refs', { project_id: projectId }).then((got) => { if (alive) setRefs(got); }, () => undefined); };
+    const load = () => { command<PullRefs>('pull.refs', { project_id: projectId }).then((got) => { if (alive) setRefs(got); }, (e: Error) => { if (alive) notify(e.message); }); };
     load();
     window.addEventListener(PULLS_CHANGED, load);
     return () => { alive = false; window.removeEventListener(PULLS_CHANGED, load); };
-  }, [projectId]);
+  }, [projectId, notify]);
   const pages = useMemoryList(projectId);
-  const value = useMemo<Refs>(() => ({ projectId, known: { ...refs, tasks, pages: (pages ?? []).map(({ id, title, kind }) => ({ id, title, kind })) }, byId: new Map(tasks.map((task) => [task.id, task])) }), [projectId, refs, tasks, pages]);
+  const value = useMemo<Refs>(() => ({ projectId, known: { ...refs, tasks, pages: (pages ?? []).map(({ id, title, kind }) => ({ id, title, kind })) }, byId: new Map(tasks.map((task) => [task.id, task])), notify }), [projectId, refs, tasks, pages, notify]);
   return <RefsContext.Provider value={value}>{children}</RefsContext.Provider>;
 }
 
@@ -115,14 +115,15 @@ export function MadeChips({ made, projectId, copy }: { made: TaskOutputs; projec
 
 const notNamedIn = (made: TaskOutputs, said: string): TaskOutputs => ({ pages: made.pages.filter((page) => !said.includes(page.id)), files: made.files.filter((path) => !said.includes(path)) });
 
-export function TaskMade({ task, said = '' }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>; said?: string }) {
-  const made = useTaskOutputs([task])(task.id);
+export function TaskMade({ task, said = '', notify }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>; said?: string; notify: (m: string) => void }) {
+  const made = useTaskOutputs([task], notify)(task.id);
   return <MadeChips made={notNamedIn(made, said)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />;
 }
 
 function TaskRefWithMade({ id, said }: { id: string; said: string }) {
-  const task = useContext(RefsContext)?.byId.get(id);
-  return <><TaskRefChip id={id} />{task && <TaskMade task={task} said={said} />}</>;
+  const refs = useContext(RefsContext);
+  const task = refs?.byId.get(id);
+  return <><TaskRefChip id={id} />{refs && task && <TaskMade task={task} said={said} notify={refs.notify} />}</>;
 }
 
 function RefChip({ found, text, said }: { found: LiveRef | null; text: string; said: string }) {

@@ -64,6 +64,29 @@ test('cancelling a one-go setup deletes the part of its model already downloaded
   expect(partialSourcesOf({ kind: 'setup', target: entry.id }).length).toBeGreaterThan(0);
 });
 
+test('two jobs never work on the same files: a setup, a download and an engine install of the same thing wait for each other', async () => {
+  const { localModelDelete } = await import('../src/local/downloadCommands.js');
+  const { LOCAL_CATALOG } = await import('../src/local/catalog.js');
+  const { run } = await import('../src/platform/command.js');
+  const holdUntilStopped = (_target: string, control: JobControl) => new Promise<void>((resolve) => control.signal.addEventListener('abort', () => resolve(), { once: true }));
+  for (const kind of ['model', 'setup', 'engine'] as const) registerRunner(kind, (target, control) => holdUntilStopped(target, control).then(() => { throw new DownloadPaused('paused'); }));
+  const model = LOCAL_CATALOG[0]?.id ?? '';
+  const setup = await startJob('setup', model);
+  await expect(startJob('model', model)).rejects.toThrow('same files');
+  await expect(startJob('engine', 'cpu')).rejects.toThrow('same files');
+  await expect(run(localModelDelete, { model_id: model }, { kind: 'operator' })).rejects.toThrow('downloading');
+  const other = await startJob('model', 'another-model');
+  await pauseJob(other.id);
+  await settled(other.id, 'paused');
+  await expect(startJob('setup', 'another-setup')).rejects.toThrow('same files');
+  await pauseJob(setup.id);
+  await settled(setup.id, 'paused');
+  const download = await startJob('model', model);
+  await expect(resumeJob(setup.id)).rejects.toThrow('same files');
+  await removeJob(download.id);
+  for (const job of [setup, other]) await removeJob(job.id);
+});
+
 test('a cancelled download tells the screens it is gone, so its progress row does not stay', async () => {
   const { onAnnounced } = await import('../src/platform/bus.js');
   registerRunner('engine', (_target: string, control: JobControl) => new Promise<void>((_done, failed) => control.signal.addEventListener('abort', () => failed(new Error('aborted')), { once: true })));

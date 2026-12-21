@@ -29,7 +29,8 @@ export function useReadyTogether(projectId: string, needs: Task[], notify: (m: s
 
 interface Props { tasks: Task[]; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }
 
-function AcceptAll({ tasks, projectId, notify }: Omit<Props, 'openTask' | 'onOpen'>) {
+interface Accepting { sending: boolean; accept: () => void }
+function useAcceptAll({ tasks, projectId, notify }: Omit<Props, 'openTask' | 'onOpen'>): Accepting {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const accept = () => {
@@ -39,19 +40,24 @@ function AcceptAll({ tasks, projectId, notify }: Omit<Props, 'openTask' | 'onOpe
       .catch((e: Error) => notify(e.message))
       .finally(() => setBusy(false));
   };
-  const sending = busy || tasks.every(isAccepting);
-  return <Button size="sm" variant="primary" isDisabled={sending} label={sending ? t.task.sending : t.mine.ready.acceptAll} onClick={accept} />;
+  return { sending: busy || tasks.every(isAccepting), accept };
+}
+
+function AcceptAll({ accepting }: { accepting: Accepting }) {
+  const t = useT();
+  return <Button size="sm" variant="primary" isDisabled={accepting.sending} label={accepting.sending ? t.task.sending : t.mine.ready.acceptAll} onClick={accepting.accept} />;
 }
 
 export function ReadyBatch({ tasks, projectId, openTask, onOpen, notify }: Props) {
   const t = useT();
+  const accepting = useAcceptAll({ tasks, projectId, notify });
   return (
     <details className="ask-card ready-batch">
       <summary className="ask-card-head">
         <Badge variant="green" label={t.mine.ready.badge} />
         <span className="ask-card-title"><Text weight="semibold" maxLines={2}>{t.mine.ready.line(tasks.length)}</Text></span>
         <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
-          <AcceptAll tasks={tasks} projectId={projectId} notify={notify} />
+          <AcceptAll accepting={accepting} />
         </span>
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{tasks.map((task) => task.title).join(' · ')}</Text></span>
       </summary>
@@ -60,7 +66,7 @@ export function ReadyBatch({ tasks, projectId, openTask, onOpen, notify }: Props
         <div className="ready-batch-list">
           {tasks.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
         </div>
-        <footer className="ask-card-foot"><AcceptAll tasks={tasks} projectId={projectId} notify={notify} /></footer>
+        <footer className="ask-card-foot"><AcceptAll accepting={accepting} /></footer>
       </div>
     </details>
   );

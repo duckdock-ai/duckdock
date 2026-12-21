@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Text } from '@astryxdesign/core/Text';
 import { proposalOf, type ProposalItem, type ProposalResult } from '../../../server/src/chat/proposal.shared';
 import { api, type ChatLine } from '../platform/api';
@@ -14,7 +15,7 @@ function ProposalRow({ item, result, open, kept, onKeep, home }: { item: Proposa
   return (
     <li className={refused ? 'refused' : leftOut ? 'left-out' : undefined}>
       <span className="proposal-title">
-        {open && <input type="checkbox" checked={kept} onChange={(e) => onKeep(e.target.checked)} aria-label={t.chat.proposal.keep(item.title)} />}
+        {open && <CheckboxInput label={t.chat.proposal.keep(item.title)} isLabelHidden value={kept} onChange={onKeep} />}
         <Text wordBreak="break-word">{item.title}</Text><ProjectBadge id={projectInput(item.input)} home={home} />
       </span>
       {item.shown && item.shown !== item.title && <Text type="supporting" color="secondary" maxLines={2} wordBreak="break-word">{item.shown}</Text>}

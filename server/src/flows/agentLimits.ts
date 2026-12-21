@@ -18,17 +18,16 @@ import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
 import { actionsOf, type Action } from './permissionActions.js';
 import type { RunOutcome } from './runtools.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
-import { freePort, resolvesPrivate } from '../platform/net.js';
+import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
-import { fileWriters, guard, isolated, isolationOf, localReachOf, runTemp } from './policy.js';
+import { fileWriters, guard, isolated, isolationOf, localReachOf, pageAddressVerdict, runTemp, type Guarded } from './policy.js';
 import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
 import { readOnlyCommand } from './catalogue.js';
-import { unattended, wordsInside } from './unsandboxed.js';
-import { shellPieces } from '../platform/shellWords.js';
+import { commandInside, unattended } from './unsandboxed.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
 
@@ -68,7 +67,7 @@ function asked(run: AgentRun, kind: string, subject: string, decision: Extract<D
 const nobodyToAsk = (run: AgentRun): boolean => guardOnly(run) && unattended(run.task);
 const unanswered = (subject: string): GuardVerdict => ({ allow: false, reason: m().unattendedRefused(subject) });
 const COMMAND_KIND = 'command';
-const shellReads = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && shellPieces(action.subject).every((piece) => wordsInside(piece.argv)));
+const readsInside = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && commandInside(action.subject, run.worktree));
 interface Reach { kind: string; subject: string; said: string; seen: Record<string, string> }
 function reachOf(refused: GuardVerdict): Reach {
   if (refused.host) return { kind: 'host', subject: refused.host, said: m().hostAsked(refused.host), seen: { host: refused.host } };
@@ -100,8 +99,7 @@ function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVe
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
-    const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND;
-    if (strict && shellReads(run, action)) continue;
+    const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND && !readsInside(run, action);
     const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
     ranUnasked(run, action.kind, action.subject, decision, { tool });
     if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
@@ -207,9 +205,9 @@ function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, 
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
 
-async function inThePrivateNetwork(verdict: GuardVerdict): Promise<GuardVerdict> {
-  if (!verdict.page || !(await resolvesPrivate(verdict.page.host))) return verdict;
-  return { allow: false, reason: m().denyHost(verdict.page.host), host: verdict.page.host };
+async function inThePrivateNetwork(at: Guarded, tool: string, input: Record<string, unknown>, verdict: GuardVerdict): Promise<GuardVerdict> {
+  if (!verdict.allow && !verdict.page) return verdict;
+  return (await pageAddressVerdict(tool, input, at)) ?? verdict;
 }
 
 export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0): RunSpec['guard'] {
@@ -220,7 +218,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const subagents = subagentGuard(run);
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
-    const own = await inThePrivateNetwork((counted ? subagents(tool, toolInput) : null) ?? guard(at, tool, toolInput));
+    const own = await inThePrivateNetwork(at, tool, toolInput, (counted ? subagents(tool, toolInput) : null) ?? guard(at, tool, toolInput));
     if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own, tool));
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);

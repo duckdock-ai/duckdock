@@ -44,8 +44,8 @@ const logFile = () => join(runtimesDir(), 'logs', 'llama-server.log');
 const noRecord = (): string => '';
 const noKey = (): string => '';
 
-interface Live { child: ChildProcess | null; view: ServerView; stopping: boolean; engine: Engine | null; sweep: ReturnType<typeof setInterval> | null; idleSince: Map<string, number>; loads: Map<string, Loading>; watching: AbortController | null }
-const live: Live = { child: null, view: { status: 'off', port: null, base_url: null, error: '', engine: null, restarts: 0 }, stopping: false, engine: null, sweep: null, idleSince: new Map(), loads: new Map(), watching: null };
+interface Live { child: ChildProcess | null; view: ServerView; stopping: boolean; generation: number; engine: Engine | null; sweep: ReturnType<typeof setInterval> | null; idleSince: Map<string, number>; loads: Map<string, Loading>; watching: AbortController | null }
+const live: Live = { child: null, view: { status: 'off', port: null, base_url: null, error: '', engine: null, restarts: 0 }, stopping: false, generation: 0, engine: null, sweep: null, idleSince: new Map(), loads: new Map(), watching: null };
 export const RELOAD_WATCH_MS = 3_000;
 function setView(patch: Partial<ServerView>): void {
   live.view = { ...live.view, ...patch };
@@ -107,13 +107,22 @@ export function serverArgs(port: number): string[] {
   return ['--host', LOOPBACK, '--port', String(port), '--api-key-file', keyFile(), '--models-preset', presetsFile(), '--models-max', '1', '--models-autoload', '--metrics', '--slots', '--no-webui', '--jinja'];
 }
 
+const ended = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
+const stoppedWhileStarting = (child: ChildProcess) => new Error(`the engine stopped while starting (${child.signalCode ?? `exit ${child.exitCode}`})`);
+
 async function healthy(port: number, child: ChildProcess): Promise<void> {
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`the engine stopped while starting (exit ${child.exitCode})`);
+  const exited = ended(child) ? Promise.resolve() : new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const step = async (): Promise<boolean> => {
     const answer = await fetch(`http://${LOOPBACK}:${port}/health`, { signal: AbortSignal.timeout(HEALTH_STEP_MS * 2) }).catch(unanswered);
-    if (answer?.status === STATUS_OK) return;
+    if (answer?.status === STATUS_OK) return true;
     await Bun.sleep(HEALTH_STEP_MS);
+    return false;
+  };
+  while (Date.now() < deadline) {
+    const answered = await Promise.race([step(), exited.then(() => false)]);
+    if (ended(child)) throw stoppedWhileStarting(child);
+    if (answered) return;
   }
   throw new Error(`the engine did not answer within ${HEALTH_TIMEOUT_MS / SECOND_MS} s`);
 }
@@ -160,16 +169,18 @@ async function boot(engine: Engine): Promise<void> {
 async function restartAfterCrash(): Promise<void> {
   live.child = null;
   if (live.stopping || !live.engine) { setView({ status: 'off' }); return; }
+  const generation = live.generation;
   const wait = RESTART_BACKOFF_MS[Math.min(live.view.restarts, RESTART_BACKOFF_MS.length - 1)] ?? 0;
   setView({ status: 'starting', restarts: live.view.restarts + 1 });
   await Bun.sleep(wait);
-  if (live.stopping) return;
+  if (live.stopping || live.generation !== generation) return;
   await boot(live.engine).catch((error: unknown) => { setView({ status: 'failed', error: error instanceof Error ? error.message : String(error) }); });
 }
 
 export async function startEngineServer(engine: Engine): Promise<ServerView> {
   if (live.child && live.view.status !== 'failed') return serverView();
   live.stopping = false;
+  live.generation += 1;
   live.engine = engine;
   setView({ restarts: 0 });
   if ((await stopOrphan()) === 'owned_elsewhere') throw new Error('another DuckDock on this computer runs the engine');
@@ -182,6 +193,7 @@ export async function startEngineServer(engine: Engine): Promise<ServerView> {
 
 export async function stopEngineServer(): Promise<void> {
   live.stopping = true;
+  live.generation += 1;
   if (live.sweep) clearInterval(live.sweep);
   live.sweep = null;
   live.idleSince.clear();

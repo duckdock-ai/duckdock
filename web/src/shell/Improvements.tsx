@@ -9,7 +9,7 @@ import { verdictWords } from '../evals/verdictWords';
 import { showEvalRun } from '../platform/route';
 import { useT } from '../platform/i18n';
 import { useQuery } from '@tanstack/react-query';
-import { LIST, listQuery, useToldFailure } from '../platform/lists';
+import { LIST, listQuery } from '../platform/lists';
 
 const KIND_TONE: Record<ImprovementKind, 'purple' | 'blue' | 'teal' | 'orange' | 'cyan' | 'pink' | 'yellow'> = { pipeline: 'purple', purpose: 'blue', prompt: 'teal', skill: 'cyan', tools: 'orange', missing: 'pink', rule: 'yellow' };
 const EVAL_TONE: Record<ImprovementEval, 'neutral' | 'warning' | 'success' | 'error'> = { none: 'neutral', needed: 'warning', better: 'success', same: 'neutral', worse: 'error' };
@@ -163,19 +163,17 @@ function Decided({ items }: { items: Improvement[] }) {
   );
 }
 
-export interface Proposals { items: Improvement[] | null; checks: EvalRun[]; load: () => void }
+export interface Proposals { items: Improvement[] | null; checks: EvalRun[]; load: () => void; failure: Error | null }
 const isOpen = (item: Improvement) => item.status === 'open' || item.status === 'failed';
 export const openProposals = (items: Improvement[] | null) => (items ?? []).filter(isOpen).length;
 
 const NO_CHECKS: EvalRun[] = [];
 
-export function useProposals(projectId: string, signature: string, notify: (m: string) => void): Proposals {
+export function useProposals(projectId: string, signature: string): Proposals {
   const items = useQuery(listQuery(LIST.improvements, [projectId], () => command<Improvement[]>('improvement.list', { project_id: projectId }), signature));
   const checks = useQuery(listQuery(LIST.checks, [projectId], () => command<EvalRun[]>('eval.run_list', { project_id: projectId }), signature));
-  useToldFailure(items.error, notify);
-  useToldFailure(checks.error, notify);
   const load = useCallback(() => { void items.refetch(); void checks.refetch(); }, [items, checks]);
-  return { items: items.data ?? null, checks: checks.data ?? NO_CHECKS, load };
+  return { items: items.data ?? null, checks: checks.data ?? NO_CHECKS, load, failure: items.error ?? checks.error };
 }
 
 interface Props { proposals: Proposals; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -187,7 +185,6 @@ export function Improvements({ proposals, projectId, state, onOpen, notify }: Pr
   const [said, setSaid] = useState('');
   if (!items) return null;
   const open = items.filter(isOpen);
-  if (!open.length) return null;
   const decided = items.filter((item) => item.status === 'accepted' || item.status === 'rejected');
   const review = () => {
     setReviewing(true);

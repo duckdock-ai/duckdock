@@ -8,7 +8,7 @@ export function askTalkOver(taskId: string) {
   window.dispatchEvent(new Event(ASKED));
 }
 
-export function useTalkOver(taskId: string): boolean {
+export function useTalkOver(taskId: string): [boolean, () => void] {
   const [talking, setTalking] = useState(false);
   useEffect(() => {
     const take = () => { if (waiting !== taskId) return; waiting = null; setTalking(true); };
@@ -16,5 +16,5 @@ export function useTalkOver(taskId: string): boolean {
     window.addEventListener(ASKED, take);
     return () => window.removeEventListener(ASKED, take);
   }, [taskId]);
-  return talking;
+  return [talking, () => setTalking(false)];
 }

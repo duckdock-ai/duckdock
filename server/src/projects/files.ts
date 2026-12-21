@@ -5,6 +5,7 @@ import { getProject, getTask, type Project } from '../db.js';
 import { inside } from '../models/manifest.js';
 import { CommandError, define } from '../platform/command.js';
 import { git } from '../platform/gitRun.js';
+import { isGitFolderName, touchesGitFolder } from '../platform/pathGuard.js';
 import { cache } from '../platform/cache.js';
 import { m } from '../platform/i18n.js';
 import { filePlace, foundFiles, matchingFiles } from './fileLinks.shared.js';
@@ -15,7 +16,6 @@ const MAX_FILE_KIB = 512;
 export const MAX_FILE_BYTES = MAX_FILE_KIB * KIB;
 export const SNIFF_BYTES = 8000;
 const MAX_ENTRIES = 2000;
-const GIT_FOLDER = '.git';
 const NUL = 0;
 
 export interface FolderEntry { name: string; path: string; dir: boolean; size: number }
@@ -36,7 +36,7 @@ export function rootOf(projectId: string, taskId: string | undefined): string {
 
 export function within(root: string, path: string): string {
   const asked = inside(root, path);
-  if (!asked || path.split(/[\\/]/).includes(GIT_FOLDER)) throw new CommandError('invalid', m().fileOutside(path));
+  if (!asked || touchesGitFolder(path)) throw new CommandError('invalid', m().fileOutside(path));
   let real: string;
   try { real = realpathSync(asked); } catch { throw new CommandError('not_found', m().fileMissing(path)); }
   const base = realpathSync(root);
@@ -59,7 +59,7 @@ export const projectFiles = define({
     const root = rootOf(project_id, task_id);
     const folder = within(root, path);
     if (!statSync(folder).isDirectory()) throw new CommandError('invalid', m().fileNotFolder(path));
-    const names = readdirSync(folder, { withFileTypes: true }).filter((e) => e.name !== GIT_FOLDER && (e.isDirectory() || e.isFile()));
+    const names = readdirSync(folder, { withFileTypes: true }).filter((e) => !isGitFolderName(e.name) && (e.isDirectory() || e.isFile()));
     const listed = names.slice(0, MAX_ENTRIES).map((e) => ({ name: e.name, path: path ? `${path.replace(/\/+$/, '')}/${e.name}` : e.name, dir: e.isDirectory() }));
     const ignored = await ignoredOf(root, listed.map((e) => e.path));
     const entries = listed.filter((e) => !ignored.has(e.path)).map((e) => ({ ...e, size: e.dir ? 0 : statSync(join(folder, e.name)).size }));

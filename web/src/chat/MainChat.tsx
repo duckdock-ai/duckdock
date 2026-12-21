@@ -1,9 +1,10 @@
 import { waitingNow } from './waitingLines';
+import { MOD_KEY } from '../platform/modKey';
 import { tasksForMe } from '../../../server/src/notify/projectState.shared';
 import { useSnoozes } from '../platform/snoozes';
 import { stopTrying, takeDraft, tryingIds, useDraftAsked, useTrying } from './trying';
 import { SlashList, useSlash } from './SlashMenu';
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ranByPerson } from '../../../server/src/chat/ran.shared';
 import { modelFailure } from '../../../server/src/agents/providers.shared';
 import { showPage, showSection } from '../platform/route';
@@ -38,7 +39,7 @@ import { FollowUpLine } from './FollowUpLine';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { isPictureName, isPictureType, MAX_ATTACHED, MAX_ATTACHED_BYTES, shownName } from '../../../server/src/chat/attached.shared';
-import { sizeText } from '../projects/CodeChrome';
+import { sizeText } from '../platform/units';
 import { inComposer } from '../platform/keys';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
@@ -59,7 +60,6 @@ interface Attachment { type: string; data: string; url: string; name: string; si
 interface How { now?: boolean; after?: boolean }
 const ASIDE_WORD = '/btw ';
 const THUMB_KEY_CHARS = 40;
-const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 const readFile = (file: File) => new Promise<Attachment>((resolve, reject) => {
   const reader = new FileReader();
@@ -143,7 +143,7 @@ function Attachments({ images, onRemove }: { images: Attachment[]; onRemove: (i:
     <div className="chat-attachments">
       {images.map((image, i) => (isPictureType(image.type)
         ? <button key={image.url.slice(-THUMB_KEY_CHARS) + i} className="chat-thumb" title={t.chat.removeImage} aria-label={t.chat.removeImage} onClick={() => onRemove(i)}><img src={image.url} alt="" /></button>
-        : <button key={image.name + i} className="chat-file" title={t.chat.removeFile(image.name)} aria-label={t.chat.removeFile(image.name)} onClick={() => onRemove(i)}><NavIcon name="fileText" /><span className="chat-file-name">{image.name}</span><span className="chat-file-size">{sizeText(image.size)}</span></button>))}
+        : <button key={image.name + i} className="chat-file" title={t.chat.removeFile(image.name)} aria-label={t.chat.removeFile(image.name)} onClick={() => onRemove(i)}><NavIcon name="fileText" /><span className="chat-file-name">{image.name}</span><span className="chat-file-size">{sizeText(t.common.sizes, image.size)}</span></button>))}
     </div>
   );
 }
@@ -254,7 +254,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
   const greeted = onlyGreeted(chat, asked, tasks);
-  const waiting = waitingNow(lines);
+  const waiting = useMemo(() => waitingNow(lines), [lines]);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
