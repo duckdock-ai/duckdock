@@ -167,6 +167,15 @@ headers (`noteChange` in `server/src/platform/http.ts`), shows them with an Undo
 Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z outside text fields to `change.undo` and `change.redo`
 (`web/src/shell/Undo.tsx`).
 
+One command is one change for the person, so its summary names what the command made, not every row it
+wrote (`summaryOf` and `wholesOf` in `server/src/db/changes.ts`): a row made or removed in the same change
+whose field holds the id of another row made or removed in it, of another table, is a part of that row and
+folds into it. Creating a project writes the project, its views and the permission rules of its template,
+and reads "Created project "Shop""; deleting it with its tasks reads "Deleted project "Shop"". Rows of
+their own are still counted ("… and 2 more"). Undo puts every row back, parts included. What lives outside
+the database is not undone and the answer says so: a project DuckDock made a folder for (a clone or a
+folder it keeps) leaves that folder on disk, and the undo names it.
+
 ### Pipeline step
 
 A pipeline is a graph of steps. A step has a **type** from the registry (`server/src/flows/steps.ts`): who performs it (an agent, DuckDock itself, a person) and with which **outcomes** the step can end. An edge leads out of a step by an outcome. The dispatcher only interprets the graph: it starts the performer of the current step and follows the edge of its outcome (`settle` in `dispatcher.ts`). It knows nothing about review, the check or the person.

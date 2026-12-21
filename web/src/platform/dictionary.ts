@@ -1617,6 +1617,7 @@ export interface Dict {
     tabMine: string;
     tabLive: string;
     navAria: string;
+    railMore: string;
     tabCustomize: string;
     tabBoard: string;
     tabPipelines: string;
@@ -1626,6 +1627,8 @@ export interface Dict {
     addProject: string;
   };
   moves: {
+    more: string;
+    less: string;
     dock: string;
     lead: string;
     leadFor: (person: string) => string;
@@ -2133,6 +2136,8 @@ export interface Dict {
     or: string;
     nextTask: string;
     closeTask: string;
+    goTo: string;
+    goThen: (key: string) => string;
     findAnything: string;
     undo: string;
     redo: string;
@@ -2654,6 +2659,7 @@ export interface Dict {
     catchUpAsk: string;
     catchUpTitle: string;
     tabOverview: string;
+    tabsMore: string;
     props: string;
     propsHide: string;
     propsShow: string;
