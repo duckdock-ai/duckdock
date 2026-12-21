@@ -11,6 +11,8 @@ import { readJson } from '../platform/stored.js';
 import { childEnv, type Engine } from './engine.js';
 import { runtimesDir } from './localHome.js';
 import { presetsFile } from './presets.js';
+import { SWEEP_EVERY_MS, sweepIdle, type Router } from './idle.js';
+import { freshLoads, watchLoads, type Loading } from './loadProgress.js';
 
 export const HEALTH_TIMEOUT_MS = 120_000;
 export const HEALTH_STEP_MS = 500;
@@ -34,7 +36,7 @@ export type ServerStatus = 'off' | 'starting' | 'running' | 'failed';
 export interface ServerView { status: ServerStatus; port: number | null; base_url: string | null; error: string; engine: string | null; restarts: number }
 
 const recordShape = z.object({ port: z.number().int(), pid: z.number().int(), started_at: z.number(), exe: z.string(), owner_pid: z.number().int(), owner_started_at: z.number() });
-type Record = z.infer<typeof recordShape>;
+type ServerRecord = z.infer<typeof recordShape>;
 
 const stateFile = () => join(runtimesDir(), 'server.json');
 const keyFile = () => join(runtimesDir(), '.api_key');
@@ -42,8 +44,9 @@ const logFile = () => join(runtimesDir(), 'logs', 'llama-server.log');
 const noRecord = (): string => '';
 const noKey = (): string => '';
 
-interface Live { child: ChildProcess | null; view: ServerView; stopping: boolean; engine: Engine | null }
-const live: Live = { child: null, view: { status: 'off', port: null, base_url: null, error: '', engine: null, restarts: 0 }, stopping: false, engine: null };
+interface Live { child: ChildProcess | null; view: ServerView; stopping: boolean; engine: Engine | null; sweep: ReturnType<typeof setInterval> | null; idleSince: Map<string, number>; loads: Map<string, Loading>; watching: AbortController | null }
+const live: Live = { child: null, view: { status: 'off', port: null, base_url: null, error: '', engine: null, restarts: 0 }, stopping: false, engine: null, sweep: null, idleSince: new Map(), loads: new Map(), watching: null };
+export const RELOAD_WATCH_MS = 3_000;
 const unanswered = (): null => null;
 const unreadableAnswer = (): null => null;
 
@@ -60,9 +63,9 @@ async function ensureKey(): Promise<string> {
   return key;
 }
 
-async function readRecord(): Promise<Record | undefined> { return readJson(await readFile(stateFile(), 'utf8').catch(noRecord), recordShape); }
+async function readRecord(): Promise<ServerRecord | undefined> { return readJson(await readFile(stateFile(), 'utf8').catch(noRecord), recordShape); }
 
-async function writeRecord(record: Record): Promise<void> {
+async function writeRecord(record: ServerRecord): Promise<void> {
   await writeFile(`${stateFile()}.next`, JSON.stringify(record), { mode: 0o600 });
   await rename(`${stateFile()}.next`, stateFile());
 }
@@ -144,6 +147,8 @@ async function boot(engine: Engine): Promise<void> {
   child.once('exit', () => { if (live.child === child) void restartAfterCrash(); });
   await healthy(port, child);
   live.view = { ...live.view, status: 'running' };
+  if (!live.watching) { live.watching = new AbortController(); void followLoads(live.watching.signal); }
+  if (!live.sweep) live.sweep = setInterval(() => { void sweepIdle(httpRouter, live.idleSince, Date.now()).catch(sweepMissed); }, SWEEP_EVERY_MS);
 }
 
 async function restartAfterCrash(): Promise<void> {
@@ -171,6 +176,12 @@ export async function startEngineServer(engine: Engine): Promise<ServerView> {
 
 export async function stopEngineServer(): Promise<void> {
   live.stopping = true;
+  if (live.sweep) clearInterval(live.sweep);
+  live.sweep = null;
+  live.idleSince.clear();
+  live.watching?.abort();
+  live.watching = null;
+  live.loads.clear();
   const child = live.child;
   live.child = null;
   if (child?.pid && child.exitCode === null) {
@@ -195,3 +206,32 @@ export async function unloadModel(model: string): Promise<boolean> {
   const answer = await fetch(`http://${LOOPBACK}:${live.view.port}/models/unload`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await serverKey()}` }, body: JSON.stringify({ model }) }).catch(unanswered);
   return answer?.ok ?? false;
 }
+
+const statusList = z.object({ data: z.array(z.object({ id: z.string(), status: z.object({ value: z.string() }).partial().optional() })) });
+const childQuery = (model: string) => `model=${encodeURIComponent(model)}&autoload=false`;
+const sweepMissed = (): string[] => [];
+
+async function routerText(path: string): Promise<string | null> {
+  if (!live.view.port) return null;
+  const answer = await fetch(`http://${LOOPBACK}:${live.view.port}${path}`, { headers: { authorization: `Bearer ${await serverKey()}` }, signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS) }).catch(unanswered);
+  return answer?.ok ? answer.text().catch(unreadableText) : null;
+}
+const unreadableText = (): null => null;
+
+export const httpRouter: Router = {
+  models: async () => { const list = statusList.safeParse(await routerJson('/models')); return list.success ? Object.fromEntries(list.data.data.map((one) => [one.id, one.status?.value ?? 'unknown'])) : null; },
+  slots: (model) => routerJson(`/slots?${childQuery(model)}`),
+  metrics: (model) => routerText(`/metrics?${childQuery(model)}`),
+  unload: unloadModel,
+};
+
+const watchEnded = (): void => undefined;
+async function followLoads(signal: AbortSignal): Promise<void> {
+  while (!signal.aborted) {
+    if (live.view.status === 'running' && live.view.port) await watchLoads(`http://${LOOPBACK}:${live.view.port}/models/sse`, await serverKey(), live.loads, signal).catch(watchEnded);
+    live.loads.clear();
+    if (!signal.aborted) await Bun.sleep(RELOAD_WATCH_MS);
+  }
+}
+
+export const serverLoads = (): Record<string, Loading> => freshLoads(live.loads, Date.now());
