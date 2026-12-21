@@ -19,6 +19,7 @@
     "hono": "^5.0.1",
     "ignore": "^7.0.5",
     "mammoth": "^1.13.1",
+    "minisearch": "^7.2.0",
     "openai": "7.74.0",
     "pdfjs-dist": "^6.5.438",
     "tree-sitter-javascript": "^0.25.0",

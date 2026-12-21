@@ -11,7 +11,7 @@ import { m } from '../platform/i18n.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
 import { modelCheck, modelConfirm, taskPlan } from '../models/modelCommands.js';
-import { projectCodeAbout } from '../map/mapCommands.js';
+import { mapArea, mapExplain, mapSearch } from '../map/mapCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
 import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
@@ -184,6 +184,7 @@ export function commandTool<I>(name: string, command: Command<I, unknown>, more:
   };
 }
 export const ownTask = { task_id: (ctx: ToolContext) => ctx.taskId ?? '' };
+const ownProject = { project_id: (ctx: ToolContext) => ctx.projectId };
 const startFromRun = commandTool('start_process', processStart, { fixed: ownTask, advice: 'The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.' });
 const startProcessTool: SlowTool = {
   ...startFromRun,
@@ -203,7 +204,9 @@ export const modelTools: SlowTool[] = [
   commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes.' }),
   commandTool('model_confirm', modelConfirm, { fixed: ownTask, roles: WORK_ONLY }),
   commandTool('ask_doubter', doubtAsk, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.' }),
-  commandTool('code_graph', projectCodeAbout, { fixed: { project_id: (ctx) => ctx.projectId }, advice: 'Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.' }),
+  commandTool('map_search', mapSearch, { fixed: ownProject, advice: 'Ask it before searching text to find where code lives.' }),
+  commandTool('map_area', mapArea, { fixed: ownProject, advice: 'Ask it for what an area holds and what depends on it, or which code a finding is about.' }),
+  commandTool('map_explain', mapExplain, { fixed: ownProject, advice: 'Ask it before changing a function to see who uses it and which tests reach it.' }),
   commandTool('plan_change', taskPlan, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.' }),
 ];
 export const serviceTools: SlowTool[] = [commandTool('list_services', serviceConnections, { roles: WORK_ONLY }), commandTool('service_request', serviceRequest, { roles: WORK_ONLY })];

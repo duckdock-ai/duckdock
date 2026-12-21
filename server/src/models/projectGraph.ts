@@ -15,7 +15,7 @@ const MAX_INSIDE = 80;
 const MAX_AROUND = 60;
 const MAX_VIA = 20;
 const MAX_OF_KIND = 300;
-const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+export const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 const CALLED = new Set<string>([UNIT_KIND.function, UNIT_KIND.method]);
 const JOIN = '\n';
 

@@ -12,6 +12,10 @@ const MAX_KEPT_GRAPHS = 12;
 const SHOWN_UNREAD = 20;
 const SHORT_HEAD = 12;
 const graphs = cache<ProjectGraph>({ name: 'map.project-graphs', maxEntries: MAX_KEPT_GRAPHS });
+const STAMP_TTL_MS = 10_000;
+const MAX_KEPT_STAMPS = 32;
+const stamps = cache<MapStamp>({ name: 'map.stamps', ttlMs: STAMP_TTL_MS, maxEntries: MAX_KEPT_STAMPS });
+export interface MapStamp { head: string; behind: number; freshness: string; state: string }
 
 const unitKinds = new Set<string>(Object.values(UNIT_KIND));
 const isUnitKind = (kind: string): kind is UnitKind => unitKinds.has(kind);
@@ -33,14 +37,22 @@ export async function storedProjectGraph(projectId: string): Promise<ProjectGrap
 const freshnessText = (fresh: MapFreshness): string => (fresh.status === 'stale' ? fresh.relation : fresh.status === 'unknown' ? `unknown: ${fresh.reason}` : fresh.status);
 const EMPTY_STATE: Omit<MapStateRow, 'project_id'> = { head: '', built_at: 0, status: MAP_STATUS.empty, pass: '', reason: '', stage: '', done: 0, of: 0, took_ms: 0, last_error: '', files: 0, unread: '[]', missing: '[]', schema_version: 0, grammar: '' };
 
+async function stampNow(project: Project): Promise<MapStamp> {
+  const state = mapStateOf(project.id) ?? EMPTY_STATE;
+  const fresh = await mapFreshness(project.repo_path, project.base_branch, state.head);
+  return { head: state.head.slice(0, SHORT_HEAD), behind: fresh.status === 'stale' ? fresh.commitsBehind : 0, freshness: freshnessText(fresh), state: state.status };
+}
+
+export const mapStampOf = (project: Project): Promise<MapStamp> => stamps.load(`${project.id}\n${mapStateOf(project.id)?.built_at ?? 0}`, () => stampNow(project));
+
 export async function mapStatusOf(project: Project) {
   const state = mapStateOf(project.id) ?? EMPTY_STATE;
   const unread = unreadOf(state.unread);
-  const fresh = await mapFreshness(project.repo_path, project.base_branch, state.head);
-  const behind = fresh.status === 'stale' ? fresh.commitsBehind : 0;
+  const stamp = await stampNow(project);
+  const behind = stamp.behind;
   const files = mapNodesOf(project.id).filter((node) => node.kind === MAP_NODE.file);
   return {
-    stamp: { head: state.head.slice(0, SHORT_HEAD), behind, freshness: freshnessText(fresh), state: state.status },
+    stamp,
     state: state.status,
     head: state.head,
     behind,
