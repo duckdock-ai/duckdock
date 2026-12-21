@@ -7,7 +7,7 @@ import { DUCKDOCK_HOME } from '../../platform/home.js';
 import { announce } from '../../platform/bus.js';
 import { CommandError, define } from '../../platform/command.js';
 import { git } from '../../platform/gitRun.js';
-import { isGitFolderName } from '../../platform/pathGuard.js';
+import { isGitFolderName, isOneName, placeInside } from '../../platform/pathGuard.js';
 import { m } from '../../platform/i18n.js';
 import { readJson } from '../../platform/stored.js';
 import { manage } from '../folder.js';
@@ -45,6 +45,12 @@ const setMarkets = (list: Market[]) => { setSetting(MARKETS, JSON.stringify(list
 export const installedPlugins = (): Installed[] => readJson(getSetting(INSTALLED) ?? '[]', z.array(installed), []);
 const setInstalled = (list: Installed[]) => { setSetting(INSTALLED, JSON.stringify(list)); announce({ type: 'state' }); };
 const safe = (name: string) => name.replace(SAFE, '-');
+const unfit = (names: string[]): string | undefined => names.find((name) => !isOneName(safe(name)));
+function placeOfNames(base: string, names: string[]): string {
+  const place = unfit(names) === undefined ? placeInside(base, names.map(safe).join('/')) : null;
+  if (!place) throw new CommandError('invalid', m().standardNameNotAFolder(unfit(names) ?? names.join('/')));
+  return place;
+}
 
 export function staging(): string {
   mkdirSync(HOME(), { recursive: true });
@@ -82,7 +88,9 @@ export const marketplaceAdd = define({
     const read = readMarketplace(fetched.folder);
     if (!read?.name) { if (!local) rmSync(fetched.folder, { recursive: true, force: true }); throw new CommandError('invalid', m().marketplaceNotFound(source)); }
     if (markets().some((one) => one.name === read.name)) { if (!local) rmSync(fetched.folder, { recursive: true, force: true }); throw new CommandError('conflict', m().marketplaceTaken(read.name)); }
-    const folder = local ? source : join(HOME(), 'marketplaces', safe(read.name));
+    const misnamed = local ? undefined : unfit([read.name]);
+    if (misnamed !== undefined) { rmSync(fetched.folder, { recursive: true, force: true }); throw new CommandError('invalid', m().standardNameNotAFolder(misnamed)); }
+    const folder = local ? source : placeOfNames(join(HOME(), 'marketplaces'), [read.name]);
     if (!local) { mkdirSync(join(HOME(), 'marketplaces'), { recursive: true }); rmSync(folder, { recursive: true, force: true }); renameSync(fetched.folder, folder); }
     setMarkets([...markets(), { name: read.name, source, folder, added: Date.now() }]);
     return { name: read.name, owner: read.owner, plugins: read.entries.length };
@@ -208,7 +216,7 @@ export function materialized(folder: string, entry: Entry, marketplace: string, 
   if (installedPlugins().some((one) => one.id === id)) throw new CommandError('conflict', m().standardInstalled(id));
   const shown = shownOf(folder, entry);
   const version = shown.version || entry.version || sha.slice(0, SHA_CHARS) || 'local';
-  const path = join(HOME(), 'cache', safe(marketplace), safe(entry.name), safe(version));
+  const path = placeOfNames(join(HOME(), 'cache'), [marketplace, entry.name, version]);
   rmSync(path, { recursive: true, force: true });
   mkdirSync(path, { recursive: true });
   cpSync(folder, path, { recursive: true, filter: (from) => !isGitFolderName(basename(from)) });
@@ -349,7 +357,7 @@ const enabledFor = (projectId: string, trying: string[] = []): Installed[] => in
 export const enabledPluginPaths = (projectId: string, trying: string[] = []): string[] => enabledFor(projectId, trying).map((one) => one.path);
 const LOCAL_PLUGIN = 'inline';
 export function pluginRunParts(projectId: string, trying: string[] = []): RunParts {
-  const parts = enabledFor(projectId, trying).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
+  const parts = enabledFor(projectId, trying).map((one) => runPartsOf(one.path, placeOfNames(join(HOME(), 'data'), [one.id]), { ...one.settings, ...secretsOf(one.secrets) }));
   return { skills: parts.flatMap((part) => part.skills), commands: parts.flatMap((part) => part.commands), agents: parts.flatMap((part) => part.agents), hooks: parts.flatMap((part) => part.hooks), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
 }
 
