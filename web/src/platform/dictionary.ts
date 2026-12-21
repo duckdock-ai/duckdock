@@ -818,6 +818,15 @@ export interface Dict {
   processFile: {
     title: string;
     hint: string;
+    statusLabel: string;
+    notKept: (path: string) => string;
+    inStep: (path: string) => string;
+    differ: (path: string) => string;
+    fileSide: (who: string) => string;
+    settingsSide: (who: string) => string;
+    notCommitted: string;
+    takeFile: string;
+    writeSettings: string;
     writeLabel: string;
     write: string;
     writeHint: string;
@@ -2195,6 +2204,11 @@ export interface Dict {
     template: string;
     templateHint: string;
     templates: Record<string, string>;
+    notLoaded: string;
+    presetTitle: string;
+    customize: string;
+    customizeHint: string;
+    presetSays: Record<string, string>;
     unasked: string;
     unaskedHint: string;
     unaskedEmpty: string;
@@ -4119,6 +4133,10 @@ export interface Dict {
   };
   agents: {
     abilities: string;
+    access: string;
+    accessHint: string;
+    accessAsProject: string;
+    advancedHint: string;
     working: string;
     placeSteps: string;
     create: string;

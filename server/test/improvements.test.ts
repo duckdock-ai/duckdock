@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
@@ -8,7 +8,7 @@ import { consentedTo, ConsentNeeded, run, type Actor } from '../src/platform/com
 import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
 import { signalsOf } from '../src/improve/signals.js';
 import { improvementAccept, improvementEvalSeed, improvementJudge, improvementList, improvementPropose, improvementReject } from '../src/improve/improvements.js';
-import { answerOf, dueForReview } from '../src/improve/review.js';
+import { answerOf, asked, dueForReview, SYSTEM } from '../src/improve/review.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-improve-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -118,4 +118,14 @@ test('a failing command marks the proposal failed with the reason, and the revie
   expect(dueForReview({ ...project, created: Date.now() - 8 * 24 * HOUR_MS }, Date.now(), 7)).toBe(true);
   expect(dueForReview({ ...project, created: Date.now() - 8 * 24 * HOUR_MS }, Date.now(), 0)).toBe(false);
   expect(dueForReview({ ...project, created: Date.now() }, Date.now(), 7)).toBe(false);
+});
+
+test('the review is taught to fix a vague when-to-call line and a prompt that repeats AGENTS.md, and it is shown that file', () => {
+  expect(SYSTEM).toContain('"When to call"');
+  expect(SYSTEM).toContain('AGENTS.md');
+  writeFileSync(join(copy, 'AGENTS.md'), 'Run bun test before you hand in.');
+  const shown = asked(project, signalsOf(project.id, 30));
+  expect(shown).toContain('Run bun test before you hand in.');
+  rmSync(join(copy, 'AGENTS.md'));
+  expect(asked(project, signalsOf(project.id, 30))).toContain('(none)');
 });

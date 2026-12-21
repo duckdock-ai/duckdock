@@ -29,13 +29,14 @@ export interface Lifecycle {
   holdRepeated: { taskId: string; reason: string; repeats: number; text: string };
   deliveryFailed: { id: number; person: string; kind: string };
   lessonKept: { taskId: string; source: 'finding' | 'lesson'; place: string; title: string; text: string; seen: number };
+  changeKept: { id: number; command: string; by: string; tables: string[] };
   rowsForgotten: { table: string; rows: Record<string, unknown>[] };
   rowsRestored: { table: string; keys: Record<string, unknown>[] };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], rowsForgotten: [], rowsRestored: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], changeKept: [], rowsForgotten: [], rowsRestored: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 

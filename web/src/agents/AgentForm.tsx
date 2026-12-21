@@ -4,7 +4,7 @@ import { useModelNames } from '../platform/useModels';
 import { effortOf } from '../../../server/src/platform/effort.shared';
 import { accountName } from '../platform/ModelPick';
 import { AgentModelFields, EngineRow, EnginesMissing } from './AgentEngine';
-import { SaveBar, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
+import { SaveBar, SettingDisclosure, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Blob, BlobPicker, LeadRow, lookOf } from './Blob';
 import { AgentScore } from './AgentScore';
@@ -19,7 +19,8 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, command, LOCAL_PLACE, type Agent, type State } from '../platform/api';
+import { api, ASKS_CHANGED, command, LOCAL_PLACE, type Agent, type State } from '../platform/api';
+import { PERMISSION_TEMPLATES } from '../../../server/src/shapes/permissionTemplates.shared';
 import { placeOptions } from '../projects/ProjectPlace';
 import { useT, type Dict } from '../platform/i18n';
 import { backMark, ChangeShown, DraftNote, doorMark, draftSavedBy, fieldMark, finishedValues, saveMark, showAllNow, useDraftFill, type Owned } from '../platform/drafts';
@@ -43,9 +44,9 @@ const PRESETS = [
   { id: 'blank', role: 'coder', browser: 0, read_only: 0 },
 ] as const;
 
-const PARTS = ['identity', 'when', 'rules', 'model', 'engine', 'helpers', 'spend', 'skills'] as const;
+const PARTS = ['identity', 'rules', 'model', 'engine', 'helpers', 'spend', 'skills'] as const;
 type Part = (typeof PARTS)[number];
-const PART_OF: Partial<Record<keyof Form, Part>> = { name: 'identity', look: 'identity', role: 'identity', about: 'when', prompt: 'rules', model: 'model', effort: 'model', connection_id: 'model', runtime: 'engine', place_id: 'engine', subagents: 'helpers', max_turns: 'spend', skills: 'skills' };
+const PART_OF: Partial<Record<keyof Form, Part>> = { look: 'identity', role: 'identity', prompt: 'rules', model: 'model', effort: 'model', connection_id: 'model', runtime: 'engine', place_id: 'engine', subagents: 'helpers', max_turns: 'spend', skills: 'skills' };
 const partOfKey = (key: string): Part | undefined => Object.entries(PART_OF).find(([field]) => field === key)?.[1];
 const partNamed = (name: string): Part | undefined => PARTS.find((one) => one === name);
 const FILL_ORDER = ['name', 'look', 'role', 'about', 'prompt', 'model', 'effort', 'connection_id', 'runtime', 'place_id', 'subagents', 'max_turns', 'read_only', 'internet', 'browser', 'skills'] as const;
@@ -165,6 +166,21 @@ const partTitle = (t: Dict, part: Part): string => t.agents.parts[part].title;
 
 interface Shared { form: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void; setForm: (change: (f: Form) => Form) => void; agent: Agent | null; props: Props; setTyping: (on: boolean) => void }
 
+const ABOVE = 'above';
+const READ_ONLY = 'read';
+type Access = string;
+const accessOf = (form: Form, preset: string): Access => (form.read_only ? READ_ONLY : preset || ABOVE);
+
+function AccessRow({ value, onChange }: { value: Access; onChange: (next: Access) => void }) {
+  const t = useT();
+  const options = [{ value: ABOVE, label: t.agents.accessAsProject }, ...PERMISSION_TEMPLATES.map((preset) => ({ value: preset, label: t.permissions.templates[preset] ?? preset }))];
+  return (
+    <SettingRow label={t.agents.access} hint={t.task.accessHints[value] ?? t.agents.accessHint}>
+      <div {...fieldMark('read_only')}><Selector label={t.agents.access} isLabelHidden value={value} onChange={(next) => next !== null && onChange(next)} options={options} /></div>
+    </SettingRow>
+  );
+}
+
 function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) => void) {
   const t = useT();
   const names = useModelNames(form.runtime);
@@ -174,40 +190,37 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
   const chosen = parseSkills(form.skills);
   const skills = useOfferedSkills(chosen);
   const runtime = state.runtimes.find((r) => r.id === form.runtime);
-  const servers = state.tool_servers.filter((s) => s.enabled).length;
   const spent = (state.spend_today ?? []).filter((one) => agent && one.agent_name === agent.name).reduce((sum, one) => sum + tokensOf(one), 0);
   const row = (part: Part, value: ReactNode, label = partTitle(t, part)): LinkRow => ({ label, hint: t.agents.parts[part].hint, value, point: doorMark(part), onOpen: () => open(part) });
   const link = (part: Part, value: ReactNode) => <SettingLink key={part} {...row(part, value)} />;
-  const model = [form.model ? names[form.model] ?? form.model : t.agents.modelDefault, several ? accountName(t, state.connections, form.connection_id) : ''].filter(Boolean).join(' · ');
+  const model = [form.model ? names[form.model] ?? form.model : t.agents.modelDefault, effort ? t.chat.efforts[effort] : '', several ? accountName(t, state.connections, form.connection_id) : ''].filter(Boolean).join(' · ');
   return {
-    who: [link('identity', undefined), link('when', form.about || t.agents.notSet), link('rules', agent?.newer_prompt ? t.agents.newerShort : form.prompt.trim() ? t.agents.rulesWords(wordsIn(form.prompt)) : t.agents.notSet)],
-    how: [
+    first: [
+      <SettingRow key="name" label={t.agents.name} hint={t.agents.nameHint}><div {...fieldMark('name')}><TextInput label={t.agents.name} isLabelHidden value={form.name} onChange={(v) => set('name', v)} placeholder={t.agents.namePlaceholder} /></div></SettingRow>,
+      <div key="about" className="set-free" {...fieldMark('about')}><TextArea label={t.agents.parts.when.title} description={t.agents.aboutDescription} value={form.about} rows={TEXT_ROWS} onChange={(v) => set('about', v)} placeholder={t.agents.aboutPlaceholder} /></div>,
       link('model', model),
-      <SettingLink key="effort" label={t.chat.effort} hint={t.agents.effortRowHint} value={effort ? t.chat.efforts[effort] : t.chat.effortAuto} onOpen={() => open('model')} />,
+    ],
+    advanced: [
+      link('identity', undefined),
+      link('rules', agent?.newer_prompt ? t.agents.newerShort : form.prompt.trim() ? t.agents.rulesWords(wordsIn(form.prompt)) : t.agents.notSet),
       link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime || t.agents.followsModel, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
       link('helpers', form.subagents ? t.agents.subagentsValue(form.subagents) : t.agents.off),
       link('spend', [t.agents.turnsValue(form.max_turns), spent ? t.agents.spentToday(tokensCount(t, spent)) : ''].filter(Boolean).join(' · ')),
-    ],
-    what: [
-      <SettingRow key="files" label={t.agents.mayChange} hint={t.agents.mayChangeHint}><div {...fieldMark('read_only')}><Switch label={t.agents.mayChange} isLabelHidden value={!form.read_only} onChange={(on) => set('read_only', on ? 0 : 1)} /></div></SettingRow>,
+      link('skills', chosen.length ? t.agents.skillsOn(chosen.length, skills.length) : t.agents.noneChosen),
       <SettingRow key="internet" label={t.agents.internet} hint={t.agents.internetDescription}><div {...fieldMark('internet')}><Switch label={t.agents.internet} isLabelHidden value={form.internet !== INTERNET_OFF} onChange={(on) => set('internet', on ? 'open' : INTERNET_OFF)} /></div></SettingRow>,
       <SettingRow key="browser" label={t.connections.browser} hint={t.connections.browserDescription}><div {...fieldMark('browser')}><Switch label={t.connections.browser} isLabelHidden value={!!form.browser} onChange={(on) => set('browser', on ? 1 : 0)} /></div></SettingRow>,
-      link('skills', chosen.length ? t.agents.skillsOn(chosen.length, skills.length) : t.agents.noneChosen),
-      <SettingLink key="services" label={t.agents.services} hint={t.agents.servicesHint} value={t.agents.servicesValue(state.service_connections.length)} onOpen={() => showSection('services')} />,
-      <SettingLink key="mcp" label={t.agents.mcp} hint={t.agents.mcpHint} value={t.agents.mcpValue(servers, state.tool_servers.length)} onOpen={() => showSection('services')} />,
     ],
   };
 }
 
-function AgentHome({ shared, open }: { shared: Shared; open: (part: Part) => void }) {
+function AgentHome({ shared, open, access, onAccess }: { shared: Shared; open: (part: Part) => void; access: Access; onAccess: (next: Access) => void }) {
   const t = useT();
   const rows = useAgentHome(shared, open);
   const work = shared.props.place?.work ?? [];
   return (
     <>
-      <SettingGroup title={t.agents.groups.who}>{rows.who}</SettingGroup>
-      <SettingGroup title={t.agents.groups.how}>{rows.how}</SettingGroup>
-      <SettingGroup title={t.agents.groups.what}>{rows.what}</SettingGroup>
+      <SettingGroup>{rows.first}<AccessRow value={access} onChange={onAccess} /></SettingGroup>
+      <SettingDisclosure title={t.agents.advanced} hint={t.agents.advancedHint}>{rows.advanced}</SettingDisclosure>
       {work.length > 0 && <SettingGroup title={t.agents.groups.where}>{work.map((one) => <SettingLink key={one.label} {...one} />)}</SettingGroup>}
       {shared.agent && <AgentScore agentId={shared.agent.id} />}
     </>
@@ -218,19 +231,13 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
   const t = useT();
   const { form, set, setForm, agent, props, setTyping } = shared;
   const { state } = props;
-  const leads: Partial<Record<Part, string>> = { when: t.agents.aboutDescription, rules: t.agents.rulesDescription, model: t.agents.modelLead, skills: t.skills.agentHint };
+  const leads: Partial<Record<Part, string>> = { rules: t.agents.rulesDescription, model: t.agents.modelLead, skills: t.skills.agentHint };
   const lead = leads[part];
   const bodies: Record<Part, () => ReactNode> = {
     identity: () => (
       <SettingGroup>
-        <SettingRow label={t.agents.name} hint={t.agents.nameHint}><div {...fieldMark('name')}><TextInput label={t.agents.name} isLabelHidden value={form.name} onChange={(v) => set('name', v)} placeholder={t.agents.namePlaceholder} /></div></SettingRow>
         <SettingRow wide label={t.agents.blob}><div {...fieldMark('look')}><BlobPicker value={form.look} own={agent?.id ?? (form.name || NEW_LOOK)} onChange={(look) => set('look', look)} /></div></SettingRow>
         <SettingRow label={t.agents.role} hint={t.agents.roleDescription}><div {...fieldMark('role')}><TextInput label={t.agents.role} isLabelHidden value={form.role} onChange={(v) => set('role', v)} /></div></SettingRow>
-      </SettingGroup>
-    ),
-    when: () => (
-      <SettingGroup>
-        <div className="set-free" {...fieldMark('about')}><TextArea label={t.agents.about} isLabelHidden value={form.about} rows={TEXT_ROWS} onChange={(v) => set('about', v)} placeholder={t.agents.aboutPlaceholder} /></div>
       </SettingGroup>
     ),
     rules: () => (
@@ -314,6 +321,18 @@ function DialogFrame({ trail, title, actions, onClose, footer, children }: Frame
   );
 }
 
+function useAgentPreset(agent: Agent | null): string {
+  const [preset, setPreset] = useState('');
+  useEffect(() => {
+    if (!agent) return undefined;
+    const load = () => { command<{ agent: string }>('permission.presets', { agent_id: agent.id }).then((now) => setPreset(now.agent)).catch(() => setPreset('')); };
+    load();
+    window.addEventListener(ASKS_CHANGED, load);
+    return () => window.removeEventListener(ASKS_CHANGED, load);
+  }, [agent]);
+  return preset;
+}
+
 export function AgentForm(props: Props) {
   const { agent, draft = null, onSaved, onDeleted, notify, onAsk, place, onGiveTask, inDialog, onClose } = props;
   const t = useT();
@@ -324,13 +343,18 @@ export function AgentForm(props: Props) {
   const setForm = setFormValue;
   useAgentDraft(draft, setForm, setPart, t);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setFormValue((f) => ({ ...f, [k]: v }));
-  const dirty = !agent || FORM_KEYS.some((key) => form[key] !== agent[key]);
+  const preset = useAgentPreset(agent);
+  const [access, setAccess] = useState<Access | null>(null);
+  const shownAccess = access ?? accessOf(form, preset);
+  const dirty = !agent || FORM_KEYS.some((key) => form[key] !== agent[key]) || shownAccess !== accessOf(agent, preset);
   const save = () => {
     const rest = draft ? Object.entries(finishedValues(draft.fill, draft.item.input)).reduce<Partial<Form>>((all, [key, value]) => ({ ...all, ...formValue(key, value) }), {}) : {};
-    const sent = { ...form, ...rest };
+    const sent = { ...form, ...rest, read_only: shownAccess === READ_ONLY ? 1 : 0 };
+    const wanted = shownAccess === READ_ONLY || shownAccess === ABOVE ? '' : shownAccess;
     if (draft) showAllNow();
     return (agent ? api(`/agents/${agent.id}`, 'PATCH', sent).then(() => ({ ...agent, ...sent })) : api<Agent>('/agents', 'POST', sent))
-      .then((saved) => { notify(t.agents.saved); onSaved(saved); if (draft) draftSavedBy(draft.draft, saved.id).catch((e: Error) => notify(e.message)); }).catch((e: Error) => notify(e.message));
+      .then((saved) => (wanted === preset ? saved : command('permission.template_apply', { agent_id: saved.id, template: wanted }).then(() => saved)))
+      .then((saved) => { setAccess(null); notify(t.agents.saved); onSaved(saved); if (draft) draftSavedBy(draft.draft, saved.id).catch((e: Error) => notify(e.message)); }).catch((e: Error) => notify(e.message));
   };
   const remove = async () => { if (agent && await ask(t.agents.removeConfirm(agent.name), t.common.delete)) api(`/agents/${agent.id}`, 'DELETE').then(() => onDeleted?.()).catch((e: Error) => notify(e.message)); };
 
@@ -345,7 +369,7 @@ export function AgentForm(props: Props) {
   return (
     <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })} footer={agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}>
       {draft && <DraftNote draft={draft.draft} notify={notify} />}
-      {part ? <PartBody part={part} shared={shared} /> : <AgentHome shared={shared} open={setPart} />}
+      {part ? <PartBody part={part} shared={shared} /> : <AgentHome shared={shared} open={setPart} access={shownAccess} onAccess={setAccess} />}
     </Frame>
   );
 }
