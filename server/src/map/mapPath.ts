@@ -55,14 +55,14 @@ export function reach(index: MapIndex, from: string, ask: Pick<PathAsk, 'via' | 
 
 export function pathAnswer(index: MapIndex, ask: PathAsk) {
   const found = shortestPath(index, ask);
-  if (found) return { found: true, hops: found.map((step) => { const node = index.nodes.get(step.id); return { id: step.id, where: node ? whereOf(node) : '', ...(step.edge ? { edge: step.edge.kind, conf: step.edge.conf } : {}) }; }) };
+  if (found) return { found: true as const, hops: found.map((step) => { const node = index.nodes.get(step.id); return { id: step.id, where: node ? whereOf(node) : '', ...(step.edge ? { edge: step.edge.kind, conf: step.edge.conf } : {}) }; }) };
   const loose = ask.directed ? shortestPath(index, { ...ask, directed: false }) : null;
   const fromReach = reach(index, ask.from, ask);
   const toReach = reach(index, ask.to, ask, true);
   const fromArea = index.nodes.get(ask.from)?.area ?? '';
   const toArea = index.nodes.get(ask.to)?.area ?? '';
   return {
-    found: false,
+    found: false as const,
     none: {
       reach_from: fromReach.size - 1,
       reach_to: toReach.size - 1,
