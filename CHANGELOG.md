@@ -10,6 +10,12 @@ version is cut is in `RELEASING.md`.
 - **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
   their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
   change now stays; the same change proposed again still replaces itself.
+- **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
+  DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
+  crash in that moment goes to the restart like any other.
+- **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
+  named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
+  hook stops the prompt, the session's end hook now runs too.
 - **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
   into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
   Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask

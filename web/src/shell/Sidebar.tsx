@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Kbd } from '@astryxdesign/core/Kbd';
 import { Popover } from '@astryxdesign/core/Popover';
 import { api, onChat, LOCAL_PLACE, type Project, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
+import { withMod } from '../platform/modKey';
 import { viewLabels } from '../platform/viewLabels';
 import { railItems } from '../platform/pluginViews';
 import { goSaid } from './goKeys';
-import { RailMore, railGroups, RAIL_VIEWS } from './Rail';
+import { RailMore, railGroups, RAIL_VIEWS, SIDEBAR_TOGGLE_KEY } from './Rail';
 import { useWaitCounts, WaitCount } from './Mine';
 import { OPEN_CONVERSATIONS } from '../chat/Conversations';
 import { OPEN_PALETTE } from './Palette';
-import type { View } from '../platform/route';
+import { showPage, type View } from '../platform/route';
 
 export const SIDEBAR_KEY = 'duckdock.sidebar';
-const TOGGLE_KEY = '\\';
 const ROOMY_WIDTH = 1280;
 const SHOWN_PER_PROJECT = 5;
 const FOLDED_KEY = 'duckdock.sidebar.folded';
@@ -29,7 +30,7 @@ export function useSidebar(): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(startsOpen);
   const set = useCallback((next: boolean) => { localStorage.setItem(SIDEBAR_KEY, next ? 'open' : 'closed'); setOpen(next); }, []);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === TOGGLE_KEY) { e.preventDefault(); setOpen((was) => { localStorage.setItem(SIDEBAR_KEY, was ? 'closed' : 'open'); return !was; }); } };
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === SIDEBAR_TOGGLE_KEY) { e.preventDefault(); setOpen((was) => { localStorage.setItem(SIDEBAR_KEY, was ? 'closed' : 'open'); return !was; }); } };
     const show = () => set(true);
     window.addEventListener('keydown', key);
     window.addEventListener(OPEN_CONVERSATIONS, show);
@@ -64,12 +65,13 @@ interface SidebarProps {
   onConversation: (project: string, conversation: string | null) => void; onCollapse: () => void;
 }
 
-function NewMenu({ project, onView, onAddProject, onNewTask, onConversation, notify }: Pick<SidebarProps, 'project' | 'onView' | 'onAddProject' | 'onNewTask' | 'onConversation' | 'notify'>) {
+function NewMenu({ project, onAddProject, onNewTask, onConversation, notify }: Pick<SidebarProps, 'project' | 'onAddProject' | 'onNewTask' | 'onConversation' | 'notify'>) {
   const t = useT();
+  const newPage = () => { api<{ id: string }>(`/projects/${project.id}/memory`, 'POST', { kind: 'note', title: t.memory.untitled, body: '' }).then((made) => showPage(project.id, made.id)).catch((e: Error) => notify(e.message)); };
   const items = [
     { label: t.sidebar.newConversation, icon: <NavIcon name="chat" />, onClick: () => { api(`/projects/${project.id}/chat`, 'DELETE').then(() => onConversation(project.id, null)).catch((e: Error) => notify(e.message)); } },
     { label: t.sidebar.newTask, icon: <NavIcon name="board" />, onClick: onNewTask },
-    { label: t.sidebar.newPage, icon: <NavIcon name="memory" />, onClick: () => onView('memory') },
+    { label: t.sidebar.newPage, icon: <NavIcon name="memory" />, onClick: newPage },
     { type: 'divider' as const },
     { label: t.sidebar.newProject, icon: <NavIcon name="folder" />, onClick: onAddProject },
   ];
@@ -88,13 +90,13 @@ export function Sidebar(props: SidebarProps) {
     <>
     <button type="button" className="sidebar-scrim" tabIndex={-1} aria-label={t.sidebar.collapse} onClick={onCollapse} />
     <nav className="sidebar" aria-label={t.sidebar.aria}>
-      {state.projects.map((p) => <WaitCount key={p.id} tasks={live.filter((x) => x.project_id === p.id)} me={me} projectId={p.id} onCount={onCount} notify={notify} />)}
+      {state.projects.map((p) => <WaitCount key={p.id} tasks={live.filter((x) => x.project_id === p.id)} me={me} projectId={p.id} onCount={onCount} />)}
       <div className="sidebar-top">
         <div className="sidebar-head">
           <NewMenu {...props} />
-          <button type="button" className="sidebar-icon" aria-label={`${t.sidebar.collapse} · ⌘\\`} title={`${t.sidebar.collapse} · ⌘\\`} onClick={onCollapse}><NavIcon name="rail" /></button>
+          <button type="button" className="sidebar-icon" aria-label={`${t.sidebar.collapse} · ${withMod(SIDEBAR_TOGGLE_KEY)}`} title={`${t.sidebar.collapse} · ${withMod(SIDEBAR_TOGGLE_KEY)}`} onClick={onCollapse}><NavIcon name="rail" /></button>
         </div>
-        <button type="button" className="sidebar-row" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}><NavIcon name="search" /><span className="sidebar-label">{t.sidebar.search}</span><kbd className="sidebar-kbd">⌘K</kbd></button>
+        <button type="button" className="sidebar-row" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}><NavIcon name="search" /><span className="sidebar-label">{t.sidebar.search}</span><Kbd keys="mod+k" className="sidebar-kbd" /></button>
         <button type="button" className={`sidebar-row${view === 'mine' ? ' on' : ''}`} aria-current={view === 'mine' ? 'page' : undefined} data-keys={goSaid(t, 'mine')} onClick={() => onView('mine')}><NavIcon name="mine" /><span className="sidebar-label">{labels.mine}</span>{waits}</button>
         <div className="sidebar-screens" role="group" aria-label={t.sidebar.screens}>
           {SCREENS.map((v) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} aria-label={labels[v]} data-tip={`${labels[v]} · ${goSaid(t, v)}`} onClick={() => onView(v)}><NavIcon name={v} /></button>)}

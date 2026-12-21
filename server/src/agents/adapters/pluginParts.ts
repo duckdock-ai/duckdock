@@ -17,6 +17,7 @@ const WHOLE = /\$ARGUMENTS(?![[\w])/g;
 const HAS_WHOLE = /\$ARGUMENTS(?![[\w])/;
 const CALLED = /^\/([\w.-]+(?::[\w.-]+)?)(?:[ \t]+(.*))?$/m;
 const WORD = /"([^"]*)"|'([^']*)'|(\S+)/g;
+const PATTERN_SPECIAL = /[.*+?^${}()|[\]\\/]/g;
 const COPIES = 'plugin-skills';
 const SKILL_MAX_BYTES = 262_144;
 
@@ -43,7 +44,7 @@ function withArguments(body: string, given: string, named: string[]): string {
   let used = false;
   let out = body.replace(INDEXED, (_, long: string | undefined, short: string | undefined) => { used = true; return words[Number(long ?? short)] ?? ''; });
   for (const [name, value] of byName) {
-    const placeholder = new RegExp(`\\$${name}(?!\\w)`, 'g');
+    const placeholder = new RegExp(`\\$${name.replace(PATTERN_SPECIAL, '\\$&')}(?!\\w)`, 'g');
     const replaced = out.replace(placeholder, value);
     if (replaced !== out) { used = true; out = replaced; }
   }
