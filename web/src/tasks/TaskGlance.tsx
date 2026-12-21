@@ -25,10 +25,12 @@ export function useGlance(task: Task): Glance[] {
   return places;
 }
 
-export function GlanceMore({ places, tab }: { places: Glance[]; tab: Glance['tab'] }) {
+export function useGlanceText(places: Glance[]): (tab: string) => string {
   const t = useT();
   const now = useAgo();
-  const place = places.find((one) => one.tab === tab);
-  const more = place ? moreOf(t, place, now) : '';
-  return more ? <span className="tab-more"><Text type="supporting" color="secondary" hasTabularNumbers>{more}</Text></span> : null;
+  return (tab) => { const place = places.find((one) => one.tab === tab); return place ? moreOf(t, place, now) : ''; };
+}
+
+export function GlanceMore({ text }: { text: string }) {
+  return text ? <span className="tab-more"><Text type="supporting" color="secondary" hasTabularNumbers>{text}</Text></span> : null;
 }
