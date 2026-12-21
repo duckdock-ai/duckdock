@@ -1275,6 +1275,8 @@ export interface Messages {
   repoDirty: string;
   operatorName: string;
   leftoverGone: string;
+  copyRemovedDone: (days: number) => string;
+  copyRemovedByPerson: (who: string, keptDays: number) => string;
   toolInputMissing: (tool: string, missing: string[], given: string[], schema: string) => string;
   undoNothing: string;
   undoAlready: string;

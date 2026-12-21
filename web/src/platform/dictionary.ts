@@ -925,6 +925,24 @@ export interface Dict {
     block: string;
     saved: string;
   };
+  copies: {
+    title: string;
+    hint: string;
+    days: string;
+    daysHint: string;
+    disk: string;
+    counting: string;
+    none: string;
+    used: (size: string, copies: number, finished: number, kept: number) => string;
+    clean: string;
+    cleanConfirm: (finished: number, kept: number) => string;
+    cleaned: (removed: number, size: string) => string;
+    saved: string;
+    keep: string;
+    keptHint: string;
+    keptNow: string;
+    turnOn: string;
+  };
   agentsStart: {
     title: string;
     toggle: string;

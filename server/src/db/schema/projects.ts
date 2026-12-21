@@ -1,5 +1,6 @@
 import { type AnySQLiteColumn, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { places } from './places.js';
+import { FIRST_COPY_DAYS } from '../../shapes/copies.shared.js';
 
 export type EnvironmentState = 'unknown' | 'up' | 'down' | 'updating' | 'failed';
 
@@ -18,6 +19,7 @@ export const projects = sqliteTable('projects', {
     statuses: text().notNull().default(''),
     notify: text().notNull().default(''),
     archive_days: integer().notNull().default(ARCHIVE_DAYS),
+    copy_days: integer().notNull().default(FIRST_COPY_DAYS),
     check_command: text().notNull().default(''),
     prepare_command: text().notNull().default(''),
     icon: text().notNull().default(''),
