@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
 import { Link } from '@astryxdesign/core/Link';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
@@ -94,7 +95,9 @@ export function LocalModels({ notify }: { notify: Notify }) {
     return () => { alive = false; };
   }, [notify]);
   const picked = catalog?.models.find((row) => row.recommended);
-  const others = catalog?.models.filter((row) => !row.recommended) ?? [];
+  const others = catalog?.models.filter((row) => !row.recommended && row.verdict !== 'none') ?? [];
+  const tooBig = catalog?.models.filter((row) => row.verdict === 'none') ?? [];
+  const [showBig, setShowBig] = useState(false);
   return (
     <div className="local-models">
       <Text type="label">{t.models.local.title}</Text>
@@ -108,6 +111,8 @@ export function LocalModels({ notify }: { notify: Notify }) {
       )}
       {catalog && (picked ? <ModelRow row={picked} machine={catalog.machine} /> : <NoPick catalog={catalog} />)}
       {catalog && others.map((row) => <ModelRow key={row.id} row={row} machine={catalog.machine} />)}
+      {catalog && tooBig.length > 0 && <span className="local-more"><Button variant="ghost" size="sm" label={showBig ? t.models.local.hideBigger : t.models.local.showBigger(tooBig.length)} aria-expanded={showBig} onClick={() => setShowBig(!showBig)} /></span>}
+      {catalog && showBig && tooBig.map((row) => <ModelRow key={row.id} row={row} machine={catalog.machine} />)}
     </div>
   );
 }

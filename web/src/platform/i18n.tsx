@@ -2140,6 +2140,8 @@ const en: Dict = {
       },
       facts: (size, window) => `${size} · ${window}`,
       licenseOpens: '(the licence opens in a new tab)',
+      showBigger: (count) => `${count} more ${pluralWord('en', count, { one: 'needs', other: 'need' })} a bigger computer`,
+      hideBigger: 'Hide the models that need a bigger computer',
       readLicense: 'Read the licence before commercial use.',
       size: (download) => `${download} download`,
       sizeLoaded: (memory, download) => `${memory} in memory, ${download} download`,
