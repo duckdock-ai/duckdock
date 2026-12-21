@@ -3284,6 +3284,8 @@ export interface Dict {
     upload: string;
     learningTitle: string;
     aboutTitle: string;
+    shadowed: string;
+    shadowedBy: (paths: string) => string;
     name: string;
     nameHint: string;
     description: string;

@@ -1873,6 +1873,7 @@ const en: Dict = {
     search: 'Find a skill', state: 'State', filters: { all: 'All', on: 'Enabled', off: 'Disabled' },
     create: 'Create a skill', createHint: 'The skill goes into the DuckDock library and is available in every project.', upload: 'Upload a folder',
     learningTitle: 'Learning', aboutTitle: 'About the skill',
+    shadowed: 'Same name elsewhere', shadowedBy: (paths) => `Also found at ${paths}. This copy is the one agents get: a project's skills come before the DuckDock library and your own, and .claude/skills comes before .agents/skills.`,
     name: 'Name', nameHint: 'Lowercase letters, digits and hyphens.', description: 'Description', descriptionHint: 'One sentence: when an agent should take this skill.',
     instructions: 'Instructions', instructionsHint: 'Markdown. What to do and in which order.',
     none: 'No skills yet', noneHint: 'Create a skill or upload a folder with SKILL.md at its root.', noMatch: 'No skills match your search and filter.', noDescription: 'No description',

@@ -25,6 +25,7 @@ export interface Skill {
   stale: boolean;
   archived: boolean;
   unmet: Unmet[];
+  shadowed: string[];
 }
 
 export interface Needs { bins: string[]; env: string[]; os: string[] }
@@ -50,7 +51,11 @@ const DESCRIPTION_LENGTH = 300;
 const SKILL_TEXT_LIMIT = 60_000;
 const FILE_LIST_LIMIT = 60;
 
-type Found = Omit<Skill, 'enabled' | 'pinned' | 'loaded' | 'lastLoaded' | 'stale' | 'archived'>;
+type Found = Omit<Skill, 'enabled' | 'pinned' | 'loaded' | 'lastLoaded' | 'stale' | 'archived' | 'shadowed'>;
+const CLAUDE_FOLDER = '.claude';
+const AGENTS_FOLDER = '.agents';
+const SKILLS_FOLDER = 'skills';
+const skillRoots = (base: string): string[] => [join(base, CLAUDE_FOLDER, SKILLS_FOLDER), join(base, AGENTS_FOLDER, SKILLS_FOLDER)];
 const STALE_AFTER_DAYS = 14;
 const ARCHIVE_AFTER_DAYS = 30;
 const OFF = 'skills_off';
@@ -120,13 +125,18 @@ const bundledSkillsDir = () => join(SERVER_FILES, 'skills');
 
 export function listSkills(repoPath?: string, now = Date.now()): (Skill & { idle: number })[] {
   const all = [
-    ...(repoPath ? read(join(repoPath, '.claude', 'skills'), 'project') : []),
+    ...(repoPath ? skillRoots(repoPath).flatMap((dir) => read(dir, 'project')) : []),
     ...read(dockSkillsDir(), 'dock'),
-    ...read(join(homedir(), '.claude', 'skills'), 'user'),
+    ...skillRoots(homedir()).flatMap((dir) => read(dir, 'user')),
     ...pluginSkills(),
     ...read(bundledSkillsDir(), 'bundled'),
   ];
-  const seen = new Set<string>();
+  const first = new Map<string, Found>();
+  const shadowed = new Map<string, string[]>();
+  for (const s of all) {
+    if (first.has(s.name)) shadowed.set(s.name, [...(shadowed.get(s.name) ?? []), s.path]);
+    else first.set(s.name, s);
+  }
   const off = skillsOff();
   const pinned = skillsPinned();
   const used = new Map(skillUsage().map((u) => [u.skill, u]));
@@ -135,9 +145,9 @@ export function listSkills(repoPath?: string, now = Date.now()): (Skill & { idle
   const told = (s: Found) => {
     const idle = s.learned ? idleDays(s, used.get(s.name), now) : 0;
     const enabled = !off.includes(s.name);
-    return { ...s, enabled, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && !kept.has(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
+    return { ...s, shadowed: shadowed.get(s.name) ?? [], enabled, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && !kept.has(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
   };
-  return all.filter((s) => (seen.has(s.name) ? false : (seen.add(s.name), true))).sort((a, b) => a.name.localeCompare(b.name)).map(told);
+  return [...first.values()].sort((a, b) => a.name.localeCompare(b.name)).map(told);
 }
 
 
