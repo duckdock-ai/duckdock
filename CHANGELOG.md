@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
+  DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
+  crash in that moment goes to the restart like any other.
 - **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
   into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
   Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask
