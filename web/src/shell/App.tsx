@@ -1,4 +1,4 @@
-import { StatusLine, WorkingDucks } from './StatusLine';
+import { Activity, StatusLine, WorkingDucks } from './StatusLine';
 import '../tasks/Release';
 import '../flows/Triggers';
 import '../flows/Webhooks';
@@ -54,7 +54,7 @@ import { viewLabels } from '../platform/viewLabels';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine } from './Mine';
-import { RailWaits, WaitingForYou } from './WaitingForYou';
+import { RailWaits } from './WaitingForYou';
 import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
@@ -83,6 +83,9 @@ import { PipelineEditor } from '../flows/PipelineEditor';
 import { CustomizePage, SettingsPage } from '../settings/Settings';
 import { ConfirmHost } from '../platform/confirm';
 import { TaskPanel } from '../tasks/TaskPanel';
+import { Rail, setupStamp } from './Rail';
+import { Sidebar, useSidebar, WhereAgentsRun } from './Sidebar';
+import { askNewTask } from '../platform/newTask';
 
 
 const TOAST_MS = 7000;
@@ -132,10 +135,6 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void, action?: ToastAction) => void;
-const RAIL_MENU_WIDTH = 240;
-const RAIL_VIEWS = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines', 'state', 'week', 'review', 'pulls', 'evals', 'customize'] as const;
-const RAIL_FIRST: readonly string[] = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines'];
-const RAIL_BREAK = 'memory';
 function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
@@ -301,6 +300,18 @@ function gateScreen({ session, unreachable, loaded, retry, onIn }: Gate): ReactN
   return loaded && session ? null : <BootScreen />;
 }
 
+interface ChatAt { project: string; conversation: string | null }
+function useChatPlace(project: Project | undefined, state: State | null, layout: Layout, setLayout: (next: Layout) => void, notify: Notify) {
+  const [at, setAt] = useState<ChatAt | null>(null);
+  const chatProject = (at && state?.projects.find((p) => p.id === at.project)) || project;
+  const open = (projectId: string, conversation: string | null) => {
+    const shown = () => { setAt({ project: projectId, conversation }); if (layout === 'panel') setLayout('split'); };
+    if (!conversation) { shown(); return; }
+    api(`/projects/${projectId}/conversations/${conversation}/open`, 'POST').then(shown).catch((e: Error) => notify(e.message));
+  };
+  return { chatProject, chatOn: { project: chatProject?.id ?? '', conversation: at?.conversation ?? null }, openConversation: open, resetChat: () => setAt(null) };
+}
+
 export function App() {
   const [route, go] = useRoute();
   const { view, modal, task: openTask } = route;
@@ -322,12 +333,23 @@ export function App() {
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
+  const [sidebarOpen, setSidebarOpen] = useSidebar();
+  const { chatProject, chatOn, openConversation, resetChat } = useChatPlace(project, state, layout, setLayout, notify);
   const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go(shownPlace(shown, project?.id)); }, notify, withPanel);
 
   const gate = gateScreen({ session, unreachable, loaded: state !== null, retry: reloadSession, onIn: () => { void reloadSession(); void load(); } });
   if (gate || !state || !session) return <I18nProvider>{gate}</I18nProvider>;
 
-  const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
+  const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); resetChat(); go({ project: id, task: null, modal: null }); };
+  const chatTasks = chatProject ? state.tasks.filter((x) => x.project_id === chatProject.id && !x.archived) : tasks;
+  const activity = project ? <><WhereAgentsRun state={state} /><Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify} /></> : null;
+  const sidebar = (bottom: ReactNode) => project && (
+    <Sidebar
+      state={state} project={project} view={view} me={me} chatOn={chatOn} counts={{ live: tasks.filter((x) => x.status === 'running').length }} waits={railWaits(project, tasks, me, notify)} bottom={bottom} notify={notify}
+      onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))} onProject={selectProject} onAddProject={() => setModal('project')}
+      onNewTask={() => { askNewTask(''); setView('board'); }} onConversation={openConversation} onTask={(id, task) => showTask(id, task)} onCollapse={() => setSidebarOpen(false)}
+    />
+  );
   const openMade = (id: string) => load().then(() => selectProject(id));
   const side = project ? layout : null;
   const chatOnly = side === 'chat';
@@ -351,12 +373,12 @@ export function App() {
           state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length }} layout={side} onLayout={setLayout}
           notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={openSettings}
           onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))}
-          waits={railWaits(project, tasks, me, notify)}
+          waits={railWaits(project, tasks, me, notify)} activity={activity} expanded={sidebarOpen} onExpand={setSidebarOpen} sidebar={sidebar}
         />}
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} notify={notify} />} across={chatOnly ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {chatProject && side && side !== 'panel' && <ChatColumn me={me} project={chatProject} state={state} tasks={chatTasks} onSettings={openSettings} notify={notify} across={chatOnly && !sidebarOpen ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={chatTasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={chatProject} state={state} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
-          <Panel across={across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
+          <Panel across={sidebarOpen ? null : across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
               <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { void reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
@@ -405,99 +427,6 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
       <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
       {notes}
     </div>
-  );
-}
-
-type RailCounts = Partial<Record<PanelView, number>>;
-
-function RailButton({ item, plugins, view, counts, waits, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; counts: RailCounts; waits: ReactNode; labels: Record<PanelView, string>; onView: (view: View) => void }) {
-  const t = useT();
-  const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
-  if (built) {
-    return (
-      <button className={view === built ? 'active' : ''} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} data-keys={goSaid(t, built)} onClick={() => onView(built)}>
-        <NavIcon name={built} />{built === 'mine' ? waits : !!counts[built] && <span className="bell-count">{counts[built]}</span>}
-      </button>
-    );
-  }
-  const shown = pluginView(item.view);
-  const title = viewTitle(plugins, shown);
-  const tab = tabOf(plugins, shown)?.tab;
-  const icon = tab?.icon;
-  const tag = tab ? tabTag(tab) : '';
-  const label = tag ? `${title} · ${tag}` : title;
-  return (
-    <button className={view === shown ? 'active' : ''} aria-current={view === shown ? 'page' : undefined} aria-label={label} onClick={() => onView(shown)}>
-      {isIconName(icon) ? <NavIcon name={icon} /> : <span className="rail-letter" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>}
-      {tag && <span className="rail-tag" aria-hidden="true">{tag}</span>}
-    </button>
-  );
-}
-
-
-function railGroups(items: NavItem[]): { first: NavItem[]; more: NavItem[] } {
-  const first: NavItem[] = [];
-  const more: NavItem[] = [];
-  let inFirst = true;
-  for (const item of items) {
-    if (!item.plugin) inFirst = RAIL_FIRST.includes(item.view);
-    (inFirst ? first : more).push(item);
-  }
-  return { first, more };
-}
-
-function RailMore({ items, plugins, view, labels, onView }: { items: NavItem[]; plugins: PluginShown[]; view: View; labels: Record<PanelView, string>; onView: (view: View) => void }) {
-  const t = useT();
-  if (!items.length) return null;
-  const viewOf = (item: NavItem): View => RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view) ?? pluginView(item.view);
-  const here = items.some((item) => viewOf(item) === view);
-  const options = items.map((item) => {
-    const shown = viewOf(item);
-    const built = PANEL_VIEWS.find((one) => one === shown);
-    const icon = built ?? tabOf(plugins, pluginView(item.view))?.tab.icon;
-    const keys = built ? goKeysOf(built) : undefined;
-    return { label: built ? labels[built] : viewTitle(plugins, pluginView(item.view)), ...(isIconName(icon) ? { icon: <NavIcon name={icon} /> } : {}), ...(keys ? { endContent: <Kbd keys={keys} /> } : {}), onClick: () => onView(shown) };
-  });
-  return (
-    <DropdownMenu
-      items={options} placement="end" alignment="start" menuWidth={RAIL_MENU_WIDTH}
-      renderTrigger={(trigger) => <button {...trigger} type="button" className={here ? 'active' : ''} aria-label={t.app.railMore}><NavIcon name="more" /></button>}
-    />
-  );
-}
-
-interface RailProps {
-  state: State; project: Project | undefined; view: View; counts: RailCounts;
-   layout: Layout | null; onLayout: (next: Layout) => void;
-  notices: Notice[]; waitingPeople: number; waits: ReactNode;
-  onView: (view: View) => void; onSettings: (section: Place) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
-}
-function Rail({ state, project, view, counts, layout, onLayout, notices, waitingPeople, waits, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
-  const t = useT();
-  const labels = viewLabels(t);
-  const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
-  const setupOpen = useSetupOpen(setupStamp(state));
-  const groups = railGroups(railItems(RAIL_VIEWS, state.plugins ?? []));
-  useGoKeys((target) => (target === 'settings' ? onSettings(SETTINGS_HOME) : onView(target)));
-  return (
-    <nav className="rail" aria-label={t.app.navAria}>
-      {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
-      {groups.first.map((item) => <Fragment key={item.view}>{item.view === RAIL_BREAK && <span className="rail-rule" aria-hidden="true" />}<RailButton item={item} plugins={state.plugins ?? []} view={view} counts={counts} waits={waits} labels={labels} onView={onView} /></Fragment>)}
-      <RailMore items={groups.more} plugins={state.plugins ?? []} view={view} labels={labels} onView={onView} />
-      <PluginSlot name="rail" />
-      <span className="spacer" />
-      {layout && (
-        <button className={layout !== 'panel' ? 'active' : ''} aria-pressed={layout !== 'panel'} aria-label={t.chat.tab} onClick={() => onLayout(layout === 'split' ? 'panel' : 'split')}><NavIcon name="chat" /></button>
-      )}
-      <UpdateEntry />
-      <ThemeButton />
-      <NoticeBell notices={notices} state={state} onOpen={onNotice} />
-      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} data-keys={goSaid(t, 'settings')} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : setupOpen ? 'general' : SETTINGS_HOME)}>
-        <NavIcon name="settings" />{brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
-        {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
-        {!brokenConnection && !waitingPeople && setupOpen > 0 && <span className="rail-flag"><StatusDot variant="warning" label={t.setup.notReady(setupOpen)} /></span>}
-      </button>
-    </nav>
   );
 }
 
@@ -552,7 +481,6 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   );
 }
 
-const setupStamp = (state: State) => `${state.projects.length}:${state.connections.map((c) => `${c.id}${c.ok}`).join()}`;
 
 interface WorkProps {
    before: ReactNode; board: boolean; project: Project; tasks: Task[]; state: State; openTask: string | null; me: string | null;

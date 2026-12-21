@@ -18,7 +18,7 @@ import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolv
 import { CommandError, personOf, run } from '../platform/command.js';
 import { taskTalk, taskThread } from '../chat/taskThread.js';
 import { conversationShown } from '../chat/chatShown.js';
-import { currentConversation, listConversations } from '../db.js';
+import { currentConversation, listConversations, listProjects } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
@@ -52,6 +52,14 @@ export function chatRoutes(app: Hono<Env>): void {
     const person = signedBy(personOf(c.get('actor')));
     const open = currentConversation(c.req.param('id'), person);
     return c.json({ current: open.id, busy: chatBusy(open.id), list: listConversations(c.req.param('id'), person, c.req.query('q') ?? '').map(({ session_id: _s, ...x }) => ({ ...x, mine: x.person_id === person, context: contextOf({ ...x, session_id: _s }) })) });
+  });
+  app.get('/api/conversations/recent', (c) => {
+    const person = signedBy(personOf(c.get('actor')));
+    const recent = listProjects().flatMap((project) => {
+      const open = currentConversation(project.id, person).id;
+      return listConversations(project.id, person).filter((x) => !x.task_id && !x.archived && (x.messages > 0 || x.id === open)).map((x) => ({ id: x.id, project_id: project.id, title: x.title, updated: x.updated, messages: x.messages, mine: x.person_id === person, shared: x.shared, current: x.id === open, busy: chatBusy(x.id) }));
+    });
+    return c.json(recent.sort((a, b) => b.updated - a.updated));
   });
   app.post('/api/projects/:id/conversations/:cid/open', (c) => command(c, conversationOpen, { project_id: c.req.param('id'), id: c.req.param('cid') }));
   app.post('/api/conversations/:cid/remember', (c) => command(c, conversationRemember, { id: c.req.param('cid') }));
