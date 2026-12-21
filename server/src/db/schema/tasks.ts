@@ -52,6 +52,7 @@ export const tasks = sqliteTable('tasks', {
     kind: text().$type<TaskKind>().notNull().default('task'),
     parent_id: text().references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
     criteria: text().notNull().default('[]'),
+    brief: text().notNull().default('{}'),
     report: text().notNull().default('{}'),
     run_id: text(),
     needs: text().notNull().default('[]'),

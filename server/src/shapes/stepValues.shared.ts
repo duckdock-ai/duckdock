@@ -1,7 +1,8 @@
 export const TASK_PROJECT = 'task.project';
 export const LENT_VALUES = ['task.step', 'task.delivers', 'gate.state', 'task.score', 'task.score.returns', 'task.score.cost'] as const;
 export type LentValue = (typeof LENT_VALUES)[number];
-export const TASK_VALUES = ['task.id', 'task.title', 'task.description', 'task.branch', TASK_PROJECT, 'task.status', 'task.criteria', ...LENT_VALUES, 'report', 'previous'] as const;
+export const BRIEF_VALUES = ['task.objective', 'task.deliver', 'task.scope', 'task.check'] as const;
+export const TASK_VALUES = ['task.id', 'task.title', 'task.description', ...BRIEF_VALUES, 'task.branch', TASK_PROJECT, 'task.status', 'task.criteria', ...LENT_VALUES, 'report', 'previous'] as const;
 export const HAS_VALUE = 'task.has';
 export const SAME_FAILURES_VALUE = 'task.same_failures';
 export const DEFAULT_FAILURE_MINUTES = 60;

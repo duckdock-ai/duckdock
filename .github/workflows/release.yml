@@ -168,6 +168,12 @@ jobs:
         with:
           name: sbom
           path: ${{ runner.temp }}/packages
+      - name: Add the source the command-line install takes, stamped with the release version
+        env:
+          VERSION: ${{ needs.intake.outputs.version }}
+        run: |
+          bun scripts/version.ts stamp "$VERSION" --apply
+          bun scripts/source-bundle.ts "$RUNNER_TEMP/packages"
       - name: Write the checksums of every file
         working-directory: ${{ runner.temp }}/packages
         run: |

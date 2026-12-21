@@ -94,15 +94,16 @@ Both switches are settings of the server: <Setting>desktop_update_check</Setting
 
 ## A server installed from the command line
 
-A DuckDock installed with `install.sh` has no update button. <Label>Settings › General</Label> shows
+A DuckDock installed with `install.sh` or `install.ps1` has no update button. <Label>Settings › General</Label> shows
 <Label>How to update</Label> with the command to run on the machine DuckDock runs on:
 
 ```sh
 duckdock update
 ```
 
-It takes the newest stable version (`vX.Y.Z`), never a candidate or a canary, installs dependencies, builds
-the interface and restarts the service. `duckdock update --dry-run` says what it would do. See
+It takes the newest stable version (`vX.Y.Z`), never a candidate or a canary, checks the download against
+the release's `SHA256SUMS`, installs it next to the running version with its dependencies and interface,
+switches to it and restarts the service. `duckdock update --dry-run` says what it would do. See
 [`duckdock update`](../reference/cli.md#update).
 
 ## Before you update

@@ -227,7 +227,7 @@ app.post('/api/pipelines/:id/versions/:version/restore', (c) => command(c, pipel
 app.post('/api/tasks', async (c) => {
   const b = await body(c);
   try {
-    return c.json(run(taskCreate, { project_id: b.project_id, title: b.title, description: b.description, pipeline: b.pipeline_id, agent_id: b.agent_id, skills: skillNames(b.skills), ...(Array.isArray(b.pages) ? { pages: b.pages } : {}), ...(b.props && typeof b.props === 'object' ? { props: b.props } : {}), ...(b.kind ? { kind: b.kind } : {}), ...(b.parent_id ? { parent_id: b.parent_id } : {}), ...(b.inputs && typeof b.inputs === 'object' ? { inputs: b.inputs } : {}) }, c.get('actor')));
+    return c.json(run(taskCreate, { project_id: b.project_id, title: b.title, description: b.description, pipeline: b.pipeline_id, agent_id: b.agent_id, skills: skillNames(b.skills), ...(Array.isArray(b.pages) ? { pages: b.pages } : {}), ...(b.props && typeof b.props === 'object' ? { props: b.props } : {}), ...(b.kind ? { kind: b.kind } : {}), ...(b.parent_id ? { parent_id: b.parent_id } : {}), ...(b.inputs && typeof b.inputs === 'object' ? { inputs: b.inputs } : {}), ...(b.brief && typeof b.brief === 'object' ? { brief: b.brief } : {}) }, c.get('actor')));
   } catch (e) {
     if (e instanceof CommandError) return c.json({ error: e.code === 'invalid' ? m().taskNeedsProjectAndTitle : e.message }, e.code === 'not_found' ? HTTP.notFound : HTTP.invalid);
     throw e;
@@ -236,7 +236,7 @@ app.post('/api/tasks', async (c) => {
 app.patch('/api/tasks/:id', async (c) => {
   const b = await body(c);
   const pick = (k: string) => (typeof b[k] === 'string' ? { [k]: b[k] } : {});
-  return command(c, taskUpdate, { id: c.req.param('id'), ...pick('title'), ...pick('description'), ...pick('pipeline_id'), ...(typeof b.pipeline_id === 'string' ? {} : pick('agent_id')), ...(b.status ? { status: String(b.status) } : {}), ...(b.skills !== undefined ? { skills: skillNames(b.skills) } : {}), ...(Array.isArray(b.pages) ? { pages: b.pages } : {}), ...(b.props && typeof b.props === 'object' ? { props: b.props } : {}), ...(Array.isArray(b.needs) ? { needs: b.needs } : {}), ...(Array.isArray(b.criteria) ? { criteria: b.criteria } : {}), ...(b.parent_id !== undefined ? { parent_id: b.parent_id } : {}) });
+  return command(c, taskUpdate, { id: c.req.param('id'), ...pick('title'), ...pick('description'), ...pick('pipeline_id'), ...(typeof b.pipeline_id === 'string' ? {} : pick('agent_id')), ...(b.status ? { status: String(b.status) } : {}), ...(b.skills !== undefined ? { skills: skillNames(b.skills) } : {}), ...(Array.isArray(b.pages) ? { pages: b.pages } : {}), ...(b.props && typeof b.props === 'object' ? { props: b.props } : {}), ...(Array.isArray(b.needs) ? { needs: b.needs } : {}), ...(Array.isArray(b.criteria) ? { criteria: b.criteria } : {}), ...(b.parent_id !== undefined ? { parent_id: b.parent_id } : {}), ...(b.brief && typeof b.brief === 'object' ? { brief: b.brief } : {}) });
 });
 app.delete('/api/tasks/:id', (c) => command(c, taskDelete, { id: c.req.param('id') }));
 app.get('/api/tasks/:id/runs', (c) => (getTask(c.req.param('id')) ? c.json(taskRuns(c.req.param('id'))) : c.json({ error: m().taskNotFound }, HTTP.notFound)));

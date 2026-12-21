@@ -2534,6 +2534,7 @@ export interface Dict {
     epicAddHint: string;
     epicDone: (done: number, all: number) => string;
     epicInProject: (project: string, done: number, all: number) => string;
+    brief: { title: string; objective: string; deliver: string; scope: string; check: string; edit: string; hints: { objective: string; deliver: string; scope: string; check: string } };
     propCriteria: string;
     criterionAdd: string;
     criterionHint: string;
