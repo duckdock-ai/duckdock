@@ -7,7 +7,7 @@ export const SERVICE_ANSWER_TOKENS = 16_000;
 export interface Asked { system: string; prompt: string; images?: Picture[]; model?: string | undefined; connectionId?: string | null }
 export interface Answered { text: string; spent: Billed }
 export interface ListedModel { id: string; name: string }
-export type Reached = Pick<Connection, 'auth' | 'secret' | 'base_url'>;
+export type Reached = Pick<Connection, 'auth' | 'secret' | 'base_url'> & Partial<Pick<Connection, 'properties'>>;
 export interface DirectApi {
   reaches: (connection: Reached) => boolean;
   listed: (connection: Reached) => Promise<ListedModel[]>;
@@ -21,7 +21,7 @@ interface SdkParts<Client> {
   clientOf: (connection: Reached) => Client | null;
   listed: (client: Client) => Promise<ListedModel[]>;
   ask: (client: Client, asked: Asked, model: string) => Promise<Answered>;
-  port: (client: Client) => ModelPort;
+  port: (client: Client, connection: Reached) => ModelPort;
   searches?: (connection: Reached) => boolean;
   search?: (client: Client, query: string, model: string, signal: AbortSignal) => Promise<Searched>;
 }
@@ -36,7 +36,7 @@ export function sdkApi<Client>({ clientOf, listed, ask, port, searches, search }
     reaches: (connection) => clientOf(connection) !== null,
     listed: (connection) => listed(reached(connection)),
     ask: (connection, asked, model) => ask(reached(connection), asked, model),
-    port: (connection) => port(reached(connection)),
+    port: (connection) => port(reached(connection), connection),
     searches: (connection) => !!search && clientOf(connection) !== null && (searches?.(connection) ?? true),
     search: async (connection, query, model, signal) => {
       if (!search) throw new Error('this connection has no web search');

@@ -1275,6 +1275,8 @@ export interface Messages {
   toolServerNeedsAuth: string;
   toolServerFields: string;
   connectionNotFound: string;
+  connectionNoProperties: string;
+  connectionNoModel: (model: string) => string;
   localNoSpace: (needed: string, free: string) => string;
   localDamaged: string;
   localNetwork: (host: string, tries: number) => string;
@@ -1290,6 +1292,11 @@ export interface Messages {
   localJobNotPaused: string;
   localModelBusy: string;
   localNoEngineChoice: string;
+  localNoEngine: string;
+  localNoRecommendation: string;
+  localNoModels: string;
+  localNotRunning: string;
+  localWindowNotOnLadder: (steps: string) => string;
   vectorsNeedOpenAiApi: string;
   vectorsNeedModel: string;
   vectorsCheckFailed: (why: string) => string;

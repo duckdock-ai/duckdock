@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, statfs, writeFile, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -237,9 +236,19 @@ async function fetchWhole(transfer: Transfer, run: DownloadRun): Promise<void> {
   } finally { await handle.close(); }
 }
 
+export const HASH_CHUNK_BYTES = 4_194_304;
 export async function sha256Of(path: string): Promise<string> {
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  const handle = await open(path, 'r');
+  const buffer = Buffer.allocUnsafe(HASH_CHUNK_BYTES);
+  try {
+    for (let at = 0; ;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, at);
+      if (!bytesRead) break;
+      hash.update(buffer.subarray(0, bytesRead));
+      at += bytesRead;
+    }
+  } finally { await handle.close(); }
   return hash.digest('hex');
 }
 
