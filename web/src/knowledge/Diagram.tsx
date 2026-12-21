@@ -122,9 +122,16 @@ function OpenReadable({ on, links }: { on: boolean; links: { from: string; to: s
     if (Math.min(width / Math.max(all.width, 1), height / Math.max(all.height, 1)) * FIT_SHARE >= READABLE) { void flow.fitView(FIT); return; }
     const degree = new Map<string, number>();
     for (const link of links) for (const end of [link.from, link.to]) degree.set(end, (degree.get(end) ?? 0) + 1);
-    const focus = flow.getNodes().filter((node) => node.type !== FRAME).sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))[0];
-    const box = flow.getNodesBounds(focus ? [focus] : flow.getNodes());
-    void flow.setCenter(box.x + box.width / HALF, box.y + box.height / HALF, { zoom: READABLE });
+    const items = flow.getNodes().filter((node) => node.type !== FRAME);
+    const focus = [...items].sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))[0];
+    if (!focus) return;
+    const near = links.flatMap((link) => (link.from === focus.id ? [link.to] : link.to === focus.id ? [link.from] : []));
+    const shown = [focus];
+    for (const node of items.filter((one) => near.includes(one.id)).sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))) {
+      const box = flow.getNodesBounds([...shown, node]);
+      if (Math.min(width / Math.max(box.width, 1), height / Math.max(box.height, 1)) * FIT_SHARE >= READABLE) shown.push(node);
+    }
+    void flow.fitView({ ...FIT, nodes: shown.map((node) => ({ id: node.id })), minZoom: READABLE });
   }, [on, ready, width, height, flow, links]);
   return null;
 }

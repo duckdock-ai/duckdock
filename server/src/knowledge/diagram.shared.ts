@@ -6,7 +6,12 @@ export const SHAPES = ['box', 'round', 'ellipse', 'diamond', 'hexagon', 'slant',
 export type Shape = (typeof SHAPES)[number];
 export const PLAIN_SHAPE: Shape = 'box';
 export interface DiagramItem { id: string; kind: ItemKind; title: string; tone?: Tone; shape?: Shape; group?: string }
-export interface DiagramLink { from: string; to: string; label: string; tone?: Tone }
+const THIN = 1;
+const MIDDLING = 2;
+const THICK = 3;
+export const WEIGHTS = [THIN, MIDDLING, THICK] as const;
+export type Weight = (typeof WEIGHTS)[number];
+export interface DiagramLink { from: string; to: string; label: string; tone?: Tone; weight?: Weight }
 export interface DiagramMark { n: number; items: string[]; text: string }
 export type DiagramKeys = Partial<Record<Tone, string>>;
 export interface Diagram { items: DiagramItem[]; links: DiagramLink[]; marks: DiagramMark[]; keys: DiagramKeys }
@@ -15,7 +20,7 @@ export type DiagramOp =
   | { op: 'add'; kind: ItemKind; title?: string | undefined; id?: string | undefined; tone?: Tone | undefined; shape?: Shape | undefined; group?: string | undefined }
   | { op: 'change'; id: string; title?: string | undefined; tone?: Tone | null | undefined; shape?: Shape | null | undefined; group?: string | null | undefined }
   | { op: 'remove'; id: string }
-  | { op: 'link'; from: string; to: string; label?: string | undefined; tone?: Tone | null | undefined }
+  | { op: 'link'; from: string; to: string; label?: string | undefined; tone?: Tone | null | undefined; weight?: Weight | null | undefined }
   | { op: 'unlink'; from: string; to: string }
   | { op: 'mark'; n: number; text?: string | undefined; items?: string[] | undefined }
   | { op: 'unmark'; n: number }
@@ -49,6 +54,7 @@ const LINK_LINE = /^link (\S+) -> (\S+?)(?:: (.*))?$/;
 const MARK_LINE = /^mark (\d+) \[([^\]]*)\]: (.*)$/;
 const KEY_LINE = /^key \{([a-z]+)\}: (.*)$/;
 const TONE_MARK = /\s*\{([a-z]+)\}$/;
+const WEIGHT_MARK = /\s*\^(\d)$/;
 
 const isTone = (word: string | undefined): word is Tone => TONES.some((t) => t === word);
 const SHAPE_MARK = /\s*<([a-z]+)>$/;
@@ -83,8 +89,10 @@ function linkOf(line: string): DiagramLink | undefined {
   const from = found?.[1];
   const to = found?.[2];
   if (!from || !to) return undefined;
-  const { text, tone } = toned(found?.[3] ?? '');
-  return { from, to, label: text, ...(tone ? { tone } : {}) };
+  const tail = found?.[3] ?? '';
+  const weight = WEIGHTS.find((one) => String(one) === WEIGHT_MARK.exec(tail)?.[1]);
+  const { text, tone } = toned(tail.replace(WEIGHT_MARK, ''));
+  return { from, to, label: text, ...(tone ? { tone } : {}), ...(weight ? { weight } : {}) };
 }
 
 function markOf(line: string): DiagramMark | undefined {
@@ -126,7 +134,10 @@ export function printDiagram(diagram: Diagram): string {
     }
   };
   under(undefined, '');
-  for (const l of diagram.links) lines.push(`link ${l.from} -> ${l.to}${l.label ? `: ${l.label}` : ''}${suffix(l.tone)}`);
+  for (const l of diagram.links) {
+    const tail = `${l.label}${suffix(l.tone)}${l.weight ? ` ^${l.weight}` : ''}`.trim();
+    lines.push(`link ${l.from} -> ${l.to}${tail ? `: ${tail}` : ''}`);
+  }
   for (const k of [...diagram.marks].sort((a, b) => a.n - b.n)) lines.push(`mark ${k.n} [${k.items.join(', ')}]: ${k.text}`);
   for (const tone of TONES) { const text = diagram.keys[tone]; if (text) lines.push(`key {${tone}}: ${text}`); }
   return lines.join('\n');
@@ -199,7 +210,8 @@ function linked(diagram: Diagram, op: Extract<DiagramOp, { op: 'link' }>): Diagr
   const old = diagram.links.find((l) => l.from === op.from && l.to === op.to);
   if (!old && diagram.links.length >= MAX_LINKS) throw new DiagramRefusal({ kind: 'full', limit: MAX_LINKS });
   const tone = op.tone === undefined ? old?.tone : op.tone ?? undefined;
-  const next: DiagramLink = { from: op.from, to: op.to, label: op.label === undefined ? old?.label ?? '' : oneLine(op.label), ...(tone ? { tone } : {}) };
+  const weight = op.weight === undefined ? old?.weight : op.weight ?? undefined;
+  const next: DiagramLink = { from: op.from, to: op.to, label: op.label === undefined ? old?.label ?? '' : oneLine(op.label), ...(tone ? { tone } : {}), ...(weight ? { weight } : {}) };
   return { ...diagram, links: old ? diagram.links.map((l) => (l === old ? next : l)) : [...diagram.links, next] };
 }
 

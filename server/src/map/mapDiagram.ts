@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import type { MapNodeRow } from '../db.js';
-import { applyOps, EMPTY_DIAGRAM, TONES, type Diagram, type DiagramOp, type Tone } from '../knowledge/diagram.shared.js';
+import { applyOps, EMPTY_DIAGRAM, TONES, type Diagram, type DiagramOp, type Tone, type Weight } from '../knowledge/diagram.shared.js';
 import { areaTitle, WHOLE, type AreaWords } from '../models/codeMap.shared.js';
 import type { MapIndex } from './mapIndex.js';
 import { TEST_PLACE } from './mapSearch.js';
@@ -19,6 +19,11 @@ const FLOW_EDGE = 'calls';
 const DRAWN_EDGES = new Set(['calls', 'imports', 'inherits', 'implements']);
 const OUTSIDE: Tone = 'purple';
 const NOTE_ID = 'about';
+const HEAVY_SHARE = 0.5;
+const MIDDLE_SHARE = 0.15;
+const HEAVY: Weight = 3;
+const MIDDLE: Weight = 2;
+const LIGHT: Weight = 1;
 
 export const slugOf = (id: string, letter: string): string => `${letter}${createHash('sha1').update(id).digest('hex').slice(0, SLUG_CHARS)}`;
 const toneOf = (at: number): Tone => TONES[at % TONES.length] ?? 'blue';
@@ -28,10 +33,13 @@ const groupOf = (area: string) => area.slice(0, Math.max(area.lastIndexOf('/'), 
 
 export interface DiagramWords { area: AreaWords; note: string; uses: (n: number) => string; outside: string }
 
+const weightOf = (count: number, strongest: number): Weight => (count >= strongest * HEAVY_SHARE ? HEAVY : count >= strongest * MIDDLE_SHARE ? MIDDLE : LIGHT);
 function linkOps(counts: Map<string, number>, slug: (id: string) => string, words: DiagramWords): DiagramOp[] {
-  return [...counts].sort(([, a], [, b]) => b - a).slice(0, MAX_LINKS).map(([key, count]) => {
+  const kept = [...counts].sort(([, a], [, b]) => b - a).slice(0, MAX_LINKS);
+  const strongest = kept[0]?.[1] ?? 1;
+  return kept.map(([key, count]) => {
     const [from = '', to = ''] = key.split('\n');
-    return { op: 'link' as const, from: slug(from), to: slug(to), label: words.uses(count) };
+    return { op: 'link' as const, from: slug(from), to: slug(to), label: words.uses(count), weight: weightOf(count, strongest) };
   });
 }
 
