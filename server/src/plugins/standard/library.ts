@@ -15,8 +15,13 @@ import { open, seal } from '../../agents/connections.js';
 import { checkedValues } from '../../platform/fieldCheck.js';
 import { fieldsOf } from '../../platform/fields.shared.js';
 import { runPartsOf, type RunParts } from './runParts.js';
+import { namespaced } from '../../agents/adapters/pluginParts.js';
 import { describedOf, type Described } from '../described.js';
 import { textOf } from '../../platform/jsonish.shared.js';
+import { reachOf, type PartReach } from './reach.js';
+import { buildNeedOf, type BuildNeed } from './prepare.js';
+import { runShell } from '../../platform/shell.js';
+import { decide } from '../../flows/permissions.js';
 import { gitUrl, readMarketplace, type Entry, type Marketplace } from './marketplace.js';
 
 const HOME = () => join(DUCKDOCK_HOME, 'standard-plugins');
@@ -163,12 +168,12 @@ const entryOf = (read: Marketplace, plugin: string): Entry => {
   return entry;
 };
 
-export interface Shown extends Contents { dialect: Dialect; runsCode: boolean; settingsSchema: Record<string, unknown> | null; described: Described }
+export interface Shown extends Contents { dialect: Dialect; runsCode: boolean; settingsSchema: Record<string, unknown> | null; described: Described; reach: PartReach[]; build: BuildNeed | null }
 function shownOf(folder: string, entry: Entry): Shown {
   const found = findManifest(folder);
   const manifest = found.manifest ?? entry.manifest;
   const contents = contentsOf(folder, { dialect: found.dialect, manifest }, entry.name);
-  return { ...contents, dialect: found.dialect, described: describedOf(found.manifest, entry.manifest), settingsSchema: settingsSchemaOf({ dialect: found.dialect, manifest }), runsCode: contents.hooks.length > 0 || contents.mcp.some((one) => one.kind === 'stdio') || contents.bin };
+  return { ...contents, dialect: found.dialect, described: describedOf(found.manifest, entry.manifest), settingsSchema: settingsSchemaOf({ dialect: found.dialect, manifest }), reach: reachOf(contents), build: buildNeedOf(folder), runsCode: contents.hooks.length > 0 || contents.mcp.some((one) => one.kind === 'stdio') || contents.bin };
 }
 
 function offerFolderManifest(read: Marketplace | null, entry: Entry): Record<string, unknown> | null {
@@ -297,6 +302,34 @@ export const standardDisable = turned('standard.disable', 'Turn an installed plu
   return { ...one, projects: left, enabled: left.length > 0 };
 });
 
+const PREPARE_STEP_MS = 600_000;
+const PREPARE_OUTPUT_CHARS = 20_000;
+const NO_SCOPE = { project: '', person: '', step: '', agent: '', task: '', session: '' };
+
+export const standardPrepare = define({
+  name: 'standard.prepare',
+  effect: 'write',
+  lead: 'ask',
+  description: "Run a plugin's own install and build in its folder when it needs them (node_modules or its build output missing, as standard.list says under build): the package manager's install, then its build. It runs the plugin's code and reaches the network, so it runs only after the person agrees. The permission rules for commands apply; the answer has each command with its output.",
+  input: z.object({ id: z.string().min(1), project_id: z.string().optional() }),
+  run: async ({ id, project_id }, actor) => {
+    manage(actor);
+    const one = installedOne(id);
+    const need = buildNeedOf(one.path);
+    if (!need) return { id, ok: true, steps: [] };
+    const refused = need.steps.find((step) => decide({ kind: 'command', subject: step, where: { folder: one.path, boxed: false }, scoped: { ...NO_SCOPE, project: project_id ?? '' } }).effect === 'deny');
+    if (refused) throw new CommandError('forbidden', m().standardPrepareDenied(refused));
+    const steps: { command: string; ok: boolean; output: string }[] = [];
+    for (const command of need.steps) {
+      const ran = await runShell(command, { cwd: one.path, timeoutMs: PREPARE_STEP_MS, tail: PREPARE_OUTPUT_CHARS });
+      steps.push({ command, ...ran });
+      if (!ran.ok) break;
+    }
+    announce({ type: 'state' });
+    return { id, ok: steps.every((step) => step.ok) && buildNeedOf(one.path) === null, steps };
+  },
+});
+
 export const standardRemove = define({
   name: 'standard.remove',
   effect: 'destructive',
@@ -315,15 +348,15 @@ export const standardRemove = define({
 const enabledFor = (projectId: string, trying: string[] = []): Installed[] => installedPlugins().filter((one) => (trying.includes(one.id) || (one.enabled && (one.projects === ALL || one.projects.includes(projectId)))) && existsSync(one.path));
 export const enabledPluginPaths = (projectId: string, trying: string[] = []): string[] => enabledFor(projectId, trying).map((one) => one.path);
 const LOCAL_PLUGIN = 'inline';
-export function pluginRunParts(projectId: string): RunParts {
-  const parts = enabledFor(projectId).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
-  return { skills: parts.flatMap((part) => part.skills), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
+export function pluginRunParts(projectId: string, trying: string[] = []): RunParts {
+  const parts = enabledFor(projectId, trying).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
+  return { skills: parts.flatMap((part) => part.skills), commands: parts.flatMap((part) => part.commands), agents: parts.flatMap((part) => part.agents), hooks: parts.flatMap((part) => part.hooks), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
 }
 
 export function pluginConfigsFor(projectId: string, trying: string[] = []): Record<string, { options: Record<string, unknown> }> {
   return Object.fromEntries(enabledFor(projectId, trying).filter((one) => Object.keys(one.settings).length || one.secrets).map((one) => [`${one.name}@${LOCAL_PLUGIN}`, { options: { ...one.settings, ...secretsOf(one.secrets) } }]));
 }
 
-const pluginAgentNames = (projectId: string): string[] => enabledFor(projectId).flatMap((one) => shownOf(one.path, placeholderEntry(one)).agents.map((agent) => `${one.name}:${agent.name}`));
+const pluginAgentNames = (projectId: string): string[] => pluginRunParts(projectId).agents.map(namespaced);
 addPluginAgentSource(pluginAgentNames);
 addRunPartSource((projectId) => ({ plugins: enabledPluginPaths(projectId), pluginConfigs: pluginConfigsFor(projectId), pluginParts: pluginRunParts(projectId) }));

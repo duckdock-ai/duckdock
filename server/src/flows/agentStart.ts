@@ -129,7 +129,7 @@ function startedLine(run: AgentRun, agent: string, runtime: string, branch: stri
 const roleBrief = (isReview: boolean): string[] => (isReview ? [m().memoryReaderBrief, m().reviewTools] : [m().memoryBrief, m().diagramBrief, m().workTools]);
 export const runSystemPrompt = (agentPrompt: string, isReview: boolean, contract: StepContract, readOnly: boolean): string => [agentPrompt, readOnly ? m().readOnlyBrief : '', ...roleBrief(isReview), contractBrief(contract), proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
 
-const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, string>) => isolationFor(run, env.DUCKDOCK_HOME ?? tmpdir(), runtime.sessionFiles?.(run.worktree, env) ?? []);
+const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, string>) => isolationFor(run, env.DUCKDOCK_HOME ?? tmpdir(), [...(runtime.sessionFiles?.(run.worktree, env) ?? []), ...(extensionRunParts(run.task.project_id).plugins ?? [])]);
 
 function inboxOf(run: AgentRun, runtime: AgentRuntime): Pick<RunSpec, 'inbox'> {
   if (!runtime.steers) return {};

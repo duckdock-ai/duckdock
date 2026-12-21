@@ -258,3 +258,22 @@ test('each model that fits carries its expected speed, and a model in RAM is nev
   const spilled = localCatalog(facts({ ram_total_bytes: HOST_RAM_GIB * GIB, gpus: [{ vendor: 'nvidia', name: 'A card', memory_bytes: SMALL_CARD_GIB * GIB, free_bytes: null }] }));
   for (const row of spilled.models.filter((one) => one.verdict === 'ram')) expect(row.speed).not.toBe('fast');
 });
+
+test('the catalog lists every model that fits first, fast before slow and then by quality, and the ones that do not fit after them', async () => {
+  const { LOCAL_CATALOG } = await import('../src/local/catalog.js');
+  const { SPEEDS } = await import('../src/local/local.shared.js');
+  const quality = new Map(LOCAL_CATALOG.map((entry) => [entry.id, entry.quality]));
+  const rows = localCatalog(facts({ system: 'darwin', arch: 'arm64', ram_total_bytes: M2_MAX_RAM, gpus: [{ vendor: 'apple', name: 'Apple M2 Max', memory_bytes: null, free_bytes: null }] })).models;
+  const firstTooBig = rows.findIndex((row) => row.verdict === 'none');
+  expect(firstTooBig).toBeGreaterThan(0);
+  expect(rows.slice(firstTooBig).every((row) => row.verdict === 'none')).toBe(true);
+  const fitting = rows.slice(0, firstTooBig);
+  const rank = (row: (typeof rows)[number]) => [SPEEDS.indexOf(row.speed), -(quality.get(row.id) ?? 0)];
+  for (let n = 1; n < fitting.length; n++) {
+    const [before, after] = [fitting[n - 1], fitting[n]];
+    if (!before || !after) continue;
+    const [speedBefore = 0, qualityBefore = 0] = rank(before);
+    const [speedAfter = 0, qualityAfter = 0] = rank(after);
+    expect(speedBefore < speedAfter || (speedBefore === speedAfter && qualityBefore <= qualityAfter)).toBe(true);
+  }
+});
