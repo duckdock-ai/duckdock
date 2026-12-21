@@ -259,7 +259,7 @@ export async function engineFor(connectionId: string, wanted: string): Promise<s
   const connection = getConnection(connectionId);
   return connection ? runtimeFor(connection, wanted, TASK_RUNTIME_ORDER) : null;
 }
-const modelChosenFor = (agent: Placed, connection: Connection, runtime: string): boolean => runtime === agent.runtime || (!agent.runtime && !!agent.model && connection.id === agent.connection_id);
+const modelChosenFor = (agent: Placed, connection: Connection, runtime: string): boolean => runtime === agent.runtime || (!agent.runtime && !!agent.model && (!agent.connection_id || connection.id === agent.connection_id));
 
 export async function expectedPlace(agent: Placed): Promise<Omit<Place, 'model'>> {
   const pool = poolOf(agent);
