@@ -19,7 +19,12 @@ export function FileView({ file, place, changed, onAsk, onChanges, onFolder, lea
   useEffect(() => {
     if (!place.from) return;
     const frame = requestAnimationFrame(() => {
-      for (const host of shown.current?.querySelectorAll('*') ?? []) host.shadowRoot?.querySelector(`[data-line="${place.from}"]`)?.scrollIntoView({ block: 'center' });
+      const box = shown.current;
+      if (!box) return;
+      for (const host of box.querySelectorAll('*')) {
+        const line = host.shadowRoot?.querySelector(`[data-line="${place.from}"]`);
+        if (line) box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [file, place.from]);

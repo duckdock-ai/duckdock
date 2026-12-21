@@ -11,7 +11,7 @@ import { m } from '../platform/i18n.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
 import { modelCheck, modelConfirm, taskPlan } from '../models/modelCommands.js';
-import { mapArea, mapDiff, mapExplain, mapImpact, mapPath, mapSearch } from '../map/mapCommands.js';
+import { mapArea, mapDiff, mapExplain, mapImpact, mapPath, mapSearch, mapTour } from '../map/mapCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
 import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
@@ -209,6 +209,7 @@ export const modelTools: SlowTool[] = [
   commandTool('map_explain', mapExplain, { fixed: ownProject, advice: 'Ask it before changing a function to see who uses it and which tests reach it.' }),
   commandTool('map_impact', mapImpact, { fixed: ownProject, advice: 'Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.' }),
   commandTool('map_path', mapPath, { fixed: ownProject, advice: 'Ask it when you need to know how one place reaches another.' }),
+  commandTool('map_tour', mapTour, { fixed: ownProject, advice: 'Ask it when you are new to a project or an area: it gives an order to read the code in and the files to open first.' }),
   commandTool('map_diff', mapDiff, { fixed: ownProject, advice: 'Ask it with since task:<this task id> to see what changed on the base branch since this task started.' }),
   commandTool('plan_change', taskPlan, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.' }),
 ];

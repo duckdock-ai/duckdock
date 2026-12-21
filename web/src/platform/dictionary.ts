@@ -670,6 +670,7 @@ export interface Dict {
       writing: string;
       terms: string;
       pictures: string;
+      mapping: string;
       background: string;
     };
     taskLimit: string;
@@ -735,6 +736,7 @@ export interface Dict {
     noCopy: string;
     selectToComment: string;
     hideTree: string;
+    lesson: { title: string; parts: (n: number) => string; stale: string; overviewOnly: string; lines: (from: number, to: number) => string };
     showTree: string;
     path: string;
     copyPath: string;
@@ -1084,6 +1086,10 @@ export interface Dict {
         name: string;
         about: string;
       };
+      mapping: {
+        name: string;
+        about: string;
+      };
     };
   };
   pluginDetail: {
@@ -1391,6 +1397,26 @@ export interface Dict {
     mapRebuild: string;
     mapFind: string;
     mapFound: (n: number) => string;
+    detailTour: string;
+    tourTitle: string;
+    tourExit: string;
+    tourReading: string;
+    tourNone: string;
+    tourStep: (n: number, total: number) => string;
+    tourDerived: string;
+    tourSteps: string;
+    tourReadFirst: string;
+    tourOpenFile: string;
+    tourLesson: string;
+    tourWriteLesson: string;
+    tourLessonCost: (tokens: number) => string;
+    tourLessonTooLong: string;
+    tourLessonWrite: string;
+    tourLessonCancel: string;
+    tourLessonWriting: string;
+    tourBack: string;
+    tourNext: string;
+    tourFinish: string;
     mapFoundMore: (n: number) => string;
     mapNoMatch: string;
     mapFoundHere: (n: number) => string;
@@ -1408,7 +1434,7 @@ export interface Dict {
     cardClose: string;
     cardReading: string;
     mapKeysTitle: string;
-    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string };
+    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string; tour: string; next: string; prev: string };
     mapChanged: (n: number) => string;
     mapChangedTitle: string;
     mapChangedNone: string;
