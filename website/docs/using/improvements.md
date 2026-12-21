@@ -21,13 +21,15 @@ accepts.**
   Most reviews propose nothing.
 - **The lead agent.** When a missing tool, a rule or a pipeline stands in its way, it files a proposal that
   says what it was trying to do.
-- **By hand.** <Label>Review the work</Label> in the inbox runs a review now. The review is recorded as a run of
-  the kind <Label>Harness improvement</Label>, so you see what it cost.
+- **By hand.** Ask the lead agent to review the work, or press <Label>Review the work</Label> beside open
+  proposals. The review is recorded as a run of the kind <Label>Harness improvement</Label>, so you see what it
+  cost.
 
 ## The inbox
 
 Proposals wait in <Label>Harness improvements</Label> on the <Label>For me</Label> page, and as an
-<Label>Improvement proposed</Label> notice. Each proposal shows:
+<Label>Improvement proposed</Label> notice. The section is shown only while a proposal is open. A proposal is
+folded to its kind, title, the first line of why and <Label>Accept</Label>; a click opens:
 
 - what kind of change it is: <Label>Pipeline</Label>, <Label>Pipeline purpose</Label>, <Label>Agent prompt</Label>,
   <Label>Skill</Label>, <Label>Tools</Label>, <Label>Missing</Label> or <Label>Rule in the way</Label>;
@@ -42,7 +44,7 @@ Proposals wait in <Label>Harness improvements</Label> on the <Label>For me</Labe
 |---|---|
 | <Label>Accept</Label> | DuckDock runs the commands in order, on your behalf, so the pipeline history and the skill log name you. If a command fails, the proposal is marked <Label>Did not apply</Label>, with the reason. |
 | <Label>Accept without eval</Label> | For a change to prompts, skills or tools that has not been judged yet. Then it is your call. |
-| <Label>Reject</Label> | You give a reason. The reason is kept: the same change is not proposed again, and the next review reads it. |
+| <Label>Reject…</Label> | Opens a field for the reason; <Label>Reject</Label> sends it. The reason is kept: the same change is not proposed again, and the next review reads it. |
 
 A change to prompts, skills or tools is first judged by the evals battery on real tasks: better, same or
 worse. Until then it shows <Label>Waits for evals</Label>. After <Label>evals: worse</Label>, only

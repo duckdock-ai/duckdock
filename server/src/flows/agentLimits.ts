@@ -14,7 +14,7 @@ import type { Failure } from '../agents/providers.shared.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
-import { actionsOf } from './permissionActions.js';
+import { actionsOf, type Action } from './permissionActions.js';
 import type { RunOutcome } from './runtools.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
@@ -25,6 +25,9 @@ import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
+import { readOnlyCommand } from './catalogue.js';
+import { unattended, wordsInside } from './unsandboxedReads.js';
+import { shellPieces } from '../platform/shellWords.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
 
@@ -36,8 +39,11 @@ const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(s
 export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyReads(run.at.stage);
 const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(stage.agent_id)?.internet === INTERNET_OFF;
 const localOnly = (run: AgentRun) => offline(run.at.stage);
-export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || offline(run.at.stage) || readsOnly(run);
-const asksForHosts = (run: AgentRun) => !localOnly(run) && isolated(run.at.project);
+const guardOnly = (run: AgentRun): boolean => run.guardOnly === true;
+export const runIsolated = (run: AgentRun): boolean => !guardOnly(run) && (isolated(run.at.project) || offline(run.at.stage) || readsOnly(run));
+export const mayGuardInsteadOfSandbox = (run: AgentRun): boolean => readsOnly(run) && !localOnly(run);
+const hostsListed = (run: AgentRun): boolean => isolated(run.at.project) || guardOnly(run);
+const asksForHosts = (run: AgentRun) => !localOnly(run) && hostsListed(run);
 const ANY = '*';
 const scopedOf = (run: AgentRun): Scoped => ({
   project: run.at.project.id, person: personKey(run.task.author), step: `${run.at.pipeline.id}/${run.at.stage.id}`, agent: run.at.stage.agent_id ?? '', task: run.task.id, session: '',
@@ -47,7 +53,7 @@ const allowedByRules = (run: AgentRun): string[] =>
   livePermissionRulesOf('host', scopesOf(scopedOf(run))).filter((rule) => rule.effect === 'allow' && rule.pattern !== ANY && !rule.once).map((rule) => rule.pattern);
 export function hostsFor(run: AgentRun): string[] | null {
   if (localOnly(run)) return [];
-  return isolated(run.at.project) ? [...allowedHosts(run.at.project), ...allowedByRules(run)] : null;
+  return hostsListed(run) ? [...allowedHosts(run.at.project), ...allowedByRules(run)] : null;
 }
 function asked(run: AgentRun, kind: string, subject: string, decision: Extract<Decision, { effect: 'ask' }>, why = ''): string {
   const ask = openAsk({
@@ -57,20 +63,28 @@ function asked(run: AgentRun, kind: string, subject: string, decision: Extract<D
   if (!run.outcome.asks.includes(ask.id)) run.outcome.asks.push(ask.id);
   return ask.id;
 }
+const nobodyToAsk = (run: AgentRun): boolean => guardOnly(run) && unattended(run.task);
+const unanswered = (subject: string): GuardVerdict => ({ allow: false, reason: m().unattendedRefused(subject) });
+const COMMAND_KIND = 'command';
+const shellReads = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && shellPieces(action.subject).every((piece) => wordsInside(piece.argv)));
 function askedReach(run: AgentRun, refused: GuardVerdict): GuardVerdict {
   const [kind, subject, said] = refused.host ? ['host', refused.host, m().hostAsked(refused.host)] : ['search', refused.search ?? '', m().searchAsked(refused.search ?? '')];
   if (!asksForHosts(run)) return refused;
   const decision = decide({ kind, subject, where: whereOf(run), scoped: scopedOf(run) });
   if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
   if (decision.effect === 'allow') return { allow: true };
+  if (nobodyToAsk(run)) return unanswered(subject);
   asked(run, kind, subject, decision);
   return { allow: false, reason: said };
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
-    const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run) });
+    const strict = guardOnly(run) && action.kind === COMMAND_KIND;
+    if (strict && shellReads(run, action)) continue;
+    const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
     if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
     if (decision.effect === 'ask') {
+      if (nobodyToAsk(run)) return unanswered(action.subject);
       asked(run, action.kind, action.subject, decision, action.why);
       return { allow: false, reason: m().ask.asked(action.subject) };
     }
@@ -89,7 +103,7 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
 export const tempBrief = (boxed: boolean): string => (boxed ? m().tempBrief : '');
 export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
-  return [tempBrief(runIsolated(run)), reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [tempBrief(runIsolated(run)), guardOnly(run) ? m().unsandboxedBrief : '', reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
@@ -171,6 +185,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
     if (verdict.allow) { denials.allowed(); return repeat.note ? { ...verdict, note: repeat.note } : verdict; }
     const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
     if (!paused) return verdict;
+    if (nobodyToAsk(run)) { const ended = m().unattendedRefused(paused.join('\n')); return { allow: false, reason: ended, end: ended }; }
     run.outcome.pausedFor = paused;
     asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null, rule: null });
     return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
@@ -198,13 +213,13 @@ export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(po
 const ALWAYS_NEEDED: RuntimeNeed[] = ['guard', 'turnLimit', 'subagentLimit'];
 const budgeted = (run: AgentRun) => run.at.project.task_budget_tokens > 0 || run.at.project.daily_budget_tokens > 0 || run.at.project.weekly_budget_tokens > 0;
 export function needsOf(run: AgentRun): RuntimeNeed[] {
-  const when: [RuntimeNeed, boolean][] = [['readOnly', readsOnly(run)], ['isolation', runIsolated(run)], ['hosts', hostsFor(run) !== null], ['askPerson', asksForHosts(run)], ['tokens', budgeted(run)]];
+  const when: [RuntimeNeed, boolean][] = [['readOnly', readsOnly(run) && !guardOnly(run)], ['isolation', runIsolated(run)], ['hosts', hostsFor(run) !== null && !guardOnly(run)], ['askPerson', asksForHosts(run)], ['tokens', budgeted(run)]];
   return [...ALWAYS_NEEDED, ...when.filter(([, needed]) => needed).map(([need]) => need)];
 }
 
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
-  if (!runIsolated(run)) return {};
+  if (!runIsolated(run) && !guardOnly(run)) return {};
   const branch = run.inPlace ? null : getTask(run.task.id)?.branch ?? null;
   const local = localReachOf(hostsFor(run));
   return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local }) };

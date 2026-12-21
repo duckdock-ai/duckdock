@@ -22,8 +22,8 @@ counted from what DuckDock recorded; no model is involved. You also get here fro
 | <Label>Returned</Label> | How many tasks were sent back. |
 | <Label>The first time</Label> | The share of the tasks that ended this week that were accepted with no return. |
 
-Each tile shows the change against last week. When the week before had nothing, it says
-<Label>nothing to compare with</Label> instead of a change.
+Each tile shows the change against last week. When the week before had nothing, the tile shows only this
+week's number.
 
 ## The charts and lists
 

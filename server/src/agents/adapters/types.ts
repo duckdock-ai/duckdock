@@ -163,6 +163,7 @@ export interface AgentRuntime {
   meets(need: RuntimeNeed): boolean;
   forks?: boolean;
   ownTools?: boolean;
+  guardsEveryCall?: boolean;
   steers?: boolean;
   compacts?: boolean;
   history?: SessionHistory;

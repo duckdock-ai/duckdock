@@ -26,5 +26,5 @@ export function checkStartRoute(input: { project_id: string; pipeline_id?: strin
 interface Start { project_id: string; name: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null }
 export function startTask(start: Start, event: Record<string, unknown> | null, actorName: string): string {
   const told = { project_id: start.project_id, title: withEvent(start.title, event).slice(0, MAX_TITLE_CHARS) || start.name, description: withEvent(start.description, event).slice(0, MAX_DESCRIPTION_CHARS), pipeline: start.pipeline_id, agent_id: start.agent_id, start: true };
-  return taskCreate.run(taskCreate.input.parse(told), { kind: 'external', name: actorName }).id;
+  return taskCreate.run(taskCreate.input.parse(told), { kind: 'external', name: actorName, unattended: true }).id;
 }

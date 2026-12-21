@@ -9,7 +9,7 @@ export type Actor =
   | { kind: 'operator'; person?: PersonRef }
   | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined; did?: (done: LeadDid) => void }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
-  | { kind: 'external'; name: string; person?: PersonRef }
+  | { kind: 'external'; name: string; person?: PersonRef; unattended?: boolean }
   | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number>; person?: PersonRef };
 
 export { LEAD_MODES, type LeadMode };
