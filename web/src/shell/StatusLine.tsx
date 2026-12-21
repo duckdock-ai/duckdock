@@ -30,8 +30,9 @@ export function WorkingDucks({ state, tasks, onOpen }: Pick<StatusLineProps, 'st
 }
 
 interface StatusLineProps { project: Project; state: State; tasks: Task[]; onOpen: (taskId: string) => void; onCommands: () => void; notify: (m: string) => void; children?: ReactNode }
+type ActivityProps = Omit<StatusLineProps, 'children'> & { className: string; placement: 'above' | 'end' };
 
-export function StatusLine({ project, state, tasks, onOpen, onCommands, notify, children }: StatusLineProps) {
+export function Activity({ project, state, tasks, onOpen, onCommands, notify, className, placement }: ActivityProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const running = tasks.filter((x) => x.status === 'running');
@@ -81,13 +82,19 @@ export function StatusLine({ project, state, tasks, onOpen, onCommands, notify, 
     </div>
   );
   return (
+    <Popover content={card} isOpen={open} onOpenChange={setOpen} placement={placement} alignment="end">
+      <button type="button" className={className}>
+        <span className={`run-dot${busy ? ' run-updating' : ''}`} aria-hidden="true" />
+        <span className="activity-label">{running.length ? t.statusLine.agentsWorking(running.length) : t.statusLine.activity}</span>
+      </button>
+    </Popover>
+  );
+}
+
+export function StatusLine({ project, state, notify, children }: Pick<StatusLineProps, 'project' | 'state' | 'notify' | 'children'>) {
+  const t = useT();
+  return (
     <div className="status-line" aria-label={t.statusLine.aria}>
-      <Popover content={card} isOpen={open} onOpenChange={setOpen} placement="above" alignment="start">
-        <button type="button" className="run-mark">
-          <span className={`run-dot${busy ? ' run-updating' : ''}`} aria-hidden="true" />
-          <span>{running.length ? t.statusLine.agentsWorking(running.length) : t.statusLine.activity}</span>
-        </button>
-      </Popover>
       <EnvironmentMarks state={state} project={project} notify={notify} placement="above" />
       <PluginSlot name="status" props={{ project }} />
       {children && <span className="status-end">{children}</span>}

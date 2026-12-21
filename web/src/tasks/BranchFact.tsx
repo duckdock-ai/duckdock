@@ -1,3 +1,4 @@
+import { branchShown } from './decision';
 import { useEffect, useState } from 'react';
 import { Text } from '@astryxdesign/core/Text';
 import { branchWebUrl, commitWebUrl } from '../../../server/src/projects/webAddress.shared';
@@ -52,7 +53,7 @@ export function BranchFact({ task, project, notify }: { task: Task; project: Pro
   return (
     <div className="branch-fact">
       <div className="branch-line">
-        <button type="button" className="branch-chip" title={`${branch} · ${t.task.branchCopy}`} aria-label={t.task.branchCopy} onClick={copy}><NavIcon name="branch" /><code>{middleCut(branch, BRANCH_SHOWN)}</code></button>
+        <button type="button" className="branch-chip" title={`${branch} · ${t.task.branchCopy}`} aria-label={t.task.branchCopy} onClick={copy}><NavIcon name="branch" /><code>{middleCut(branchShown(branch, task.id), BRANCH_SHOWN)}</code></button>
         {web && <a className="icon-btn tip" href={web} target="_blank" rel="noreferrer" aria-label={t.task.branchOpen(new URL(web).hostname)}><NavIcon name="link" /></a>}
       </div>
       <Text type="supporting" color="secondary">{t.task.branchFrom(project.base_branch)}</Text>

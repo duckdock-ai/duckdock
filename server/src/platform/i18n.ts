@@ -244,6 +244,7 @@ const en: Messages = {
   decisionTaken: 'This proposal has already been decided',
   chatProposalMissing: 'There is no such proposal in the chat',
   chatProposalDone: 'This proposal has already been done',
+  chatProposalNothingKept: 'Keep at least one change on the card, or leave it as it is',
   decisionOutdated: 'The task has left the state this proposal was about. The proposal is closed; open the task to decide on what it is now.',
   decisionDone: (label, by) => `Chosen: ${label}${by ? ` · ${by}` : ''}`,
   noticeKinds: { decision: 'waits for a decision', question: 'an agent asks', stopped: 'returned or failed', merged: 'done', budget: 'token budget', improvement: 'improvement proposed', problem: 'an agent reported a problem', digest: 'daily digest' },
