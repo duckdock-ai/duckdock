@@ -2,13 +2,15 @@ import { applyDefaultRules } from '../flows/ruleCommands.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { define, personOf, type Actor } from '../platform/command.js';
+import { CommandError, define, isPerson, personOf, type Actor } from '../platform/command.js';
 import { applyTemplate, DEFAULT_TEMPLATE, PLAIN_FOLDER_TEMPLATE } from '../flows/permissionTemplates.js';
 import { createProject, getProject, updateProject } from '../db.js';
 import { inspectRepo } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { startHistory } from '../platform/folderHistory.js';
-import { clone, initRepo, ownWorkspace } from '../projects/sources.js';
+import { clone, initRepo, keepContextFiles, ownWorkspace } from '../projects/sources.js';
+import { MAX_CONTEXT_FILES } from '../projects/contextFiles.shared.js';
+import { greetNewProject } from '../chat/projectGreeting.js';
 import { manage, orRefuse } from '../projects/projectCommands.js';
 import { defaultProperties } from '../fields/properties.js';
 import { addBugsView } from '../tasks/taskTypes.js';
@@ -17,7 +19,8 @@ import { cloneAccess } from './versionControl.js';
 
 const DEFAULT_SLOTS = 2;
 
-const source = { clone: z.string().optional(), connection: z.string().optional(), repo_path: z.string().optional(), init: z.boolean().optional(), own: z.boolean().optional() };
+const contextFile = z.object({ path: z.string().min(1), data: z.string() });
+const source = { clone: z.string().optional(), connection: z.string().optional(), repo_path: z.string().optional(), init: z.boolean().optional(), own: z.boolean().optional(), files: z.array(contextFile).max(MAX_CONTEXT_FILES).optional() };
 type Source = z.infer<z.ZodObject<typeof source>>;
 
 async function cloned(address: string, connection: string | undefined, actor: Actor): Promise<string> {
@@ -26,8 +29,16 @@ async function cloned(address: string, connection: string | undefined, actor: Ac
 }
 
 interface Placed { folder: string; plain: boolean }
+const linked = (from: Source) => !!from.clone?.trim() || !!from.repo_path?.trim();
+async function ownPlace(from: Source, name: string): Promise<Placed> {
+  const folder = await ownWorkspace(name);
+  await keepContextFiles(folder, from.files ?? []);
+  return { folder, plain: false };
+}
+
 async function placeOf(from: Source, name: string, actor: Actor): Promise<Placed> {
-  if (from.own) return { folder: await ownWorkspace(name), plain: false };
+  if (from.files?.length && linked(from)) throw new CommandError('invalid', m().contextFilesWithFolder);
+  if (from.own || !linked(from)) return ownPlace(from, name);
   if (from.clone) return { folder: await cloned(from.clone, from.connection, actor), plain: false };
   const folder = (from.repo_path ?? '').trim().replace(/\/+$/, '');
   if (from.init) { await initRepo(folder); return { folder, plain: false }; }
@@ -44,18 +55,20 @@ async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_pat
 export const projectCreate = define({
   name: 'project.create',
   effect: 'write',
-  description: 'Create a project. `clone` is an address or a GitHub owner/name to clone; `connection` (a working GitHub or GitLab connection for that host, from source.hosts) signs the clone, so a private repository needs no login on this machine. `repo_path` is a folder on this machine: a repository is used as it is; a plain folder stays without git, and DuckDock keeps the history of its changes in its own data, so the diff, accepting and rolling back work the same; `init` makes the plain folder a repository instead. `own: true` makes a project without a folder of the person, for research and analysis: DuckDock keeps its files itself. A new project has no pipeline: each task goes to one agent chosen for it. The name is the folder name unless given.',
-  input: z.object({ ...source, name: z.string().optional(), slots: z.number().optional() }),
+  description: 'Create a project. Every field is optional; the project settings change later. `clone` is an address or a GitHub owner/name to clone; `connection` (a working GitHub or GitLab connection for that host, from source.hosts) signs the clone, so a private repository needs no login on this machine. `repo_path` is a folder on this machine: a repository is used as it is; a plain folder stays without git, and DuckDock keeps the history of its changes in its own data, so the diff, accepting and rolling back work the same; `init` makes the plain folder a repository instead. Without a folder or a clone (or with `own: true`) the project has no folder of the person: DuckDock keeps its files itself, and `files` (each a path inside the project and its content in base64) are put there and committed. `goal` is what the person wants to work on, in their words. With `greet: true` or a goal, when a person creates the project, the lead agent greets them in its chat and proposes first steps (toward the goal when there is one); it needs a working model connection. A new project has no pipeline: each task goes to one agent chosen for it. The name is the folder name unless given.',
+  input: z.object({ ...source, name: z.string().optional(), slots: z.number().optional(), goal: z.string().optional(), greet: z.boolean().optional() }),
   run: (input, actor) => {
     manage(actor);
     return orRefuse(async () => {
       const { repo_path, base_branch, plain } = await repoOf(input, actor, input.name);
-      const project = createProject({ name: input.name || (input.own ? m().ownWorkspace : repo_path.split('/').pop() ?? ''), repo_path, base_branch, slots: input.slots || DEFAULT_SLOTS });
+      const project = createProject({ name: input.name?.trim() || (linked(input) ? repo_path.split('/').pop() ?? '' : m().ownWorkspace), repo_path, base_branch, slots: input.slots || DEFAULT_SLOTS });
       addBugsView(project.id);
       updateProject(project.id, { properties: JSON.stringify(defaultProperties()) });
       applyTemplate(project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       applyDefaultRules(project.id);
-      return getProject(project.id) ?? project;
+      const made = getProject(project.id) ?? project;
+      if (isPerson(actor) && (input.greet || input.goal?.trim())) await greetNewProject(made, personOf(actor), input.goal ?? '');
+      return made;
     });
   },
 });
