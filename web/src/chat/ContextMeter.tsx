@@ -76,7 +76,7 @@ export function ContextMeter({ fill, busy, onCompact }: { fill: ContextFill | nu
     <Popover content={card} isOpen={open} onOpenChange={setOpen} placement="below" alignment="end" width={CARD_WIDTH}>
       <button type="button" className={`context-meter${levelOf(fill.percentage)}`} title={said} aria-label={said}>
         <Ring percentage={fill.percentage} />
-        {fill.percentage >= WARN_AT && <span>{fill.percentage}%</span>}
+        <span className="context-percent">{fill.percentage}%</span>
       </button>
     </Popover>
   );
