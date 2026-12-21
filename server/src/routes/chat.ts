@@ -14,7 +14,7 @@ import { chatAside, chatAsideDismiss } from '../chat/aside.js';
 import { contextOf } from '../chat/context.js';
 import { draftDiscard, draftSave } from '../chat/drafts.js';
 import { proposalRun } from '../chat/proposals.js';
-import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolveUnknown, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
+import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolveUnknown, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationMove, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
 import { CommandError, personOf, run } from '../platform/command.js';
 import { taskTalk, taskThread } from '../chat/taskThread.js';
 import { conversationShown } from '../chat/chatShown.js';
@@ -60,6 +60,7 @@ export function chatRoutes(app: Hono<Env>): void {
   app.delete('/api/person/notes', async (c) => command(c, personNoteRemove, await body(c)));
   app.patch('/api/conversations/:cid', async (c) => command(c, conversationUpdate, { ...(await body(c)), id: c.req.param('cid') }));
   app.delete('/api/conversations/:cid', (c) => command(c, conversationDelete, { id: c.req.param('cid') }));
+  app.post('/api/conversations/:cid/move', async (c) => command(c, conversationMove, { ...(await body(c)), id: c.req.param('cid') }));
 
   app.get('/api/person/notify', (c) => command(c, notifySettings, {}));
   app.patch('/api/person/notify', async (c) => command(c, notifySave, await body(c)));
