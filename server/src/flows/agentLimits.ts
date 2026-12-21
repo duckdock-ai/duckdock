@@ -3,7 +3,8 @@ import { effortOf } from '../platform/effort.shared.js';
 import { INTERNET_OFF } from '../agents/internet.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { SUBAGENT_TOOL } from '../agents/adapters/claudeSubagents.js';
-import { toolAllowed } from './extensionPoints.js';
+import { extensionPluginAgents, toolAllowed } from './extensionPoints.js';
+import { MAX_SUBAGENTS } from '../agents/subagents.shared.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type RuntimeNeed, type ToolOutcome } from '../agents/adapters/types.js';
@@ -146,21 +147,36 @@ export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
 }
 
 export const subagentsOf = (run: AgentRun): number => run.at.stage.limits?.subagents ?? getAgent(run.at.stage.agent_id)?.subagents ?? 0;
+export const PLUGIN_AGENT_RUNS = MAX_SUBAGENTS;
+const pluginAgentsOf = (run: AgentRun): string[] => (run.at.stage.limits?.subagents === 0 ? [] : extensionPluginAgents(run.task.project_id));
 interface PersonWaitRun { at: { pipeline: Pick<AgentRun['at']['pipeline'], 'stages' | 'edges'>; stage: Stage }; outcome: Pick<AgentRun['outcome'], 'question' | 'asks'> }
 export function personWaits(run: PersonWaitRun, resumedAfterPerson: boolean): () => boolean {
   const fromStart = resumedAfterPerson || personAfter(run.at.pipeline, run.at.stage);
   return () => fromStart || !!run.outcome.question || run.outcome.asks.length > 0;
 }
 export function withoutToolsOf(run: AgentRun): Pick<RunSpec, 'withoutTools'> {
-  return subagentsOf(run) ? {} : { withoutTools: [SUBAGENT_TOOL] };
+  return subagentsOf(run) || pluginAgentsOf(run).length ? {} : { withoutTools: [SUBAGENT_TOOL] };
 }
-export const subagentBrief = (run: AgentRun): string => { const allowed = subagentsOf(run); return allowed ? m().subagentsBrief(allowed) : ''; };
+export const subagentBrief = (run: AgentRun): string => {
+  const allowed = subagentsOf(run);
+  const plugins = pluginAgentsOf(run);
+  return [allowed ? m().subagentsBrief(allowed) : '', plugins.length ? m().pluginAgentsBrief(plugins, PLUGIN_AGENT_RUNS) : ''].filter(Boolean).join('\n\n');
+};
+const subagentType = z.object({ subagent_type: z.string().optional() });
 function subagentGuard(run: AgentRun) {
-  let started = 0;
-  return (tool: string): GuardVerdict | null => {
+  const plugins = pluginAgentsOf(run);
+  let own = 0;
+  let fromPlugins = 0;
+  return (tool: string, toolInput: Record<string, unknown>): GuardVerdict | null => {
     if (tool !== SUBAGENT_TOOL) return null;
-    started += 1;
-    return started > subagentsOf(run) ? { allow: false, reason: m().subagentsSpent(subagentsOf(run)) } : null;
+    const type = subagentType.safeParse(toolInput).data?.subagent_type ?? '';
+    if (plugins.includes(type)) {
+      fromPlugins += 1;
+      return fromPlugins > PLUGIN_AGENT_RUNS ? { allow: false, reason: m().pluginAgentsSpent(PLUGIN_AGENT_RUNS) } : null;
+    }
+    own += 1;
+    if (own <= subagentsOf(run)) return null;
+    return { allow: false, reason: subagentsOf(run) ? m().subagentsSpent(subagentsOf(run)) : m().onlyPluginAgents(plugins) };
   };
 }
 
@@ -204,7 +220,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const subagents = subagentGuard(run);
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
-    const own = await inThePrivateNetwork((counted ? subagents(tool) : null) ?? guard(at, tool, toolInput));
+    const own = await inThePrivateNetwork((counted ? subagents(tool, toolInput) : null) ?? guard(at, tool, toolInput));
     if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own, tool));
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
