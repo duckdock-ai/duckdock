@@ -75,7 +75,7 @@ const en: Dict = {
   standard: {
     title: 'Claude Code and compatible plugins', about: 'Plugins in the shared format of Claude Code, Cursor, Codex, Copilot CLI, Antigravity and Agent Plugins: skills, commands, agents, hooks and MCP. They install from marketplaces as they are; agents on Claude load them themselves.',
     skills: 'Skills', commands: 'Commands', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers', bin: 'Puts programs into bin/, which go on the agents\' PATH.', skipped: (parts) => `DuckDock does not load yet: ${parts}`,
-    whereTitle: 'Where it works', runtimes: { 'claude-code': 'Claude Code', duckdock: 'DuckDock\u2019s own engine', codex: 'Codex' },
+    whereTitle: 'Where it works', listed: (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`), runtimes: { 'claude-code': 'Claude Code', duckdock: 'DuckDock\u2019s own engine', codex: 'Codex' },
     reachParts: { skills: 'Skills', commands: 'Commands', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers' },
     reachPartsInList: { skills: 'skills', commands: 'commands', agents: 'agents', hooks: 'hooks', mcp: 'MCP servers' },
     allWorkEverywhere: (parts) => `${parts} work the same on Claude Code, DuckDock\u2019s own engine and Codex.`,
@@ -103,6 +103,7 @@ const en: Dict = {
   form: { yes: 'Yes', no: 'No', uploading: 'Uploading…', uploaded: 'Uploaded', fileTooLarge: (name, mib) => `The file "${name}" is larger than ${mib} MiB and cannot be uploaded.`, startForm: 'Start form', startFormHint: 'The pipeline hands these values to its steps.', fillRequired: (title) => `Fill in "${title}"` },
   common: {
     search: 'Search',
+    sizes: { bytes: (amount) => `${amount} B`, kb: (amount) => `${amount} KB`, mb: (amount) => `${amount} MB`, gb: (amount) => `${amount} GB` },
     nothingFound: 'Nothing found',
     resize: 'Resize',
     resizeHint: 'Drag to resize. Double-click to reset.',

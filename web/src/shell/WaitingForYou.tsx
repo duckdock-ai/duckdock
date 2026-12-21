@@ -1,13 +1,13 @@
 import type { Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
-import { useForMe } from './Mine';
+import { useWaitTotal } from './Mine';
 
-interface Props { tasks: Task[]; me: string | null; projectId: string; onOpen: () => void; notify: (m: string) => void }
+interface Props { tasks: Task[]; me: string | null; projectId: string; onOpen: () => void }
 
-export function WaitingForYou({ tasks, me, projectId, onOpen, notify }: Props) {
+export function WaitingForYou({ tasks, me, projectId, onOpen }: Props) {
   const t = useT();
-  const { waits } = useForMe(tasks, me, projectId, notify);
+  const waits = useWaitTotal(tasks, me, projectId);
   if (!waits) return null;
   return (
     <button type="button" className="chat-waiting" onClick={onOpen}>
@@ -18,7 +18,7 @@ export function WaitingForYou({ tasks, me, projectId, onOpen, notify }: Props) {
   );
 }
 
-export function RailWaits({ tasks, me, projectId, notify }: Omit<Props, 'onOpen'>) {
-  const { waits } = useForMe(tasks, me, projectId, notify);
+export function RailWaits({ tasks, me, projectId }: Omit<Props, 'onOpen'>) {
+  const waits = useWaitTotal(tasks, me, projectId);
   return waits ? <span className="bell-count">{waits}</span> : null;
 }
