@@ -167,7 +167,19 @@ test('a Copilot CLI plugin is read from .github/plugin, and its .agent.md files 
   expect(contentsOf(root, found, 'pilot').agents).toEqual([{ name: 'reviewer', description: 'Reviews' }]);
 });
 
-test('a folder with only .copilot-plugin is not taken for a Copilot plugin: that path is not in the Copilot CLI reference', () => {
+test('a folder with only .copilot-plugin is not taken for a Copilot plugin: neither Copilot CLI nor VS Code reads that path', () => {
   const root = folder({ '.copilot-plugin/plugin.json': JSON.stringify({ name: 'guess' }) });
   expect(findManifest(root).dialect).toBe('bare');
+});
+
+test('a root plugin.json without the Agent Plugins schema is a Copilot plugin, with its hooks in a root hooks.json', () => {
+  const root = folder({
+    'plugin.json': JSON.stringify({ name: 'pilot' }),
+    'skills/fly/SKILL.md': '---\nname: fly\ndescription: Fly\n---\n',
+    'hooks.json': JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] } }),
+  });
+  const found = findManifest(root);
+  expect(found.dialect).toBe('copilot');
+  const contents = contentsOf(root, found, 'folder');
+  expect([contents.name, contents.skills.map((one) => one.name), contents.hooks.map((one) => one.command)]).toEqual(['pilot', ['fly'], ['echo hi']]);
 });

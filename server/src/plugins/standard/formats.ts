@@ -20,7 +20,7 @@ const AP_SCHEMA = 'agent-plugins';
 const MANIFESTS: [Dialect, string][] = [['antigravity', '.antigravity-plugin/plugin.json'], ['claude', '.claude-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['codex', '.codex-plugin/plugin.json'], ['copilot', '.plugin/plugin.json'], ['copilot', '.github/plugin/plugin.json']];
 const COMMAND_EXTENSIONS: Record<Dialect, string[]> = { claude: ['.md'], codex: ['.md'], 'agent-plugins': ['.md'], bare: ['.md'], antigravity: ['.md'], copilot: ['.md'], cursor: ['.md', '.mdc', '.markdown', '.txt'] };
 const MCP_FILES: Partial<Record<Dialect, string[]>> = { cursor: ['mcp.json'], 'agent-plugins': ['mcp.json'], antigravity: ['mcp_config.json', 'mcp.json'] };
-const HOOK_FILES: Partial<Record<Dialect, string>> = { antigravity: 'hooks.json' };
+const HOOK_FILES: Partial<Record<Dialect, string>> = { antigravity: 'hooks.json', copilot: 'hooks.json' };
 const AGENT_SUFFIX = /\.agent$/;
 const FOLDER_AGENT = 'agent.md';
 const SKIPPED_PARTS: [string, string][] = [['rules', 'rules/*.mdc'], ['output-styles', 'output styles'], ['themes', 'themes'], ['monitors', 'monitors'], ['workflows', 'workflows'], ['.lsp.json', 'LSP servers']];
@@ -49,7 +49,7 @@ export function findManifest(folder: string): Found {
     const manifest = readJsonFile(join(folder, path));
     if (manifest) return { dialect, manifest };
   }
-  return { dialect: 'bare', manifest: null };
+  return root && text(root.name) ? { dialect: 'copilot', manifest: root } : { dialect: 'bare', manifest: null };
 }
 
 function linesOf(block: string): Node {
