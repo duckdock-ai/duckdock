@@ -6,6 +6,42 @@ pass^3 is the chance that three trials of a case all pass. Weighted tokens are D
 every run by the price of its model, in units of one fresh input token of the reference model
 (`server/src/agents/prices.ts`).
 
+## 2026-12-21, the `skills` suite, Haiku, three trials per case
+
+`--suite=evals/src/skills/index.ts`, `claude-code` runtime, `--model=haiku`, `--reps=3`, through the machine's Claude sign-in.
+Read: the run loaded the reference (`skill_read` with it as `file`, or `Read` of its path). Followed: the outcome the
+reference asks for. Before: `main` at `1acf27b`. After: with the skill text fixed in this change (lead cases measured with
+the final text; the two worker cases measured again after the last change to `report_result`).
+
+| Reference | Read before | Followed before | Read after | Followed after |
+| --- | --- | --- | --- | --- |
+| `tasks-and-epics` | 0 of 3 | 3 of 3 | 1 of 3 | 3 of 3 |
+| `permissions` | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| `settings` | 1 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| `agents-and-connections` | 1 of 3 | 3 of 3 | 1 of 3 | 3 of 3 |
+| `knowledge` | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| `evidence-and-gates` | 0 of 3 | 0 of 3 | 1 of 3 | 1 of 3 |
+| `pr-sync-and-watch` | 3 of 3 | 3 of 3 | 2 of 3 | 3 of 3 |
+| `troubleshooting` | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| `sandbox-and-access` | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| `handing-in-work` | 0 of 3 | 3 of 3 | 1 of 3 | 2 of 3 |
+
+What the transcripts showed:
+
+- Task agents on Claude Code called `skill_read` with `{"skill": "duckdock-worker"}`: the skill and its pointer wrote the
+  call as `skill_read("duckdock-worker", "<file>")`, and the tool takes `name`. Every such read failed. The hub, the pointer in
+  the brief and `report_result` now name the fields (`name`, `file` with the path in the row); after it workers loaded the
+  skill by its name, and in the hand-in and sandbox cases five of six runs read `handing-in-work.md` before handing in.
+- The lead agent read the reference when the request sounded like the process (permissions, a pipeline, lessons), and
+  skipped it for a board column, an agent's field or an improvement, where `command_shape` or `propose_improvement` already
+  carried enough to act right. Its prompt now names those areas and asks for the reference before a change is drafted or
+  run; settings went from 1 to 3 of 3, the others stay low and still act right.
+- `evidence-and-gates`: asked to let one task run past its review, the lead agent started the task instead in two of three
+  runs, before and after; the one run that read the reference used `task.set_autonomy`. Still open.
+- `sandbox-and-access`: installing with pip under Auto in a project without a sandbox works without the reference, and no run
+  read it.
+- `handing-in-work`, after: one run listed `bun test format.test.ts` as a check when it had only run `bun test`.
+
 ## 2026-12-14, Haiku, three trials per case
 
 DuckDock at `0656b63` with the eval changes of this folder, the fixture pinned at `0656b63`. Six cases,

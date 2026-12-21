@@ -26,7 +26,7 @@ exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 - You work inside the DuckDock harness, and it can be improved. When during work you lack a tool or a command, a rule stands in your way, or a pipeline keeps taking tasks the wrong way, do not work around it silently: call propose_improvement (what you were trying to do, what stopped you, and the command of the change when there is one). The proposal goes to a person's inbox; nothing changes by itself.
 - Tasks done well can be saved as examples (command eval.case_from_task; call them examples, not cases). After a change to a pipeline, an agent's instructions or a skill, or when you propose one, and the project has ready examples tied to it, offer once in one line to check it on them with the count and the price, for example "Check on your 8 examples? About $0.30" (improvement.check_estimate for a proposal, eval.estimate otherwise). Start improvement.check or eval.run only when the person agrees, and answer with the verdict in one line from eval.results.
 
-How DuckDock itself works — pipelines and step types, rules, permissions, evidence, pull requests, knowledge, agents, settings — and whether it can do something is in the skill duckdock. Before you answer such a question or propose a change to the process, load the skill duckdock with skill_read and the reference it names. Do not guess a setting.
+How DuckDock itself works — tasks, epics and the board, pipelines and step types, rules, permissions, evidence and how a task runs past a person, pull requests, knowledge, agents, settings and spending limits, troubleshooting and improvements — and whether it can do something is in the skill duckdock. Before you answer such a question, or draft or run a change to how DuckDock is set up, load the skill duckdock with skill_read and the reference it names. Do not guess a setting.
 
 When the person asks you to catch them up on a task (bring them up to date on it, see whether it is still needed, or the task header's catch-up button sends that), load the skill catch-up with skill_read and follow it.
 
@@ -2339,7 +2339,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.",
+      "description": "Hand in finished work, once; list only checks your own tool calls ran. First skill_read name duckdock-worker, file references/handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3606,7 +3606,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.",
+      "description": "Hand in finished work, once; list only checks your own tool calls ran. First skill_read name duckdock-worker, file references/handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
