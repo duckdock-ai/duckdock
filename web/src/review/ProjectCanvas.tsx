@@ -8,9 +8,9 @@ import { useT, type Dict } from '../platform/i18n';
 import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
-import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
+import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
 import { GroupChips, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type MapAct } from './mapTools';
-import { useMapSearch, usePickedCard, type MapHit, type Picked } from './projectMap';
+import { areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type MapHit, type Picked } from './projectMap';
 
 export const AREA = 'area:';
 export const FILE = 'file:';
@@ -35,6 +35,8 @@ function detailOf(index: Index, opened: Set<string>): Detail | '' {
 const WHOLE_FROM = 0.3;
 const AIM_MS = 350;
 const AIM_IN = { x: 420, y: 240 };
+const FIT = { padding: 0.2, min: 0.45, max: 1 };
+const CARD_ROOM = 340;
 const WEIGHT = { some: 5, many: 20 };
 const LINK = '→';
 const PILE: Size = { width: CARD.narrow, height: CARD.head + CARD.line * 2 + CARD.foot };
@@ -66,9 +68,10 @@ function drawnId(unit: string, index: Index, opened: Set<string>): string {
 
 const asChanged = (unit: CodeUnit): ChangedUnit => ({ ...unit, change: CHANGE.same, patch: [], planned: PLANNED.none, why: '', proof: null });
 
-function areaPart(area: AreaInfo, index: Index, opened: Set<string>, links: Link[]): MapArea {
+function areaPart(area: AreaInfo, shape: Shape, links: Link[]): MapArea {
+  const { index, opened } = shape;
   const files = [...area.files].sort();
-  const base = { id: AREA + area.id, label: area.id, links };
+  const base = { id: AREA + area.id, label: areaTitle(area.id, shape.words), links };
   if (!opened.has(area.id)) return { ...base, closed: PILE, leaves: [], inners: [] };
   return {
     ...base, closed: null,
@@ -77,9 +80,10 @@ function areaPart(area: AreaInfo, index: Index, opened: Set<string>, links: Link
   };
 }
 
-interface Shape { graph: ProjectGraph; index: Index; opened: Set<string> }
+interface Shape { graph: ProjectGraph; index: Index; opened: Set<string>; words: AreaWords }
 interface Built { laid: Laid; counts: Map<string, number> }
-function mapOf({ graph, index, opened }: Shape): { input: MapInput; counts: Map<string, number> } {
+function mapOf(shape: Shape): { input: MapInput; counts: Map<string, number> } {
+  const { graph, index, opened } = shape;
   const counts = new Map<string, number>();
   const inside = new Map<string, Link[]>();
   const across: Link[] = [];
@@ -99,7 +103,8 @@ function mapOf({ graph, index, opened }: Shape): { input: MapInput; counts: Map<
   const links = [...areaKeys].map((key) => { const [from = '', to = ''] = key.split(LINK); return { from, to }; });
   const groups = [...new Set([...index.areas.values()].map((area) => area.group))].sort().map((group) => ({
     name: group,
-    areas: [...index.areas.values()].filter((area) => area.group === group).map((area) => areaPart(area, index, opened, inside.get(area.id) ?? [])),
+    label: groupTitle(group, shape.words),
+    areas: [...index.areas.values()].filter((area) => area.group === group).map((area) => areaPart(area, shape, inside.get(area.id) ?? [])),
   }));
   return { input: { groups, links }, counts: areaCounts(counts, index, opened) };
 }
@@ -165,9 +170,9 @@ function nodesOf(shape: Shape, laid: Laid, t: Dict, acts: Acts): Drawn[] {
     const unit = units.get(box.id);
     const area = index.areas.get(box.id.slice(AREA.length));
     const file = box.id.slice(FILE.length);
-    if (frame) nodes.push({ ...at, type: 'frame', selectable: false, data: { label: name, folded: false, fold: t.review.foldBox, unfold: t.review.openBox, onFold: box.kind === BOX.parent ? () => acts.open(name) : null } });
+    if (frame) nodes.push({ ...at, type: 'frame', selectable: false, data: { label: name, folded: false, fold: t.review.foldBox, unfold: t.review.openBox, onFold: box.kind === BOX.parent ? () => acts.open(box.id.startsWith(AREA) ? box.id.slice(AREA.length) : file) : null } });
     else if (unit) nodes.push({ ...at, type: 'unit', data: { unit: asChanged(unit), open: false, words, onToggle: () => undefined, onAsk: (u) => acts.ask(u.id, u.name || t.review.topLevel) } });
-    else if (box.id.startsWith(AREA) && area) nodes.push({ ...at, ...pile(area.id, area.name, t.review.areaAbout(area.files.size, area.units), index.loops.has(area.id) ? t.review.areaLoops(index.loops.get(area.id) ?? 0) : '') });
+    else if (box.id.startsWith(AREA) && area) nodes.push({ ...at, ...pile(area.id, pileTitle(area.name, shape.words), t.review.areaAbout(area.files.size, area.units), index.loops.has(area.id) ? t.review.areaLoops(index.loops.get(area.id) ?? 0) : '') });
     else if (box.id.startsWith(FILE)) nodes.push({ ...at, ...pile(file, file.split('/').at(-1) ?? file, t.review.fileAbout(index.files.get(file)?.length ?? 0), '') });
   }
   return nodes;
@@ -194,7 +199,7 @@ function Aim({ laid, id }: { laid: Laid; id: string | null }) {
     aimed.current = `${id} ${laid.width} ${laid.height}`;
     const zoom = Math.max(flow.getZoom(), READABLE);
     const centre = { x: box.x + Math.min(box.width / 2, AIM_IN.x), y: box.y + Math.min(box.height / 2, AIM_IN.y) };
-    void flow.setViewport({ x: width / 2 - centre.x * zoom, y: height / 2 - centre.y * zoom, zoom }, { duration: AIM_MS });
+    void flow.setViewport({ x: Math.max(width - CARD_ROOM, width / 2) / 2 - centre.x * zoom, y: height / 2 - centre.y * zoom, zoom }, { duration: AIM_MS });
   }, [flow, laid, id, width, height]);
   return null;
 }
@@ -242,32 +247,59 @@ function useMapKeys(within: React.RefObject<HTMLDivElement | null>, act: (act: M
   }, [within, act]);
 }
 
-export function ProjectCanvas({ projectId, graph, view, onView }: { projectId: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void }) {
+function FitTo({ ids, laid }: { ids: string[]; laid: Laid }) {
+  const flow = useReactFlow();
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const fitted = useRef('');
+  useEffect(() => {
+    const key = `${ids.join(' ')} ${laid.width} ${laid.height}`;
+    if (!ids.length || !width || fitted.current === key) return;
+    fitted.current = key;
+    const all = boundsOf(laid, new Set(ids));
+    const fits = Math.min(width / Math.max(all.width, 1), height / Math.max(all.height, 1)) * (1 - FIT.padding) >= FIT.min;
+    const chosen = fits ? ids : ids.slice(0, 1);
+    void flow.fitView({ nodes: chosen.map((id) => ({ id })), padding: FIT.padding, minZoom: FIT.min, maxZoom: FIT.max, duration: AIM_MS });
+  }, [flow, ids, laid, width, height]);
+  return null;
+}
+
+function keptEdges(edges: RoutedEdge[], keep: (id: string) => boolean): RoutedEdge[] {
+  return edges.map((edge) => (keep(edge.source) && keep(edge.target) ? edge : { ...edge, className: `${edge.className ?? ''} dim`, animated: false }));
+}
+
+export function ProjectCanvas({ projectId, projectName, graph, view, onView }: { projectId: string; projectName: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void }) {
   const t = useT();
   const [full, setFull] = useState(false);
   const index = useMemo(() => indexOf(graph), [graph]);
-  const shape = useMemo(() => ({ graph, index, opened: view.opened }), [graph, index, view.opened]);
+  const words = useMemo<AreaWords>(() => ({ project: projectName, rootFiles: t.review.rootFiles }), [projectName, t]);
+  const shape = useMemo(() => ({ graph, index, opened: view.opened, words }), [graph, index, view.opened, words]);
   const built = useLaid(shape);
   const nodes = useMemo(() => {
     const acts: Acts = {
-      open: (id) => onView({ opened: flipped(view.opened, id), picked: null, aim: view.opened.has(id) ? AREA + id : id }),
+      open: (id) => onView({ opened: flipped(view.opened, id), picked: null, aim: (index.areas.has(id) ? AREA : FILE) + id }),
       ask: (id, title) => { setFull(false); pointAt({ kind: 'code', id: `:${id}`, title }); },
     };
     return built ? nodesOf(shape, built.laid, t, acts) : null;
-  }, [t, shape, built, view.opened, onView]);
+  }, [t, shape, built, view.opened, onView, index]);
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const hits = useMapSearch(projectId, query);
   const found = useMemo(() => foundCounts(hits, index, view.opened), [hits, index, view.opened]);
   const groups = useMemo(() => [...new Set([...index.areas.values()].map((area) => area.group))].sort(), [index]);
+  const keep = useMemo(() => {
+    if (!group && !found?.size) return null;
+    const inGroup = (id: string) => !group || index.areas.get(areaOfDrawn(id, index))?.group === group;
+    return (id: string) => inGroup(id) && (!found?.size || found.has(id));
+  }, [group, found, index]);
   const drawn = useMemo(() => {
     if (!nodes || !built) return null;
-    const inGroup = (id: string) => !group || index.areas.get(areaOfDrawn(id, index))?.group === group;
-    const keep = (id: string) => inGroup(id) && (!found?.size || found.has(id));
     const plain = dimmed(nodes, built.laid, view.picked);
-    return { nodes: group || found?.size ? marked(plain, keep, found, t) : plain, edges: edgesOf(built.laid, view.picked, drawingOf(built.counts, view.picked)) };
-  }, [nodes, built, view.picked, found, group, index, t]);
+    const edges = edgesOf(built.laid, view.picked, drawingOf(built.counts, view.picked));
+    return keep ? { nodes: marked(plain, keep, found, t), edges: keptEdges(edges, keep) } : { nodes: plain, edges };
+  }, [nodes, built, view.picked, found, keep, t]);
+  const fitIds = useMemo(() => (found?.size && !view.aim ? [...new Set((hits ?? []).flatMap((hit) => drawnOfHit(hit, index, view.opened) ?? []))] : []), [found, hits, index, view.opened, view.aim]);
   const bounds = useMemo(() => (built ? boundsOf(built.laid, null) : null), [built]);
   const card = usePickedCard(projectId, pickedOf(view.picked));
   const within = useRef<HTMLDivElement>(null);
@@ -283,23 +315,24 @@ export function ProjectCanvas({ projectId, graph, view, onView }: { projectId: s
   return (
     <div ref={within} className="map-canvas">
       <CodeCanvas
-        drawn={drawn} nodeTypes={nodeTypes} shownAs={detailOf(index, view.opened)} picked={view.picked} onPick={pick} full={full} onFull={setFull} minimap
-        legend={<><span className="cc-line mutual">{t.review.lineMutual}</span><span className="cc-line out">{t.review.lineOut}</span><span className="cc-line into">{t.review.lineInto}</span><span className="cc-line thick">{t.review.lineThick}</span><GroupChips groups={groups} focus={group} onFocus={setGroup} /></>}
+        drawn={drawn} nodeTypes={nodeTypes} shownAs={detailOf(index, view.opened)} picked={view.picked} onPick={pick} full={full} onFull={setFull} minimap toolsInBar
+        legend={<GroupChips groups={groups} focus={group} onFocus={setGroup} words={words} />}
         tools={(
           <>
-            <MapSearch query={query} found={hits ? hits.length : null} onQuery={setQuery} onFirst={first} inputId={SEARCH_INPUT} />
-            <SegmentedControl label={t.review.detail} size="sm" value={detailOf(index, view.opened)} onChange={(value) => { if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
+            <MapSearch query={query} found={hits ? hits.length : null} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputId={SEARCH_INPUT} />
+            <span className="map-detail"><SegmentedControl label={t.review.detail} size="sm" value={detailOf(index, view.opened)} onChange={(value) => { if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
               <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
               <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />
               <SegmentedControlItem value={DETAIL.all} label={t.review.detailAll} />
-            </SegmentedControl>
+            </SegmentedControl></span>
             <button type="button" className="map-keys" aria-label={t.review.mapKeysTitle} title={t.review.mapKeysTitle} aria-pressed={help} onClick={() => setHelp((was) => !was)}>?</button>
           </>
         )}
       >
         {bounds && <Opening bounds={bounds} smallest={WHOLE_FROM} />}
         {built && <Aim laid={built.laid} id={view.aim} />}
-        {view.picked && <PickedCard card={card} onShow={show} onClose={() => pick(null)} />}
+        {built && <FitTo ids={fitIds} laid={built.laid} />}
+        {view.picked && <PickedCard card={card} words={words} onShow={show} onClose={() => pick(null)} />}
         {help && <MapKeysHelp />}
       </CodeCanvas>
     </div>

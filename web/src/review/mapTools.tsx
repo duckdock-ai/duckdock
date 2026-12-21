@@ -3,8 +3,8 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useT } from '../platform/i18n';
-import { WHOLE } from '../../../server/src/models/codeMap.shared';
-import { isAreaCard, type AreaCard, type Explained, type MapLink } from './projectMap';
+import { useState } from 'react';
+import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapLink } from './projectMap';
 
 export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all';
 export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
@@ -27,14 +27,19 @@ export function MapSearch({ query, found, onQuery, onFirst, inputId }: SearchPro
   );
 }
 
-export function GroupChips({ groups, focus, onFocus }: { groups: string[]; focus: string | null; onFocus: (group: string | null) => void }) {
+const CHIPS_SHOWN = 4;
+export function GroupChips({ groups, focus, onFocus, words }: { groups: string[]; focus: string | null; onFocus: (group: string | null) => void; words: AreaWords }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   if (groups.length < 2) return null;
+  const shown = open ? groups : groups.slice(0, CHIPS_SHOWN).concat(focus && groups.indexOf(focus) >= CHIPS_SHOWN ? [focus] : []);
+  const rest = groups.length - shown.length;
   return (
-    <span className="map-groups" role="group" aria-label={t.review.mapGroups}>
-      {groups.map((group) => (
-        <button key={group} type="button" className={`map-chip${focus === group ? ' on' : ''}`} aria-pressed={focus === group} title={group} onClick={() => onFocus(focus === group ? null : group)}>{group === WHOLE ? t.review.mapRootGroup : group}</button>
+    <span className={`map-groups${open ? ' open' : ''}`} role="group" aria-label={t.review.mapGroups}>
+      {shown.map((group) => (
+        <button key={group} type="button" className={`map-chip${focus === group ? ' on' : ''}`} aria-pressed={focus === group} title={groupTitle(group, words)} onClick={() => onFocus(focus === group ? null : group)}>{groupTitle(group, words)}</button>
       ))}
+      {(rest > 0 || open) && <button type="button" className="map-chip more" aria-expanded={open} onClick={() => setOpen((was) => !was)}>{open ? t.review.chipsLess : `+${rest}`}</button>}
     </span>
   );
 }
@@ -65,12 +70,12 @@ function NodeCard({ card, onShow }: { card: Explained; onShow: (id: string) => v
   );
 }
 
-function AreaFacts({ card }: { card: AreaCard }) {
+function AreaFacts({ card, words }: { card: AreaCard; words: AreaWords }) {
   const t = useT();
-  const crossing = (title: string, list: AreaCard['in']) => (list.length ? <section><Text type="supporting" weight="semibold">{title}</Text><ul>{list.slice(0, SHOWN_AREAS).map((one) => <li key={one.area}><Text type="supporting" color="secondary">{`${one.area} · ${one.count}`}</Text></li>)}</ul></section> : null);
+  const crossing = (title: string, list: AreaCard['in']) => (list.length ? <section><Text type="supporting" weight="semibold">{title}</Text><ul>{list.slice(0, SHOWN_AREAS).map((one) => <li key={one.area}><Text type="supporting" color="secondary">{`${areaTitle(one.area, words)} · ${one.count}`}</Text></li>)}</ul></section> : null);
   return (
     <>
-      <Text weight="semibold">{card.id}</Text>
+      <Text weight="semibold">{areaTitle(card.id, words)}</Text>
       <Text type="supporting" color="secondary">{t.review.cardFiles(card.files_total, card.units)}</Text>
       {crossing(t.review.cardInto, card.in)}
       {crossing(t.review.cardOutOf, card.out)}
@@ -79,13 +84,13 @@ function AreaFacts({ card }: { card: AreaCard }) {
   );
 }
 
-export function PickedCard({ card, onShow, onClose }: { card: Explained | AreaCard | null; onShow: (id: string) => void; onClose: () => void }) {
+export function PickedCard({ card, words, onShow, onClose }: { card: Explained | AreaCard | null; words: AreaWords; onShow: (id: string) => void; onClose: () => void }) {
   const t = useT();
   return (
-    <Panel position="top-left" className="map-card">
+    <Panel position="top-right" className="map-card">
       <button type="button" className="map-card-close" aria-label={t.review.cardClose} title={t.review.cardClose} onClick={onClose}>×</button>
       {!card && <Text type="supporting" color="secondary">{t.review.cardReading}</Text>}
-      {card && (isAreaCard(card) ? <AreaFacts card={card} /> : <NodeCard card={card} onShow={onShow} />)}
+      {card && (isAreaCard(card) ? <AreaFacts card={card} words={words} /> : <NodeCard card={card} onShow={onShow} />)}
     </Panel>
   );
 }
@@ -93,9 +98,11 @@ export function PickedCard({ card, onShow, onClose }: { card: Explained | AreaCa
 export function MapKeysHelp() {
   const t = useT();
   return (
-    <Panel position="bottom-left" className="dg-help map-help">
+    <Panel position="top-left" className="dg-help map-help">
       <Text type="supporting" weight="semibold">{t.review.mapKeysTitle}</Text>
       <dl>{MAP_SHORTCUTS.map((shortcut) => <div key={shortcut.key}><dt><Kbd keys={shortcut.combo} /></dt><dd>{t.review.mapKeys[shortcut.act]}</dd></div>)}</dl>
+      <Text type="supporting" weight="semibold">{t.review.mapLines}</Text>
+      <span className="map-help-lines"><span className="cc-line mutual">{t.review.lineMutual}</span><span className="cc-line out">{t.review.lineOut}</span><span className="cc-line into">{t.review.lineInto}</span><span className="cc-line thick">{t.review.lineThick}</span></span>
     </Panel>
   );
 }

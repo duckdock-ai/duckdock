@@ -132,7 +132,7 @@ function aboutOf(t: Dict, graph: ProjectGraph | null | undefined): string {
   return t.review.mapCounts(new Set(graph.units.map((unit) => areaOf(unit.file).id)).size, new Set(graph.units.map((unit) => unit.file)).size, graph.units.length);
 }
 
-function CodeMap({ projectId, notify }: { projectId: string; notify: (m: string) => void }) {
+function CodeMap({ projectId, projectName, notify }: { projectId: string; projectName: string; notify: (m: string) => void }) {
   const t = useT();
   const { status, rebuild } = useMapStatus(projectId);
   const graph = useProjectGraph(projectId, status?.building ? '' : `${status?.head ?? ''} ${status?.took_ms ?? 0}`);
@@ -153,7 +153,7 @@ function CodeMap({ projectId, notify }: { projectId: string; notify: (m: string)
       )}
       {graph?.analysed && (
         <div className="review-map">
-          <ProjectCanvas projectId={projectId} graph={graph} view={view} onView={setView} />
+          <ProjectCanvas projectId={projectId} projectName={projectName} graph={graph} view={view} onView={setView} />
           <Findings graph={graph} onShow={(finding) => setView((was) => shownBy(finding, was))} />
         </div>
       )}
@@ -189,7 +189,7 @@ export function ReviewPage({ project, tasks, onOpenTask, notify }: Props) {
   return (
     <div className="review-page">
       <header className="review-head"><div><Text type="large" weight="semibold">{t.review.title}</Text><Text color="secondary">{t.review.pageAbout}</Text></div></header>
-      <CodeMap key={project.id} projectId={project.id} notify={notify} />
+      <CodeMap key={project.id} projectId={project.id} projectName={project.name} notify={notify} />
       <header className="review-head">
         <div><Text type="large" weight="semibold">{t.review.models}</Text><Text color="secondary">{t.review.about}</Text></div>
         <span className="spacer" />

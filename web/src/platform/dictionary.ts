@@ -1373,6 +1373,8 @@ export interface Dict {
     mapFoundHere: (n: number) => string;
     mapGroups: string;
     mapRootGroup: string;
+    chipsLess: string;
+    mapLines: string;
     cardUsedBy: (n: number) => string;
     cardUses: (n: number) => string;
     cardTests: string;
