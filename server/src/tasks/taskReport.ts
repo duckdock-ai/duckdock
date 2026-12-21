@@ -10,6 +10,7 @@ import { PASS, type Performer } from '../flows/steps.js';
 import { readJson } from '../platform/stored.js';
 import { reach } from './reach.js';
 import { runRecords } from '../projects/runRecords.js';
+import { unfoundLinks } from '../flows/reportLinks.js';
 
 
 const ran = z.object({ command: z.string(), passed: z.boolean(), output: z.string() });
@@ -27,7 +28,7 @@ type Confirmed = 'passed' | 'failed' | 'not_run';
 export const taskReport = define({
   name: 'task.report',
   effect: 'read',
-  description: 'What is known about a task\'s work and from whom: the files changed, the commands DuckDock ran itself with their output, the review findings, where the project runs, the record of each agent run (model, tokens by kind, time and failures of each tool, the cost of each sub-agent; the same as in spend.task), and separately what the agent said without DuckDock having checked it.',
+  description: 'What is known about a task\'s work and from whom: the files changed, the commands DuckDock ran itself with their output, the review findings, where the project runs, the record of each agent run (model, tokens by kind, time and failures of each tool, the cost of each sub-agent; the same as in spend.task), and separately what the agent said without DuckDock having checked it, with the files, checks and tasks its report names that DuckDock did not find (unfound).',
   input: z.object({ id: z.string() }),
   run: async ({ id }, actor) => {
     const task = reach(id, actor);
@@ -48,6 +49,7 @@ export const taskReport = define({
       checked,
       review: review ? { ...review, passed: review.verdict === PASS } : null,
       claims: work ? { ...work, checks: work.checks.map((c) => ({ ...c, confirmed: confirmed(c.command) })) } : null,
+      unfound: unfoundLinks(task.id),
       environments: environmentsOf(task.project_id).map(shownEnvironment),
       processes: taskProcesses(task.id).filter((p) => p.state !== 'ended').map(shownProcess),
       shots: listArtifacts(task.id).length,

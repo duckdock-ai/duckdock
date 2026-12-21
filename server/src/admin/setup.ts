@@ -7,7 +7,7 @@ import { DEFAULT_DOCUMENT_GLOBS, documentGlobs, previewDocuments } from '../know
 import { placeService } from '../agents/ask.js';
 import { connectionCreate } from '../agents/connectionCommands.js';
 import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
-import { accounts } from '../people/auth.js';
+import { accountAt } from '../people/auth.js';
 import { cache } from '../platform/cache.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -27,13 +27,12 @@ const shownNames = (names: string[]): string => {
   return names.length > NAMES_SHOWN ? m().setup.andMore(shown, names.length - NAMES_SHOWN) : shown;
 };
 
-interface MachineFacts { programs: SetupStep[]; claude: { installed: boolean; signedIn: boolean } | null }
+interface MachineFacts { programs: SetupStep[]; claude: { installed: boolean; signedIn: boolean } }
 const MACHINE_KEY = 'here';
 const MACHINE_FACTS_KEPT = 1;
 async function readMachine(): Promise<MachineFacts> {
-  const [programs, signedIn] = await Promise.all([machineSteps(), accounts()]);
-  const claude = signedIn.find((a) => a.provider === 'claude');
-  return { programs, claude: claude ? { installed: claude.installed, signedIn: claude.signedIn } : null };
+  const [programs, claude] = await Promise.all([machineSteps(), accountAt('claude')]);
+  return { programs, claude: { installed: claude.installed, signedIn: claude.signedIn } };
 }
 const machine = cache<MachineFacts>({ name: 'setup.machine', maxEntries: MACHINE_FACTS_KEPT, dropOn: () => ({ auth: () => { rereadMachine(); } }) });
 const machineFacts = (recheck: boolean) => machine.load(MACHINE_KEY, readMachine, { anew: recheck });
@@ -45,7 +44,7 @@ function agentStep(facts: MachineFacts): SetupStep {
   const working = listConnections().filter((c) => c.ok).map(connectionShown);
   if (working.length) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: shownNames(working), hint: '', checkable: true };
   const { claude } = facts;
-  const hint = !claude?.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
+  const hint = !claude.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
   return { id: 'agent', required: true, state: SETUP_STATE.todo, title: words.agent, value: words.notSet, hint, checkable: listConnections().length > 0 };
 }
 
@@ -57,12 +56,14 @@ function projectStep(): SetupStep {
 }
 
 const TERMS_DEFAULT = 'haiku';
+const termsPlace = (model: string) => placeService({ connectionId: serviceRun('terms').connectionId, model }).catch(() => null);
 async function termsStep(): Promise<SetupStep> {
   const words = m().setup;
   const model = termsModel();
-  const place = model ? null : await placeService({ connectionId: serviceRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
-  const fix = model ? null : { kind: 'setting' as const, key: serviceKeys('terms').model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
-  return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
+  const place = await termsPlace(model || TERMS_DEFAULT);
+  const runs = place?.model || model || TERMS_DEFAULT;
+  const fix = model ? null : { kind: 'setting' as const, key: serviceKeys('terms').model, value: TERMS_DEFAULT, label: words.termsOn(runs) };
+  return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(runs) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
 const OLLAMA_OPENAI = 'ollama-openai';
@@ -142,7 +143,7 @@ export const setupKnowledge = define({
     const globs = documentGlobs(project);
     const preview = await previewDocuments(project, globs.length ? globs : DEFAULT_DOCUMENT_GLOBS);
     const terms = { model: termsModel(), connectionId: serviceRun('terms').connectionId };
-    const place = terms.model ? await placeService(terms).catch(() => null) : null;
+    const place = terms.model ? await termsPlace(terms.model) : null;
     const embedder = embedderNow();
     return {
       documents: { on: globs.length > 0, globs: globs.length ? globs : DEFAULT_DOCUMENT_GLOBS, files: preview.documents, rules: preview.rules },

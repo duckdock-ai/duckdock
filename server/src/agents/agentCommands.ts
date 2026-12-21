@@ -29,7 +29,7 @@ const agentFields = {
   browser: z.union([z.boolean(), z.number()]).optional(),
   effort: z.enum(['', ...EFFORT_LEVELS]).optional().describe('How hard the agent thinks and works: low, medium, high, xhigh or max; empty leaves it to the model'),
   internet: z.enum(INTERNET).optional().describe('open: the agent may reach the internet (within the project list when the project is isolated); off: only this machine'),
-  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run may start (the Agent tool of Claude Code), 0 to ${MAX_SUBAGENTS}; 0, the default, turns them off. A sub-agent repeats the whole context and multiplies the cost; allow them only for an agent whose work is split by design`),
+  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run may start (the Agent tool of Claude Code), 0 to ${MAX_SUBAGENTS}; 0, the default, turns them off. The agents of plugins turned on for the project are not counted here: they stay available, up to ${MAX_SUBAGENTS} a run, unless a step turns sub-agents off. A sub-agent repeats the whole context and multiplies the cost; allow them only for an agent whose work is split by design`),
   skills: z.union([z.string(), z.array(z.string())]).optional(),
   connection_id: z.string().nullish(),
   place_id: z.string().nullish().describe('Where this agent works: a place id from place.list, such as a Docker container; null or local for this machine. A step or a task may choose another place; a project\'s place applies when none is chosen.'),

@@ -48,10 +48,24 @@ export function routeLayers(lines: RouteLine[]): string[][] {
 }
 
 export interface TaskReport {
-  work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown> };
+  work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown>; unreported?: boolean };
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
   held?: { ts: number; text: string; question?: boolean; asks?: string[]; turns?: number; unstarted?: boolean } | null;
   decided?: { ts: number; kind: 'accepted' | 'returned' | 'closed'; text: string; override?: string } | null;
+}
+export const NOTHING_MARK = 'nothing';
+const ENDING_DOTS = /[.\s]+$/;
+export const markSaid = (mark: string | undefined): string => {
+  const said = (mark ?? '').trim();
+  return said.replace(ENDING_DOTS, '').toLowerCase() === NOTHING_MARK ? '' : said;
+};
+export type OpenWork = { how: 'unfinished'; unfinished: string; unmet: string[] } | { how: 'unreported'; said: string };
+export function openWorkOf(work: TaskReport['work']): OpenWork | null {
+  if (!work) return null;
+  if (work.unreported) return { how: 'unreported', said: work.summary };
+  const unfinished = markSaid(work.unfinished);
+  const unmet = work.criteria.filter((criterion) => !criterion.met).map((criterion) => criterion.text);
+  return unfinished || unmet.length ? { how: 'unfinished', unfinished, unmet } : null;
 }
 const stored = (text: string | undefined, empty: string): unknown => { try { return JSON.parse(text || empty); } catch { return undefined; } };
 export function taskReport(task: { report?: string }): TaskReport {

@@ -19,7 +19,7 @@ const itemShape = z.object({ area: z.string(), name: z.string(), act: z.string()
 const planShape = z.object({ items: z.array(itemShape), refused: z.object({ item: itemShape, message: z.string() }).nullable(), unchecked: z.array(z.string()) });
 const answerShape = z.object({ output: z.unknown().optional(), error: z.string().optional() });
 
-const server = spawn(process.execPath, [join(import.meta.dir, '..', 'server', 'src', 'index.ts')], { env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: ANY_PORT }, stdio: ['ignore', 'ignore', 'pipe'] });
+const server = spawn(process.execPath, [join(import.meta.dir, '..', 'server', 'src', 'index.ts')], { env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: ANY_PORT, DUCKDOCK_NO_DIALOGS: '1' }, stdio: ['ignore', 'ignore', 'pipe'] });
 let said = '';
 server.stderr.on('data', (chunk: Buffer) => { said = `${said}${chunk.toString()}`; });
 

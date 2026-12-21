@@ -16,12 +16,15 @@ const toolGuards: ((call: ToolCall) => Promise<ToolVerdict>)[] = [];
 const flowChecks: ((draft: FlowDraft) => string[])[] = [];
 const runToolSources: ((ctx: ToolContext) => McpTool<ToolContext>[])[] = [];
 const runPartSources: ((projectId: string) => RunParts)[] = [];
+const pluginAgentSources: ((projectId: string) => string[])[] = [];
 const taskChangeChecks: ((change: TaskChange) => { refused: string } | { fields: Record<string, unknown> })[] = [];
 
 export const addToolGuard = (guard: (call: ToolCall) => Promise<ToolVerdict>) => { toolGuards.push(guard); };
 export const addFlowCheck = (check: (draft: FlowDraft) => string[]) => { flowChecks.push(check); };
 export const addRunToolSource = (source: (ctx: ToolContext) => McpTool<ToolContext>[]) => { runToolSources.push(source); };
 export const addRunPartSource = (source: (projectId: string) => RunParts) => { runPartSources.push(source); };
+export const addPluginAgentSource = (source: (projectId: string) => string[]) => { pluginAgentSources.push(source); };
+export const extensionPluginAgents = (projectId: string): string[] => [...new Set(pluginAgentSources.flatMap((source) => source(projectId)))];
 export const addTaskChangeCheck = (check: (change: TaskChange) => { refused: string } | { fields: Record<string, unknown> }) => { taskChangeChecks.push(check); };
 export function taskChangeAllowed(change: TaskChange): { refused: string } | { fields: Record<string, unknown> } {
   let fields: Record<string, unknown> = {};

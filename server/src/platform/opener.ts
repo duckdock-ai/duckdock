@@ -20,12 +20,21 @@ export function openerPage(url: string, folder: string): string {
   return page;
 }
 
-const hasDesktop = () => process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+const TEST_RUN = 'test';
+const NO_DIALOGS = 'DUCKDOCK_NO_DIALOGS';
+const HEADLESS_MARKS = ['CI', 'SSH_CONNECTION', 'SSH_TTY'];
+export const desktopBarred = (): boolean => process.env.NODE_ENV === TEST_RUN || Boolean(process.env[NO_DIALOGS]) || HEADLESS_MARKS.some((mark) => Boolean(process.env[mark]));
+const hasDesktop = () => !desktopBarred() && (process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY));
+
+const heldBack: string[] = [];
+export const heldBackFromDesktop = (): string[] => [...heldBack];
+export const holdBack = (what: string): void => { heldBack.push(what); };
 
 export const canOpenOnDesktop = (): boolean => Boolean(OPENERS[process.platform]) && hasDesktop();
 
 export function openOnDesktop(path: string): boolean {
   const [opener, ...words] = OPENERS[process.platform] ?? [];
+  if (desktopBarred()) { holdBack(path); return false; }
   if (!opener || !hasDesktop()) return false;
   const child = spawn(opener, [...words, pathToFileURL(path).href], { stdio: 'ignore', detached: true, windowsHide: true });
   child.once('error', () => undefined);

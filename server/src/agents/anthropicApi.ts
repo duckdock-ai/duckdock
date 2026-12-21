@@ -16,10 +16,8 @@ function clientOf(connection: Reached): Anthropic | null {
   return null;
 }
 
-export const ANTHROPIC_PICTURE_EDGE = 1568;
 export const anthropicApi = sdkApi<Anthropic>({
   clientOf,
-  pictureEdge: ANTHROPIC_PICTURE_EDGE,
   listed: async (client) => {
     const models: { id: string; name: string; created: number }[] = [];
     for await (const model of client.models.list()) models.push({ id: model.id, name: model.display_name || model.id, created: Date.parse(model.created_at) || 0 });

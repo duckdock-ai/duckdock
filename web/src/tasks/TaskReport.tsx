@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { onReportSpot, takeReportSpot } from '../platform/taskTab';
 import { TaskDiagrams } from './TaskDiagrams';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
@@ -6,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { api, type Environment, type TaskProcess } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { TitledPart } from '../platform/TitledPart';
+import { markSaid } from '../../../server/src/shapes/pipeline.shared';
 
 type Confirmed = 'passed' | 'failed' | 'not_run';
 interface Ran { step: string; ts: number; command: string; passed: boolean; output: string; current: boolean }
@@ -15,7 +17,22 @@ interface Report {
   checked: Ran[];
   review: { step: string; ts: number; verdict: string; passed: boolean; summary: string; findings: Finding[] } | null;
   claims: { step: string; ts: number; summary: string; unfinished: string; alsoChanged?: string; unverified?: string; checks: { command: string; passed: boolean; confirmed: Confirmed }[]; criteria: { text: string; met: boolean; evidence: string }[] } | null;
+  unfound: Unfound | null;
   environments: Environment[]; processes: TaskProcess[]; shots: number;
+}
+interface Unfound { files: string[]; commands: string[]; tasks: string[] }
+const UNFOUND_KINDS = ['files', 'commands', 'tasks'] as const;
+
+function useReportSpot(taskId: string, ready: boolean) {
+  const box = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState(() => takeReportSpot(taskId));
+  useEffect(() => onReportSpot(taskId, setSpot), [taskId]);
+  useEffect(() => {
+    if (!ready || !spot) return;
+    const found = [...(box.current?.querySelectorAll<HTMLElement>('[data-spot]') ?? [])].find((one) => one.dataset.spot === spot);
+    found?.scrollIntoView({ block: 'center' });
+  }, [ready, spot]);
+  return { box, spot };
 }
 
 const SEVERITY_COLOR: Record<string, string> = { blocker: 'red', major: 'orange', minor: 'gray' };
@@ -28,17 +45,18 @@ interface TaskReportProps { taskId: string; projectId: string; stamp: string; on
 export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }: TaskReportProps) {
   const t = useT();
   const [report, setReport] = useState<Report | null>(null);
+  const { box, spot } = useReportSpot(taskId, report !== null);
   useEffect(() => {
     let live = true;
     api<Report>(`/tasks/${taskId}/report`).then((got) => { if (live) setReport(got); }).catch((e: Error) => notify(e.message));
     return () => { live = false; };
   }, [taskId, stamp, notify]);
   if (!report) return <div className="task-report"><Text color="secondary">{t.common.loading}</Text></div>;
-  const { changed, checked, review, claims, environments, processes, shots } = report;
+  const { changed, checked, review, claims, unfound, environments, processes, shots } = report;
   const time = (ts: number) => new Date(ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = (pick: 'added' | 'removed') => (changed ?? []).reduce((sum, f) => sum + (f[pick] ?? 0), 0);
   return (
-    <div className="task-report">
+    <div className="task-report" ref={box}>
       <TaskDiagrams taskId={taskId} projectId={projectId} stamp={stamp} editable={false} notify={notify} />
       {checked.length > 0 && <Part title={t.report.checked} hint={t.report.checkedHint}>
         {checked.map((c) => (
@@ -97,6 +115,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
       </Part>}
       <Part title={t.report.claims} hint={t.report.claimsHint} claimed>
         <Claims claims={claims} time={time} />
+        <UnfoundList unfound={unfound} spot={spot} />
       </Part>
     </div>
   );
@@ -123,10 +142,27 @@ function Claims({ claims, time }: { claims: Report['claims']; time: (ts: number)
           {c.evidence && <small className="report-evidence">{c.evidence}</small>}
         </div>
       ))}
-      {claims.unfinished && <div><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{claims.unfinished}</Markdown></div>}
+      {markSaid(claims.unfinished) && <div><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{claims.unfinished}</Markdown></div>}
       {claims.alsoChanged && <div><Text type="supporting" color="secondary">{t.task.accountAlsoChanged}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{claims.alsoChanged}</Markdown></div>}
       {claims.unverified && <div><Text type="supporting" color="secondary">{t.task.accountUnverified}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{claims.unverified}</Markdown></div>}
     </>
+  );
+}
+
+function UnfoundList({ unfound, spot }: { unfound: Unfound | null; spot: string }) {
+  const t = useT();
+  const rows = UNFOUND_KINDS.flatMap((kind) => (unfound?.[kind] ?? []).map((item) => ({ kind, item })));
+  if (!rows.length) return null;
+  return (
+    <div className="report-unfound">
+      <Text type="supporting" weight="semibold">{t.report.unfound}</Text>
+      {rows.map(({ kind, item }) => (
+        <div key={`${kind}:${item}`} className={`report-finding${item === spot ? ' is-spot' : ''}`} data-spot={item}>
+          <span className="chip chip-red">{t.report.unfoundKinds[kind]}</span>
+          <code>{item}</code>
+        </div>
+      ))}
+    </div>
   );
 }
 

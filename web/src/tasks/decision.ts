@@ -35,5 +35,8 @@ export function decisionOutcome(words: DecisionWords, task: Decided, merge: Outl
 
 export const outlookInDetails = (merge: { behind: number; conflicts: string[] }): boolean => merge.behind > 0 && !merge.conflicts.length;
 
+const OPEN_WORK = ['unfinished', 'unreported'] as const;
+export type OpenWait = (typeof OPEN_WORK)[number];
+export const openWaitOf = (task: { waiting?: { kind: string } | null | undefined }): OpenWait | null => OPEN_WORK.find((kind) => kind === task.waiting?.kind) ?? null;
 export const isHeld = (gate: { held: boolean } | undefined): boolean => gate?.held === true;
 export const reasonOf = (gate: { held: boolean } | undefined, reason: string): { override: string } | { why: string } => (isHeld(gate) ? { override: reason } : { why: reason });

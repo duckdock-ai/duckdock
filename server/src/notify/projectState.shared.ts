@@ -107,3 +107,14 @@ export function workOf<T extends WorkTask>(all: readonly T[], projectId?: string
     total: tasks.length,
   };
 }
+
+export const WAIT_ORDER: readonly string[] = ['repeated', 'question', 'stopped', 'held', 'unfinished', 'unreported', 'accept', 'start'];
+interface ForMe { id: string; kind?: string | undefined; waiting?: TaskWaiting | null | undefined; author?: string | undefined; updated: number }
+type Snoozed = (kind: 'task', id: string, wait: string) => boolean;
+const urgencyOf = (task: ForMe): number => WAIT_ORDER.indexOf(task.waiting?.kind ?? '');
+
+export function tasksForMe<T extends ForMe>(tasks: readonly T[], me: string | null, scope: Scope, isSnoozed: Snoozed): T[] {
+  return tasks
+    .filter((task) => task.kind !== 'epic' && concerns(task, me, scope) && !!task.waiting && !isSnoozed('task', task.id, task.waiting.kind))
+    .sort((a, b) => urgencyOf(a) - urgencyOf(b) || a.updated - b.updated);
+}

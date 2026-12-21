@@ -30,7 +30,7 @@ import { reachServer, ServerUnreachable } from './reach';
 const STALLED_AFTER_MS = 180_000;
 
 export type Status = TaskState;
-export type WaitKind = 'repeated' | 'question' | 'accept' | 'held' | 'stopped' | 'start';
+export type WaitKind = 'repeated' | 'question' | 'unfinished' | 'unreported' | 'accept' | 'held' | 'stopped' | 'start';
 export type ImprovementKind = 'pipeline' | 'purpose' | 'prompt' | 'skill' | 'tools' | 'missing' | 'rule';
 export type ImprovementState = 'open' | 'accepted' | 'rejected' | 'failed';
 export type ImprovementEval = 'none' | 'needed' | 'better' | 'same' | 'worse';
@@ -126,7 +126,7 @@ export interface GateCheck { left: string; operator: 'equals' | 'not_equals' | '
 export interface GateHold { by: string; why: string; rule_id: string | null }
 export interface TaskGate { state: 'not_applicable' | 'satisfied' | 'unsatisfied' | 'overridden'; blocks: boolean; checks: GateCheck[]; holds: GateHold[]; held: boolean }
 export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
-export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string }
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string; items: string[] }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
 export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by?: string; place_id?: string | null; placed_on?: string | null; start_commit?: string; pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
@@ -154,7 +154,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   archived?: number | null;
   catch_up?: string; catch_up_at?: number | null;
   author?: string; author_name?: string;
-  waiting?: { kind: WaitKind; people: string[] } | null;
+  waiting?: { kind: WaitKind; people: string[]; why: string } | null;
   hosting?: boolean;
   decides?: boolean;
   evidence?: EvidenceShown[];
