@@ -21,7 +21,7 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import { run, CommandError } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { STARTED_ORIGIN } from '../src/shapes/autonomy.shared.js';
-import { createProject, createTask, getProject, getTask, openAsksOfTask, setTask, updateProject, type Stage, type Task } from '../src/db.js';
+import { createPermissionRule, createProject, createTask, getProject, getTask, openAsksOfTask, revokePermissionRule, setTask, updateProject, type Stage, type Task } from '../src/db.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-unsandboxed-reads-'));
 const scratch = mkdtempSync(join(tmpdir(), 'duckdock-unsandboxed-scratch-'));
@@ -100,6 +100,25 @@ test('a guard-only run reaches only the project hosts: a new address and a searc
   expect(openAsksOfTask(task.id).map((ask) => [ask.kind, ask.subject]).sort()).toEqual([['host', 'elsewhere.example.net'], ['host', 'other.example.org']]);
   expect((await guardFor(runOf(taskOf()))('WebSearch', { query: 'sqlite wal' }, true)).allow).toBe(false);
   updateProject(project.id, { hosts: '[]' });
+});
+
+const allowRule = (kind: string, pattern: string) => createPermissionRule({ kind, pattern, match: '', effect: 'allow', place: 'any', scope: 'project', scope_id: project.id, origin: 'set', template: '', category: '', risk: '', remember: 1, once: 0, note: '', by: 'test', ask_id: null });
+
+test('web reads of a guard-only run follow the project rules: what a rule allows runs without a question', async () => {
+  const host = allowRule('host', 'reference.example.org');
+  const search = allowRule('search', 'any');
+  const task = taskOf();
+  const guard = guardFor(runOf(task));
+  expect(hostsFor(runOf(task))).toContain('reference.example.org');
+  expect((await guard('WebFetch', { url: 'https://reference.example.org/guide' }, true)).allow).toBe(true);
+  expect((await guard('mcp__playwright__browser_navigate', { url: 'https://reference.example.org/' }, true)).allow).toBe(true);
+  expect((await guard('WebSearch', { query: 'sqlite wal' }, true)).allow).toBe(true);
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  revokePermissionRule(host.id, 'test');
+  revokePermissionRule(search.id, 'test');
+  const later = taskOf();
+  expect((await guardFor(runOf(later))('WebSearch', { query: 'sqlite wal' }, true)).allow).toBe(false);
+  expect(openAsksOfTask(later.id).map((ask) => ask.kind)).toEqual(['search']);
 });
 
 test('a guard-only run reads no hidden place of the home folder with the file tools', async () => {
