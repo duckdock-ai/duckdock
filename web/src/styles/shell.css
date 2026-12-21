@@ -309,7 +309,7 @@ dialog.palette-dialog { margin-block: 12vh auto; }
 .sidebar-more { align-self: flex-start; height: 26px; margin-inline-start: 18px; padding: 0 8px; border: none; border-radius: 6px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 12.5px; cursor: pointer; }
 .sidebar-more:hover { color: var(--color-text-primary); background: var(--color-overlay-hover); }
 .sidebar-foot { display: flex; align-items: center; gap: 2px; margin: 0 -8px -8px; padding: 6px 8px; border-top: var(--border-width) solid var(--color-border); }
-.sidebar-foot > .sidebar-row { flex: 1; min-width: 0; position: relative; }
+.sidebar-foot > .sidebar-row { flex: 1; min-width: 0; position: relative; gap: 6px; padding: 0 6px; }
 .sidebar-foot > .sidebar-row .rail-flag { position: static; }
 .sidebar-foot > button:not(.sidebar-row):not(.sidebar-icon), .sidebar-foot > div > button:not(.sidebar-icon) { position: relative; flex: none; display: grid; place-items: center; width: var(--row); height: var(--row); border: none; border-radius: 8px; background: none; color: var(--color-text-secondary); cursor: pointer; }
 .sidebar-foot > button:not(.sidebar-row):not(.sidebar-icon):hover, .sidebar-foot > div > button:not(.sidebar-icon):hover { background: var(--color-overlay-hover); color: var(--color-text-primary); }

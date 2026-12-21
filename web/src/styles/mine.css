@@ -39,6 +39,7 @@
 @keyframes station-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .station.running .station-dot { animation: none; border-top-color: var(--color-warning); background: var(--color-warning); } .track span { transition: none; } }
 @media (max-width: 900px) { .mine { padding: var(--spacing-3); } }
+.improve > header > * { flex: none; }
 .improve > header .spacer { flex: 1; }
 .improve-card { border-inline-start: 3px solid var(--color-border-emphasized); }
 .improve-card.pipeline, .improve-card.purpose { border-inline-start-color: var(--color-text-purple); }

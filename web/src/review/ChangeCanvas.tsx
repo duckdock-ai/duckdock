@@ -135,7 +135,7 @@ export function ChangeCanvas({ map, taskId }: { map: ChangeMap; taskId: string }
     <CodeCanvas
       drawn={drawn} nodeTypes={nodeTypes} shownAs={`${folded.size}`} picked={picked} onPick={setPicked} full={full} onFull={setFull} minimap={map.units.length >= MINIMAP_FROM}
       legend={<>{LEGEND.filter(inLegend).map((tone) => <span key={tone} className={`cc-key ${tone}`}>{names[tone]}</span>)}<span className="cc-line own">{t.review.flowOut}</span><span className="cc-line into">{t.review.flowInto}</span></>}
-      tools={<button type="button" className="cc-tool" onClick={() => { setPicked(null); setFolded(allFolded ? new Set() : filesOf(map)); }}>{allFolded ? t.review.openAll : t.review.foldAll}</button>}
+      tools={() => <button type="button" className="cc-tool" onClick={() => { setPicked(null); setFolded(allFolded ? new Set() : filesOf(map)); }}>{allFolded ? t.review.openAll : t.review.foldAll}</button>}
     >
       {bounds && <Opening bounds={bounds} smallest={READABLE} />}
     </CodeCanvas>

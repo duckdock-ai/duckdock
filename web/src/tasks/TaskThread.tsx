@@ -73,13 +73,13 @@ function ThreadComposer({ task, thread, value, onChange, onSend, act, onStop, on
   const t = useT();
   const running = task.status === 'running';
   const waiting = running && task.steers ? task.pending_input.trim() : '';
-  const talking = useTalkOver(task.id);
+  const [talking, talked] = useTalkOver(task.id);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (talking) box.current?.querySelector<HTMLElement>('textarea, [contenteditable="true"]')?.focus(); }, [talking]);
   return (
     <div ref={box} {...fieldMark('text')}><ChatComposer
       density="compact"
-      onSubmit={onSend}
+      onSubmit={(text) => { onSend(text); talked(); }}
       value={value}
       onChange={onChange}
       isStopShown={running || thread.busy}
