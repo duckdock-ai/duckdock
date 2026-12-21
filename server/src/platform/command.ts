@@ -19,7 +19,7 @@ export class ConsentNeeded extends Error {
 }
 
 export class ProposeInstead extends Error {
-  constructor(readonly command: string, readonly input: unknown) { super(command); }
+  constructor(readonly command: string, readonly input: unknown, readonly elsewhere = false) { super(command); }
 }
 
 export interface PersonRef { id: string; name: string; effects: Effect[]; manage: boolean }
@@ -108,7 +108,7 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
   const ownInitiative = changes && !personAsked();
-  if ((ownInitiative || (changes && elsewhere(actor, outer.input))) && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
+  if ((ownInitiative || (changes && elsewhere(actor, outer.input))) && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input, !ownInitiative);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
   if (ownInitiative && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
   if (use !== 'ask') return;

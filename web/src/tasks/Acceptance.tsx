@@ -10,7 +10,7 @@ export function useAcceptLabel(task: Task, sending: boolean, merge: MergeState |
   const t = useT();
   if (sending) return t.task.sending;
   if (task.accept_label) return task.accept_label;
-  if (appliesChanges(task, merge)) return t.task.applyChanges;
+  if (appliesChanges(task, merge)) return merge?.into ? t.task.applyTo(merge.into) : t.task.applyChanges;
   return task.branch ? t.task.accept : t.task.acceptResult;
 }
 

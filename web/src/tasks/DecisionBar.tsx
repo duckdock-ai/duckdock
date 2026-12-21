@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { ButtonGroup } from '@astryxdesign/core/ButtonGroup';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import type { Task } from '../platform/api';
@@ -7,7 +11,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
+import { branchShown, copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -16,14 +20,13 @@ import { gateWordsOf } from './gateWordsOf';
 
 const RETURN_ROWS = 2;
 
-function BranchFrom({ branch, notify }: { branch: string; notify: (m: string) => void }) {
+function BranchFrom({ branch, taskId, notify }: { branch: string; taskId: string; notify: (m: string) => void }) {
   const t = useT();
   const copy = () => void navigator.clipboard.writeText(branch).then(() => notify(t.task.branchCopied));
   return (
-    <span className="decision-branch" title={branch}>
-      {t.task.decisionFrom}&nbsp;<code>{middleCut(branch)}</code>
-      <button type="button" className="icon-btn tip" aria-label={t.task.branchCopy} onClick={copy}><NavIcon name="copy" /></button>
-    </span>
+    <button type="button" className="decision-branch" title={`${branch} · ${t.task.branchCopy}`} aria-label={`${t.task.branchCopy}: ${branch}`} onClick={copy}>
+      <NavIcon name="branch" /><code>{middleCut(branchShown(branch, taskId))}</code>
+    </button>
   );
 }
 
@@ -62,19 +65,24 @@ export function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: Re
   );
 }
 
-function DecisionText({ task, merge, label, held, hasTotals, notify }: { task: Task; merge: MergeState | null; label: string; held: boolean; hasTotals: { files: number; plus: number; minus: number } | null; notify: (m: string) => void }) {
+interface TextProps { task: Task; merge: MergeState | null; label: string; held: boolean; hasTotals: { files: number; plus: number; minus: number } | null; onReview: () => void; notify: (m: string) => void }
+function DecisionText({ task, merge, label, held, hasTotals, onReview, notify }: TextProps) {
   const t = useT();
   const clash = !!merge?.conflicts.length;
+  const into = mergesNext(task) && merge?.into && (merge.files || merge.conflicts.length) ? merge.into : '';
   return (
     <div className="review-bar-text">
-      <Text weight="medium">{`${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
-      <span className="decision-facts">
-        {hasTotals && <Text type="supporting" color="secondary" hasTabularNumbers>{t.code.totals(hasTotals.files, hasTotals.plus, hasTotals.minus)}</Text>}
-        {hasTotals && task.branch && <Text type="supporting" color="secondary"><BranchFrom branch={task.branch} notify={notify} /></Text>}
-        {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
+      <span className="decision-sentence">
+        <Text weight="medium">{into ? t.task.readyToApply(into) : `${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
+        {hasTotals && <Text color="secondary" hasTabularNumbers>{t.code.totals(hasTotals.files, hasTotals.plus, hasTotals.minus)}</Text>}
+        {hasTotals && <button type="button" className="link" onClick={onReview}>{t.task.seeChanges}</button>}
+        {hasTotals && task.branch && <BranchFrom branch={task.branch} taskId={task.id} notify={notify} />}
+      </span>
+      {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
+      <span className="decision-checks">
+        <EvidenceLine evidence={task.evidence ?? []} behind={merge?.behind ?? 0} />
         <Details task={task} merge={merge} />
       </span>
-      <EvidenceLine evidence={task.evidence ?? []} behind={merge?.behind ?? 0} />
       <GateLine gate={task.gate} />
       {held && <Text type="supporting" color="secondary">{t.task.gateHeld}</Text>}
     </div>
@@ -89,17 +97,23 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
   const held = isHeld(task.gate);
   const words = held ? { label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway } : { label: t.task.decideWhyLabel, hint: t.task.decideWhyHint, button: label };
   const [text, setText] = useState('');
-  const back = task.return_label || t.moves.returnLabel;
+  const back = task.return_label || t.moves.sendBack;
   const send = () => { onReturn(text.trim()); setText(''); setReturning(false); };
+  const noted = held ? t.task.gateAnyway : t.task.acceptWithNote(label);
   return (
     <div className="review-bar-box">
       <div className={`review-bar decision-bar${merge?.conflicts.length ? ' clash' : ''}`}>
-        <DecisionText task={task} merge={merge} label={label} held={held} hasTotals={totals} notify={notify} />
+        <DecisionText task={task} merge={merge} label={label} held={held} hasTotals={totals} onReview={onReview} notify={notify} />
         <div className="decision-actions">
-          {totals && <Button size="sm" variant="ghost" label={t.task.decisionChanges} onClick={onReview} />}
           <Button size="sm" variant="secondary" label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />
-          <Button size="sm" variant={held ? 'secondary' : 'ghost'} label={`${held ? t.task.gateAnyway : t.task.decideWhy}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
-          <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked || held} onClick={() => onAccept()} />
+          {held
+            ? <Button variant="primary" size="sm" label={`${noted}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
+            : (
+              <ButtonGroup label={label} size="sm">
+                <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked} onClick={() => onAccept()} />
+                <DropdownMenu items={[{ label: noted, description: t.task.decideWhyHint, onClick: () => setReasoning(true) }]} alignment="end" renderTrigger={(props) => <IconButton {...props} size="sm" variant="primary" label={noted} icon={<Icon icon="chevronDown" />} isDisabled={busy || isBlocked} />} />
+              </ButtonGroup>
+            )}
         </div>
       </div>
       {returning && (

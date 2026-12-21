@@ -13,6 +13,7 @@ const SHOWN_LINES = 300;
 const SPOKEN = inArray(chat.role, ['user', 'agent']);
 const titleOf = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH);
 const containsWord = (word: string): SQL => like(sql`LOWER(${chat.text})`, `%${word}%`);
+export const personWrote = (conversationId: string): boolean => !!orm.select({ id: chat.id }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, 'user'))).limit(1).get();
 const hasLines = (conversationId: string): boolean => !!orm.select({ id: chat.id }).from(chat).where(eq(chat.conversation_id, conversationId)).limit(1).get();
 const setConversation = (id: string, f: Partial<Conversation>) => { if (Object.keys(f).length) orm.update(conversations).set(f).where(eq(conversations.id, id)).run(); };
 
