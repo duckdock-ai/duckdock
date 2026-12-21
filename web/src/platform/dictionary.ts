@@ -435,7 +435,6 @@ export interface Dict {
     agents: string;
     agentsHint: (running: number, slots: number) => string;
     dock: string;
-    attention: string;
     exists: string;
     existsHint: string;
     plan: string;

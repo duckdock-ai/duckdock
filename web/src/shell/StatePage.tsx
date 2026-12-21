@@ -13,7 +13,7 @@ import { MEMORY_CHANGED } from '../platform/memoryList';
 import { agoText } from '../platform/PullRow';
 import { showPage, showView } from '../platform/route';
 import { StatusMark } from '../platform/StatusMark';
-import { ProjectBadge, ProjectsContext } from '../platform/projectBadge';
+import { ProjectBadge } from '../platform/projectBadge';
 import { TitledPart } from '../platform/TitledPart';
 import { GoalCard } from '../chat/LeadGoal';
 import { useAcross } from '../platform/across';
@@ -97,7 +97,6 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
   const { openDiagram, shown: diagram } = useDiagramOpener(project.id, notify);
   const acts: Acts = { openTask: onOpenTask, openDiagram, projectId: project.id };
   const { waits } = useForMe(tasks, useContext(MeContext), project.id, notify);
-  const attention = [...work.stuck, ...work.waiting];
   return (
     <main className="state-page">
       <header className="state-top">
@@ -118,7 +117,6 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
         </div>
         <div className="state-column">
           {work.running.length > 0 && <AgentsNow running={work.running} state={state} slots={project.slots} acts={acts} />}
-          {attention.length > 0 && <Attention rows={attention} acts={acts} />}
           <Exists knowledge={known?.knowledge ?? null} acts={acts} />
         </div>
       </div>
@@ -252,26 +250,6 @@ function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: St
             </li>
           );
         })}
-      </ul>
-    </Part>
-  );
-}
-
-function Attention({ rows, acts }: { rows: Task[]; acts: Acts }) {
-  const t = useT();
-  const projects = useContext(ProjectsContext);
-  return (
-    <Part title={t.projectState.attention}>
-      <ul className="state-rows">
-        {rows.map((task) => (
-          <li key={task.id}>
-            <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
-              <StatusMark status={task.status} label={t.status[task.status].title} />
-              <span className="state-row-text"><Text maxLines={2}>{task.title}</Text>{task.project_id !== acts.projectId && <Text type="supporting" color="secondary" maxLines={1}>{projects.find((one) => one.id === task.project_id)?.name}</Text>}</span>
-              <WaitBadge task={task} />
-            </button>
-          </li>
-        ))}
       </ul>
     </Part>
   );

@@ -374,7 +374,6 @@ const en: Dict = {
    
     agentsHint: (running, slots) => `${running} of ${slots} places taken`,
     dock: 'DuckDock',
-    attention: 'Tasks that wait for you',
     exists: 'What exists',
     existsHint: 'From the project knowledge',
     plan: 'Plan',
