@@ -4,7 +4,7 @@ import { CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/cor
 import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import type { SearchSource } from '@astryxdesign/core/Typeahead';
-import { api, command, type Project, type State } from '../platform/api';
+import { command, type Project, type State } from '../platform/api';
 import { showChatLine } from '../platform/chatPlace';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { useT, type Dict } from '../platform/i18n';
@@ -16,7 +16,7 @@ import { PANEL_VIEWS, type PanelView } from '../../../server/src/platform/screen
 import { offeredChat, setPaletteOpener, useChatCommands, type ChatCommand } from '../chat/CommandsPalette';
 import type { SlashDeps } from '../chat/slashActions';
 import { settingsAnywhere } from '../settings/Settings';
-import { asksSlash, GROUPS, paletteRows, ranked, type Act, type Entry as RowEntry, type Kind, type Row } from './paletteRows';
+import { GROUPS, paletteRows, ranked, type Act, type Entry as RowEntry, type Kind, type Row } from './paletteRows';
 
 const PALETTE_KEY = 'k';
 const FILE_KEY = 'p';
@@ -27,8 +27,6 @@ const RECENT_KEY = 'duckdock.palette.recent';
 const RECENT_KEPT = 6;
 const SHOWN_PER_GROUP = 6;
 const SHORT_ID = 6;
-const CONVERSATION_QUERY_MIN = 2;
-const CONVERSATION_SEARCH_DELAY_MS = 200;
 const FOUND_KINDS = new Set<Kind>(['tasks', 'conversations', 'pages', 'pipelines', 'agents']);
 const SCREENS: PanelView[] = PANEL_VIEWS.filter((view) => view !== 'settings' && view !== 'customize');
 const KIND_ICON: Record<Kind, IconName> = { tasks: 'board', conversations: 'comment', pages: 'memory', screens: 'expand', settings: 'settings', pipelines: 'pipelines', agents: 'agents', chat: 'chat', skills: 'tools' };
@@ -38,8 +36,8 @@ interface PaletteItem { id: string; label: string; auxiliaryData: { group: strin
 interface FoundTask { id: string; title: string; project_id: string; status: string; archived: number | null }
 interface FoundPage { id: string; title: string; project_id: string }
 interface FoundNamed { id: string; name: string }
-interface Found { tasks: FoundTask[]; pages: FoundPage[]; pipelines: FoundNamed[]; agents: FoundNamed[] }
-interface FoundConversation { id: string; title: string; archived: number; messages: number }
+interface FoundConversation { id: string; title: string; project_id: string; project_name: string; archived: number }
+interface Found { tasks: FoundTask[]; pages: FoundPage[]; conversations: FoundConversation[]; pipelines: FoundNamed[]; agents: FoundNamed[] }
 
 const isEntry = (value: unknown): value is Entry => !!value && typeof value === 'object' && 'id' in value && typeof value.id === 'string' && 'label' in value && typeof value.label === 'string'
   && 'about' in value && typeof value.about === 'string' && 'kind' in value && GROUPS.some((g) => g === value.kind) && 'act' in value && typeof value.act === 'string';
@@ -53,15 +51,13 @@ const actLabel = (t: Dict, act: Act) => ({ open: t.palette.open, run: t.palette.
 const iconOf = (entry: RowEntry): IconName => (isIconName(entry.icon) ? entry.icon : KIND_ICON[entry.kind]);
 const toItem = (t: Dict) => ({ group, entry }: Row): PaletteItem => ({ id: entry.id, label: entry.label, auxiliaryData: { group: t.palette.groups[group], about: entry.about, act: entry.act, kind: entry.kind, icon: iconOf(entry) } });
 
-function conversationEntries(t: Dict, project: Project, list: FoundConversation[]): Entry[] {
-  return list.filter((one) => one.messages > 0).map((one): Entry => ({ id: `conversation:${project.id}:${one.id}`, label: one.title || t.chat.untitled, about: one.archived ? t.palette.archived : project.name, kind: 'conversations', act: 'open' }));
-}
 
 function foundEntries(t: Dict, state: State, found: Found): Entry[] {
   const projectName = (id: string) => state.projects.find((one) => one.id === id)?.name ?? '';
   const statusOf = (task: FoundTask) => (task.archived ? t.palette.archived : Object.entries(t.status).find(([key]) => key === task.status)?.[1].title ?? task.status);
   return [
     ...found.tasks.map((task): Entry => ({ id: `task:${task.project_id}:${task.id}`, label: task.title, about: [projectName(task.project_id), statusOf(task), `#${task.id.slice(0, SHORT_ID)}`].filter(Boolean).join(' · '), kind: 'tasks', act: 'open' })),
+    ...found.conversations.map((one): Entry => ({ id: `conversation:${one.project_id}:${one.id}`, label: one.title || t.chat.untitled, about: [one.project_name, one.archived ? t.palette.archived : ''].filter(Boolean).join(' · '), kind: 'conversations', act: 'open' })),
     ...found.pages.map((page): Entry => ({ id: `page:${page.project_id}:${page.id}`, label: page.title, about: projectName(page.project_id), kind: 'pages', act: 'open' })),
     ...found.pipelines.map((one): Entry => ({ id: `pipeline:${one.id}`, label: one.name, about: t.palette.groups.pipelines, kind: 'pipelines', act: 'open' })),
     ...found.agents.map((one): Entry => ({ id: `agent:${one.id}`, label: one.name, about: t.palette.groups.agents, kind: 'agents', act: 'open' })),
@@ -70,20 +66,6 @@ function foundEntries(t: Dict, state: State, found: Found): Entry[] {
 
 function openConversation(projectId: string, conversation: string, here: string | undefined, notify: (text: string) => void) {
   showChatLine(projectId, conversation, null).then(() => { if (here !== projectId) showProject(projectId); }).catch((e: Error) => notify(e.message));
-}
-
-function useConversationSearch(t: Dict, state: State, project: Project | undefined) {
-  const asked = useRef(0);
-  return useCallback(async (query: string): Promise<Entry[]> => {
-    const mine = ++asked.current;
-    const words = query.trim();
-    if (words.length < CONVERSATION_QUERY_MIN || asksSlash(words)) return [];
-    await new Promise((settle) => setTimeout(settle, CONVERSATION_SEARCH_DELAY_MS));
-    if (mine !== asked.current) return [];
-    const projects = [...state.projects].sort((a, b) => Number(b.id === project?.id) - Number(a.id === project?.id));
-    const found = await Promise.all(projects.map((one) => api<{ list: FoundConversation[] }>(`/projects/${one.id}/conversations?q=${encodeURIComponent(words)}`).then((got) => conversationEntries(t, one, got.list)).catch(() => [])));
-    return found.flat();
-  }, [t, state.projects, project?.id]);
 }
 
 function openFound(id: string, here: string | undefined, notify: (text: string) => void): boolean {
@@ -112,7 +94,7 @@ function useLocal(state: State, project: Project | undefined, chat: ChatCommand[
 }
 
 interface Source { source: SearchSource<PaletteItem>; shownItem: (id: string) => PaletteItem | undefined }
-function useSource(t: Dict, state: State, talks: (query: string) => Promise<Entry[]>, local: Local): Source {
+function useSource(t: Dict, state: State, local: Local): Source {
   return useMemo(() => {
     const shown = new Map<string, PaletteItem>();
     const keep = (rows: Row[]) => { const items = rows.map(toItem(t)); shown.clear(); for (const item of items) shown.set(item.id, item); return items; };
@@ -124,12 +106,11 @@ function useSource(t: Dict, state: State, talks: (query: string) => Promise<Entr
         return keep(paletteRows(recentEntries().filter(known), [...(await find('')).filter((one) => one.kind === 'tasks'), ...sections], '', SHOWN_PER_GROUP));
       },
       search: async (query: string) => {
-        const [found, conversations] = await Promise.all([find(query), talks(query)]);
-        return keep(paletteRows([], [...ranked(local.entries, query), ...conversations, ...found], query, SHOWN_PER_GROUP));
+        return keep(paletteRows([], [...ranked(local.entries, query), ...(await find(query))], query, SHOWN_PER_GROUP));
       },
     };
     return { source, shownItem: (id: string) => shown.get(id) };
-  }, [t, state, talks, local]);
+  }, [t, state, local]);
 }
 
 function usePaletteKeys(open: () => void) {
@@ -192,8 +173,7 @@ export function Palette({ state, project, onPlace, notify }: PaletteProps) {
   useEffect(() => setPaletteOpener(open), [open]);
   const chat = useChatCommands(isOpen ? chatDeps : null, isOpen);
   const local = useLocal(state, project, chat);
-  const talks = useConversationSearch(t, state, project);
-  const { source, shownItem } = useSource(t, state, talks, local);
+  const { source, shownItem } = useSource(t, state, local);
   const pointer = usePointerMoved(isOpen);
   const choose = (value: string) => {
     setOpen(false);

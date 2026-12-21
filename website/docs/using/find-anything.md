@@ -14,8 +14,8 @@ arrow keys; <kbd>Esc</kbd> closes it. You never need the mouse. The mouse picks 
 
 - **Tasks** of every project, by the words of their title or by the first characters of their id.
   Each row says the project, the state of the task and the start of its id.
-- **Conversations** of every project, by their title or by words said in them, once you type two
-  characters. Each row says its project; opening one from another project switches to that project.
+- **Conversations** of every project, by their title or by words said in them. Each row says its
+  project; opening one from another project switches to that project.
 - **Knowledge pages** of every project, by their title.
 - **Screens** of the current project: For me, Board, Knowledge, Pull requests and the others.
 - **Settings**: every section, the parts of the project settings and the fields you can search for
