@@ -10,7 +10,7 @@ import { epicState, shownState } from '../shapes/taskStates.shared.js';
 import { m } from '../platform/i18n.js';
 import { redacted } from '../platform/redact.js';
 
-export { taskCriteria, taskNeeds, taskReport, type Criterion, type TaskReport } from '../shapes/pipeline.shared.js';
+export { BRIEF_FIELDS, taskBrief, taskCriteria, taskNeeds, taskReport, type BriefField, type Criterion, type TaskBrief, type TaskReport } from '../shapes/pipeline.shared.js';
 
 type TaskChange = Partial<Omit<Task, 'id'>>;
 

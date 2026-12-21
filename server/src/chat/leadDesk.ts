@@ -48,6 +48,20 @@ export const projectNamed = (ref: string) => listProjects().find((p) => p.id ===
 export const unknownProject = (ref: string): string => `There is no project "${ref}". The projects are: ${listProjects().map((p) => p.name).join(', ')}. When it is not clear which one the person means, ask them.`;
 export const PROJECT_FIELD = 'The project this acts on, by name or id from list_projects; omit for the home project of this chat.';
 const projectField = () => z.string().optional().describe(PROJECT_FIELD);
+const briefShape = {
+  objective: z.string().optional().describe('Brief: why the task exists, the outcome it serves, in one or two sentences.'),
+  deliver: z.string().optional().describe('Brief: what the worker hands back (a change, an answer, a page, a decision) and in what form.'),
+  write_scope: z.string().optional().describe('Brief: where the worker may change things: the folders or files it may write, or "nothing" when it only reads.'),
+  check: z.string().optional().describe('Brief: how to check the result is right: a command to run, a behaviour to see, the question it answers. A final check step of the pipeline reads it.'),
+};
+interface BriefGiven { objective?: string | undefined; deliver?: string | undefined; write_scope?: string | undefined; check?: string | undefined }
+const briefMissing = (a: BriefGiven & { changes_files?: boolean | undefined }): string[] => [
+  ...(['objective', 'deliver', 'check'] as const).filter((field) => !a[field]?.trim()),
+  ...(a.changes_files && !a.write_scope?.trim() ? ['write_scope'] : []),
+];
+const briefNeeded = (fields: string[]) => `Not created: the brief needs ${fields.join(', ')}. Fill them and call create_task again.`;
+const briefFrom = ({ objective, deliver, write_scope, check }: BriefGiven) => ([objective, deliver, write_scope, check].some((one) => one !== undefined) ? { objective, deliver, scope: write_scope, check } : undefined);
+
 export function inProject(home: Project, ref: string | undefined, work: (project: Project) => Said | Promise<Said>): Said | Promise<Said> {
   const project = ref ? projectNamed(ref) : home;
   return project ? work(project) : text(unknownProject(ref ?? ''));
@@ -123,10 +137,11 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       return text(taskDetails(t, events, signedBy(sender)));
     }),
 
-    tool('create_task', 'Create a task for a worker agent, in the home project of this chat or in the project you name. The description must be self-contained. It lands in the backlog and waits there until the person starts it.', {
+    tool('create_task', 'Create a task for a worker agent, in the home project of this chat or in the project you name. Give it a brief of four fields, objective, deliver, write_scope and check, and put everything else the worker needs into the description; together they must stand on their own. It lands in the backlog and waits there until the person starts it.', {
       project: projectField(),
       title: z.string().min(MIN_TASK_TITLE_CHARS),
-      description: z.string(),
+      ...briefShape,
+      description: z.string().describe('Free text for what the brief does not hold: context, constraints, what was already tried, links.'),
       pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps the pipeline leaves to the agent of the task; a pipeline whose work steps name their own agents refuses another one. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.'),
       route_reason: z.string().min(1).describe('Why this agent (or pipeline) fits the task, in one sentence naming what in its use_when or purpose matches. It is kept on the task for the person to check.'),
       type: z.string().optional().describe('Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.'),
@@ -141,19 +156,22 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
     }, async (a) => inProject(project, a.project, (to) => {
       if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
+      const unbriefed = a.kind === 'epic' ? [] : briefMissing(a);
+      if (unbriefed.length) return text(briefNeeded(unbriefed));
       try {
-        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     })),
 
-    tool('update_task', 'Change a task: title, description, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
+    tool('update_task', 'Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
       parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
-    }, async (a) => attempt(() => brief(run(taskUpdate, a, lead)))),
+      ...briefShape,
+    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => brief(run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead)))),
 
     tool('message_task', "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.", { id: z.string(), text: z.string().min(1) }, async (a) => attempt(() => brief(run(taskMessage, a, lead)))),
   ];

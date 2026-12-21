@@ -5,6 +5,7 @@ import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
 import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
 import { AddLine } from './AddLine';
+import { TaskBriefLines } from './TaskBriefLines';
 import { TaskSpend } from '../projects/Spend';
 import { TaskOutcome } from './TaskOutcome';
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -554,7 +555,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><TaskBriefLines task={task} notify={notify} /><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}

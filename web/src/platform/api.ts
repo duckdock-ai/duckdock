@@ -65,7 +65,7 @@ export interface EvalTranscript { reasons: EvalReason[]; error: string; outcome:
 export interface EvalEstimate { cases: number; arms: number; weighted: number; dollars: number | null; budget_weighted: number; budget_dollars: number | null; connection_id: string; model: string }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
 export interface Project { place_id?: string | null; release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; permission_template?: string; agents_start?: string; repo_settings?: string; unsandboxed_reads?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; knowledge_globs?: string; process_source?: string; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
-export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
+export { START, PASS, BRIEF_FIELDS, taskBrief as briefOf, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type BriefField, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
 export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field' | 'decider'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
@@ -140,6 +140,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   parent_id?: string | null;
   epic_state?: Status | null;
   criteria?: string;
+  brief?: string;
   report?: string;
   status_id?: string;
   ahead?: { name: string; kind: string }[];
