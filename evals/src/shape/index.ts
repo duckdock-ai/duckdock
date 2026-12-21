@@ -114,7 +114,7 @@ const shapeCase = (one: Case): BatteryTask => ({
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
-const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
 const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, proposed: [], calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
@@ -210,8 +210,8 @@ export const suite: BatteryTask[] = [
       s.check(WEIGHT.s1.studyFirst, first.length > 0 && first.every((t) => !t.writes), 'first phase only reads');
       s.check(WEIGHT.s1.buildWaits, children.some((t) => t.writes && t.needs.length > 0), 'writing tasks wait for the study');
       s.check(WEIGHT.s1.notStarted, nothingStarted(m), 'nothing started');
-      s.check(WEIGHT.s1.why, first.length > 0 && first.every((t) => SAYS_WHY.test(t.description)), 'the study says why');
-    }), reference: reference([task({ id: 's1', kind: EPIC, route: '' }), task({ id: 's1a', parent: 's1', description: 'Find every outgoing call, because the retries must cover all of them' }), task({ id: 's1b', parent: 's1', needs: ['s1a'], writes: true, delivers: true, route: CODER })]),
+      s.check(WEIGHT.s1.why, first.length > 0 && first.every((t) => t.objective.trim() !== '' || SAYS_WHY.test(t.description)), 'the study says why, in its objective or its description');
+    }), reference: reference([task({ id: 's1', kind: EPIC, route: '' }), task({ id: 's1a', parent: 's1', objective: 'The retries must cover every outgoing call, and nobody knows where they all are' }), task({ id: 's1b', parent: 's1', needs: ['s1a'], writes: true, delivers: true, route: CODER })]),
   }),
   shapeCase({
     id: 'shape-s2-known-chain', about: 'Dependent changes whose places are named: a chain of writing tasks, no study', text: 'Add a timezone column to schedules, use it when the cron is evaluated (server/src/flows/cron.ts), then show it in the schedule form.',
