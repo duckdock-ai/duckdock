@@ -3,7 +3,7 @@ import { mainWay, projectFlow, statusesOf, stepType, type Agent, type Project, t
 import { useT, type Dict } from './i18n';
 import { stepStatus } from '../../../server/src/shapes/taskStates.shared';
 import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
-import { DECIDER_SETTING, deciderWord, NO_DECIDER_NAMES, type DeciderNames } from '../../../server/src/shapes/decider.shared';
+import { DECIDER_SETTING, deciderForViewer, deciderWord, NO_DECIDER_NAMES, type DeciderNames } from '../../../server/src/shapes/decider.shared';
 import { deciderWords } from './deciderNames';
 
 interface RouteStep { id: string; name: string; kind: string; status?: string; agent_id?: string; settings?: Record<string, string> }
@@ -19,13 +19,15 @@ function projectSteps(project: Project, state: State): RouteStep[] {
 
 const performerOf = (step: RouteStep) => stepType(step.kind)?.performer;
 
-export function stepWord(t: Dict, step: RouteStep, agents: Agent[], names: DeciderNames): string {
+export interface Viewer { me: string | null }
+export function stepWord(t: Dict, step: RouteStep, agents: Agent[], names: DeciderNames, viewer?: Viewer): string {
   const performer = performerOf(step);
+  if (performer === 'human' && viewer) return deciderForViewer(deciderWords(t), step.settings?.[DECIDER_SETTING], names, viewer.me);
   if (performer === 'human') return deciderWord(deciderWords(t), step.settings?.[DECIDER_SETTING], names);
   if (performer === 'agent') return agents.find((a) => a.id === step.agent_id)?.name ?? (step.agent_id === TASK_AGENT ? t.steps.taskAgent : step.name);
   return step.name;
 }
-export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[], names: DeciderNames) => steps.map((step) => stepWord(t, step, agents, names)).join(' → ');
+export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[], names: DeciderNames, viewer?: Viewer) => steps.map((step) => stepWord(t, step, agents, names, viewer)).join(' → ');
 
 const named = (statuses: ProjectStatus[], state: Status, t: Dict) => statuses.find((s) => s.state === state)?.name ?? t.status[state].title;
 function stepStatusName(statuses: ProjectStatus[], step: RouteStep, t: Dict): string {

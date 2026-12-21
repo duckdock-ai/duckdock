@@ -1,10 +1,10 @@
 import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { useWaitReason } from './waitReason';
 import { queueWaitOf } from '../../../server/src/shapes/queueWait.shared';
-import { TaskWatchers } from '../settings/People.ee';
+import { MeContext, TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useContext, useRef, useState, type RefObject } from 'react';
 import { useNewTaskAsk } from '../platform/newTask';
 import { TaskContext, TaskQuick, finishing, type Act } from './taskActions';
 import { BulkBar } from './BulkBar';
@@ -437,19 +437,20 @@ function routeOwner(t: Dict, task: Task, state: State, names: DeciderNames): str
 
 const byPeopleOrAgents = (step: { kind: string }): boolean => stepType(step.kind)?.performer !== 'dock';
 
-function soloRoute(t: Dict, task: Task, state: State, names: DeciderNames): string {
+function soloRoute(t: Dict, task: Task, state: State, names: DeciderNames, me: string | null): string {
   const { agent } = taskRoute(task, state);
   const project = state.projects.find((p) => p.id === task.project_id);
   if (!agent || !project || task.called_by) return '';
-  return routeText(t, agentSteps(agent, project).filter(byPeopleOrAgents).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names);
+  return routeText(t, agentSteps(agent, project).filter(byPeopleOrAgents).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names, { me });
 }
 
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const names = useDeciderNames();
+  const me = useContext(MeContext);
   const { pipeline, stage, agent } = taskRoute(task, state);
   const inPipeline = pipeline && showsStep(task.status);
-  const route = pipeline ? '' : soloRoute(t, task, state, names);
+  const route = pipeline ? '' : soloRoute(t, task, state, names, me);
   return (
     <div className="card-meta">
       {inPipeline && stage ? <Badge variant={stepType(stage.kind)?.performer === 'human' ? 'purple' : 'blue'} label={stage.name} /> : null}

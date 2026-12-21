@@ -4855,6 +4855,8 @@ export interface Dict {
         anyone: string;
         role: (name: string) => string;
         onePerson: string;
+        you: string;
+        team: string;
       };
     };
     modelTool: {
