@@ -70,7 +70,7 @@ interface Props {
 
 const isExtension = (section: Section) => EXTENSIONS.some((one) => one === section);
 
-function searchEntries(t: Dict, state: State, project: Project | undefined, open: Open, onProject: (id: string) => void): SearchEntry[] {
+function settingsEntries(t: Dict, state: State, project: Project | undefined, open: Open, onProject: (id: string) => void): SearchEntry[] {
   const projectContext = (part?: ProjectPart) => (part ? `${t.settings.projectSettings} › ${t.settings.projectParts[part]}` : t.settings.projectSettings);
   const sections = APP_GROUPS.flatMap((group) => (group.sections === PROJECTS_ROWS ? [] : group.sections));
   return [
@@ -81,12 +81,14 @@ function searchEntries(t: Dict, state: State, project: Project | undefined, open
   ];
 }
 
+export const settingsAnywhere = (t: Dict, state: State, project: Project | undefined): SearchEntry[] => settingsEntries(t, state, project, (to, part) => (isExtension(to) ? showSection(to) : showSettingsPlace(to, part)), showProjectSettings);
+
 export function SettingsPage({ state, project, section, item, session, onSession, onOpen, onProject, onClose, notify }: Props) {
   const t = useT();
   const theme = useThemeChoice();
   useLanding(`${section}:${item ?? ''}`);
   const open: Open = (to, part) => (isExtension(to) ? showSection(to) : onOpen(to, part));
-  const search = searchEntries(t, state, project, open, onProject);
+  const search = settingsEntries(t, state, project, open, onProject);
   const home: Crumb = { label: t.settings.title, open: () => onOpen(SETTINGS_HOME, null) };
   if (section === SETTINGS_HOME) {
     return <SettingsFrame trail={[]} title={t.settings.title} lead={t.settings.homeLead} search={search}><AppHome state={state} open={open} onProject={onProject} /></SettingsFrame>;
@@ -191,7 +193,7 @@ export function CustomizePage({ state, project, section, item, onItem, notify }:
   const shownSection = extensionOf(section);
   const title = sectionTitle(t, shownSection);
   const home: Crumb = { label: t.settings.title, open: showSettingsHome };
-  const search = searchEntries(t, state, project, (to, part) => (isExtension(to) ? showSection(to) : showSettingsPlace(to, part)), showProjectSettings);
+  const search = settingsAnywhere(t, state, project);
   const back = () => onItem(null);
   const inside = (label: string): Crumb[] => [home, { label: title, open: back }, { label }];
   const connection = shownSection === 'services' && item ? state.service_connections.find((c) => c.id === item) : undefined;
