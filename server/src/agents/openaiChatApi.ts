@@ -3,6 +3,8 @@ import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
 import { chatCompat, imagePart, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
 import { modelPort } from './modelPort.js';
+import { llamaServerWindow } from './modelLimits.js';
+import { providerAt } from './modelCatalog.js';
 
 interface ChatClient { sdk: OpenAI; compat: ChatCompat }
 
@@ -29,6 +31,7 @@ export const openaiChatApi = sdkApi<ChatClient>({
   },
   port: ({ sdk, compat }) => {
     const own = sdk.withOptions({ maxRetries: 0 });
-    return modelPort({ baseUrl: own.baseURL }, openaiChatTurns(streamsOf(own), compat));
+    const place = providerAt(own.baseURL) ? { baseUrl: own.baseURL } : { baseUrl: own.baseURL, own: (model: string) => llamaServerWindow(own.baseURL, own.apiKey ?? '', model) };
+    return modelPort(place, openaiChatTurns(streamsOf(own), compat));
   },
 });

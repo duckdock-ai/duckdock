@@ -10,7 +10,9 @@ import { m } from '../platform/i18n.js';
 import { machineFacts } from '../platform/machine.js';
 import { whenServerStops } from '../platform/serverStop.js';
 import { LOCAL_ENGINE, settingValue } from '../settings/config.js';
+import { registerWindowGrower } from '../agents/modelLimits.js';
 import { LOCAL_CATALOG } from './catalog.js';
+import { growLocal } from './growth.js';
 import { chooseBackends, ENGINE_LOCK, installedEngine, type Engine } from './engine.js';
 import { ladder } from './fit.js';
 import { runtimesDir } from './localHome.js';
@@ -159,6 +161,8 @@ export const localCheck = define({
     return { engine: engine ? `${engine.tag} ${engine.backend}` : null, models: decisions.filter((one) => !one.refused).length, server: view.status, server_error: view.error, reply: reply?.text ?? null, replied: reply?.ok ?? false };
   },
 });
+
+registerWindowGrower(growLocal(() => refreshLocal()));
 
 export function startLocalAtBoot(): void {
   whenServerStops(stopEngineServer);

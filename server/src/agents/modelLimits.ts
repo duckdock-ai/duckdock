@@ -18,6 +18,14 @@ export interface ModelProfile { window: number; output: number; provider: Catalo
 export interface ModelPlace { baseUrl: string; own?: (model: string) => Promise<Measured | null> }
 interface Probed extends Measured { reasoning?: Reasoning | null; loaded: boolean }
 
+export type WindowGrower = (baseUrl: string, model: string) => Promise<number | null>;
+const growers: WindowGrower[] = [];
+export const registerWindowGrower = (grower: WindowGrower): void => { growers.push(grower); };
+export async function grownWindow(baseUrl: string, model: string): Promise<number | null> {
+  for (const grower of growers) { const grown = await grower(baseUrl, model); if (grown) return grown; }
+  return null;
+}
+
 const profiles = cache<ModelProfile>({ name: 'agents.model-profiles', ttlMs: PROFILE_TTL_MS, maxEntries: MAX_PROFILES });
 
 const positive = z.number().int().positive();
@@ -57,6 +65,26 @@ async function lmstudioProbe(root: string, model: string): Promise<Probed | null
   return { window: loaded.length ? Math.min(...loaded) : (found.max_context_length ?? null), output: null, loaded: loaded.length > 0 };
 }
 
+const llamaProps = z.object({ default_generation_settings: z.object({ n_ctx: positive }).partial().optional() });
+const llamaModels = z.object({ data: z.array(z.object({ id: z.string(), status: z.object({ args: z.array(z.string()).optional() }).partial().optional() })) });
+const CTX_FLAGS = new Set(['-c', '--ctx-size']);
+
+async function bearerJson(url: string, key: string): Promise<string> {
+  const answer = await fetch(url, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).catch(notServed);
+  return answer?.ok ? answer.text().catch(unreadable) : '';
+}
+
+export async function llamaServerWindow(baseUrl: string, key: string, model: string): Promise<Measured | null> {
+  const root = rootOf(baseUrl);
+  const query = `model=${encodeURIComponent(model)}&autoload=false`;
+  const loaded = readJson(await bearerJson(`${root}/props?${query}`, key), llamaProps)?.default_generation_settings?.n_ctx;
+  if (loaded) return { window: loaded, output: null };
+  const args = readJson(await bearerJson(`${root}/models`, key), llamaModels)?.data.find((one) => one.id === model)?.status?.args ?? [];
+  const at = args.findIndex((arg) => CTX_FLAGS.has(arg));
+  const window = Number(args[at + 1]);
+  return at >= 0 && Number.isInteger(window) && window > 0 ? { window, output: null } : null;
+}
+
 async function localProbe(baseUrl: string, model: string): Promise<Probed | null> {
   const root = rootOf(baseUrl);
   return (await ollamaProbe(root, model)) ?? lmstudioProbe(root, model);
@@ -75,6 +103,8 @@ async function measured(place: ModelPlace, model: string): Promise<{ profile: Mo
   const reasoning = probed?.reasoning !== undefined ? probed.reasoning : listed?.reasoning;
   return { profile: { window, output: outputFor(window, own?.output ?? listed?.output ?? null), provider, reasoning }, settled: probed?.loaded !== false };
 }
+
+export const forgetProfile = (place: ModelPlace, model: string): void => profiles.forget(`${place.baseUrl} ${model}`);
 
 export async function modelProfile(place: ModelPlace, model: string): Promise<ModelProfile> {
   const key = `${place.baseUrl} ${model}`;

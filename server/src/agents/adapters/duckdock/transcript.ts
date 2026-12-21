@@ -53,6 +53,7 @@ export interface ModelLimits { window: number | null; output: number }
 export interface ModelPort {
   limits(model: string): Promise<ModelLimits>;
   turn(request: TurnRequest, output: number): AsyncIterable<TurnEvent>;
+  grow?(model: string): Promise<ModelLimits | null>;
 }
 
 export const textOf = (message: Message): string => message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n').trim();
