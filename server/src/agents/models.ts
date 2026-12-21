@@ -8,7 +8,7 @@ import { modelIds } from './providers.shared.js';
 import { cache } from '../platform/cache.js';
 
 export const MODEL_TIERS = ['main', 'more'] as const;
-export interface ModelOption { id: string; name: string; description: string; tier: (typeof MODEL_TIERS)[number]; standard?: boolean; efforts?: EffortLevel[] }
+export interface ModelOption { id: string; name: string; description: string; tier: (typeof MODEL_TIERS)[number]; standard?: boolean; resolves?: string; efforts?: EffortLevel[] }
 const CLAUDE_STANDARD = 'default';
 const claudeTier = (model: { value: string; resolvedModel?: string }): ModelOption['tier'] => (model.resolvedModel && model.resolvedModel !== model.value ? 'main' : 'more');
 
@@ -19,7 +19,7 @@ const listed = cache<ModelOption[]>({ name: 'agents.models', ttlMs: MODELS_FRESH
 
 async function claudeModels(connection: Connection | undefined): Promise<ModelOption[]> {
   const env = { ...hostEnv(), ...connectionEnv(connection) };
-  return withIdleSession({ env }, MODELS_TIMEOUT_MS, async (session) => (await session.supportedModels()).map((model) => ({ id: model.value, name: model.displayName, description: model.description, tier: claudeTier(model), ...(model.value === CLAUDE_STANDARD ? { standard: true } : {}), ...(model.supportedEffortLevels ? { efforts: model.supportedEffortLevels } : {}) })));
+  return withIdleSession({ env }, MODELS_TIMEOUT_MS, async (session) => (await session.supportedModels()).map((model) => ({ id: model.value, name: model.displayName, description: model.description, tier: claudeTier(model), ...(model.value === CLAUDE_STANDARD ? { standard: true, ...(model.resolvedModel ? { resolves: model.resolvedModel } : {}) } : {}), ...(model.supportedEffortLevels ? { efforts: model.supportedEffortLevels } : {}) })));
 }
 
 const asOption = (description: string) => (model: { id: string; name: string }): ModelOption => ({ id: model.id, name: model.name, description, tier: 'main' });
@@ -36,4 +36,9 @@ export async function listModels(runtime: string, connectionId: string | null): 
     const api = directApiOf(connection);
     return api && connection ? listedOrTyped(api, connection) : runtime === 'claude-code' ? claudeModels(connection) : [];
   });
+}
+
+export async function standardModel(connectionId: string | null): Promise<string> {
+  const offered = await listModels('claude-code', connectionId).catch(() => []);
+  return offered.find((one) => one.standard)?.resolves ?? '';
 }

@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
+  run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
+  while the menu said Opus 5.5.
+
 ## 0.1.7 — 2026-12-18
 
 ### New
