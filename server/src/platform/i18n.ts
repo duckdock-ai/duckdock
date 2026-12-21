@@ -886,6 +886,9 @@ The version pull request may be merged only when its checks are green on a head 
   notAtPersonStep: 'The task does not wait for your decision at a person step: the agent asked or stopped. Answer it with a message or run it again.',
   changes: {
     created: (label) => `Created "${label}"`,
+    createdEntity: (entity, label) => `Created ${entity} "${label}"`,
+    deletedEntity: (entity, label) => `Deleted ${entity} "${label}"`,
+    folderStays: (folder) => `The folder DuckDock made for it stays on disk: ${folder}`,
     deleted: (label) => `Deleted "${label}"`,
     changed: (fields, label) => `Changed ${fields} of "${label}"`,
     changedEntity: (entity, label) => `Changed ${entity} "${label}"`,

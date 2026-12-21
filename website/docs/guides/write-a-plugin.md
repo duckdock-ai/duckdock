@@ -648,6 +648,9 @@ Declare it in `plugin.json`:
 - `tab.view` is the plugin's id, or starts with `<id>.`. `position` is `end`, `after:<view>` or `before:<view>`.
   `override: "<built-in view>"` replaces that page instead of adding a tab; `hidden: true` registers the page without a tab.
   `tag: { "en": "beta" }` puts a small mark on the tab in the rail and in its hint (up to 12 characters).
+  The rail shows For me, Board, Live, Knowledge, Agents and Pipelines; the other screens sit in
+  <Label>More sections</Label>. A tab placed among the first six stays on the rail; one placed among the others,
+  or at the `end`, goes into <Label>More sections</Label>.
 - When you change a file in `ui`, the open DuckDock reloads the plugin's interface by itself.
 
 The script needs no build step. It takes React and everything else from `window.__DUCKDOCK_PLUGIN_SDK__` and

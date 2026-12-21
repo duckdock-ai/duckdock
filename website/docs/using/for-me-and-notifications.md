@@ -11,6 +11,11 @@ notification settings decide how you hear about them.
 
 ## The For me page
 
+The rail on the left shows For me, Board, Live, then Knowledge, Agents and Pipelines; State, Week, Project
+review, Pull requests, Examples and Customize sit in <Label>More sections</Label>. Hovering a button names it with
+its keys: <kbd>G</kbd> then a letter opens a screen (<kbd>G</kbd> <kbd>F</kbd> For me, <kbd>G</kbd> <kbd>B</kbd> the
+board, <kbd>G</kbd> <kbd>,</kbd> Settings). <kbd>?</kbd> lists them all.
+
 Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat. The page heading,
 that line and the number on the rail count the same: every task, question, pull request, knowledge page, problem
 report and harness proposal on the page. The line is hidden when nothing waits; a section with nothing in it is
@@ -49,7 +54,7 @@ themselves. With several projects, <Label>This project</Label> and <Label>All pr
 project and every project at once, one section per project; a task of another project opens beside the page,
 without leaving this one.
 
-The page holds only what needs you. What changed over the days is on <Label>State</Label> on the rail and in the
+The page holds only what needs you. What changed over the days is on <Label>State</Label> under <Label>More sections</Label> on the rail and in the
 [Week view](./week.md); the [daily digest](#the-daily-digest) comes through your channels.
 
 <Label>Open the task</Label> on a card shows the full report and the diff before you decide.
