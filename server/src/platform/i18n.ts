@@ -745,6 +745,8 @@ The version pull request may be merged only when its checks are green on a head 
   noReport: 'The worker left no report although DuckDock asked for one. What was done is seen only from the changes.',
   waitUnreported: (said) => `The agent ended without reporting the work as finished. Its last words: ${said}`,
   waitUnmet: (criteria) => `Not met: ${criteria}.`,
+  claimedCheck: (passed) => (passed ? 'the agent says it passed; DuckDock has not run it' : 'the agent says it failed'),
+  claimedCriterion: (met) => (met ? 'the agent says met' : 'the agent says not met'),
   checkRunning: (command) => `Project check: ${command}`,
   checkPassed: (command) => `Project check passed: ${command}`,
   preparing: (command) => `Preparing the working copy: ${command}`,

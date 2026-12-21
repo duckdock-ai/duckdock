@@ -5,6 +5,7 @@ import { AskList, usePermissions } from '../platform/AskCard';
 import { tokensCount, tokensOf } from '../platform/PulseNote';
 import { reportOf, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { checkClaims } from './checkClaims';
 import { markSaid } from '../../../server/src/shapes/pipeline.shared';
 
 export function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
@@ -28,7 +29,7 @@ export function Account({ task, notify }: { task: Task; notify: (m: string) => v
           <Text type="label">{t.task.accountWork(work.by)}</Text>
           <Markdown components={MARKDOWN_PARTS}>{work.summary}</Markdown>
           {markSaid(work.unfinished) && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
-          {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
+          {work.checks.length > 0 && <ul className="account-list">{checkClaims(work.checks, task.evidence ?? []).map((c, i) => <li key={i} className="claimed"><code>{c.command}</code><Text type="supporting" color="secondary">{t.task.claimedCheck(c.passed, c.ran)}</Text></li>)}</ul>}
         </div>
       )}
       {review && <div className="account-part"><Text type="label">{t.task.accountReview(review.by, review.verdict === 'pass', review.findings)}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown></div>}

@@ -17,7 +17,7 @@ import { useT } from '../platform/i18n';
 import { sendingAccept } from '../platform/held';
 import { SnoozeMenu } from '../platform/snoozes';
 
-export const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
+const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
   repeated: { again: true, tone: 'red' },
   question: { again: false, tone: 'blue' },
   stopped: { again: true, tone: 'red' },
@@ -32,10 +32,10 @@ interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; onOpen?
 const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? (task.waiting?.why || work?.summary) ?? '').replace(/\s+/g, ' ').trim(); };
 
 interface Accepting { held: boolean; reasoning: boolean; label: string; busy: boolean; accept: (reason?: string) => void; anyway: () => void }
-function AcceptButton({ accepting, primary }: { accepting: Accepting; primary?: boolean }) {
+function AcceptButton({ accepting, primary, quiet }: { accepting: Accepting; primary?: boolean; quiet?: boolean }) {
   const t = useT();
   const { held, reasoning, label, busy, accept, anyway } = accepting;
-  if (!held) return <Button size="sm" {...(primary ? { variant: 'primary' as const } : {})} isDisabled={busy} label={label} onClick={() => accept()} />;
+  if (!held) return <Button size="sm" {...(primary ? { variant: 'primary' as const } : quiet ? { variant: 'ghost' as const } : {})} isDisabled={busy} label={label} onClick={() => accept()} />;
   return reasoning ? null : <Button size="sm" variant="secondary" isDisabled={busy} label={`${t.task.gateAnyway}…`} onClick={anyway} />;
 }
 
@@ -82,7 +82,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
   const [reasoning, setReasoning] = useState(false);
   const card = useRef<HTMLDetailsElement>(null);
   const act = (call: Promise<unknown>) => { setBusy(true); call.then(() => setText('')).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
-  const conflicts = (merge?.conflicts.length ?? 0) > 0;
+  const quickAccept = !!merge && !merge.conflicts.length;
   const again = () => act(api(`/tasks/${task.id}`, 'PATCH', { status: 'ready' }));
   const label = useAcceptLabel(task, sendingAccept(busy, task), merge);
   const accepting: Accepting = {
@@ -91,6 +91,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
     anyway: () => { if (card.current) card.current.open = true; setReasoning(true); },
   };
   const replyLabel = (actions.accept && task.return_label) || words.reply;
+  const open = !!openWaitOf(task);
   const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : kind === 'stopped' ? t.task.continueWork : t.dispatch.runAgain} onClick={again} />;
 
   return (
@@ -100,7 +101,8 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
         <span className="ask-card-title"><CardTitle task={task} shown={!!onOpen} /></span>
         {task.author_name && <Text type="supporting" color="secondary">{t.mine.postedBy(task.author_name)}</Text>}
         <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
-          {actions.accept && merge && !conflicts && <AcceptButton accepting={accepting} />}
+          {open && <Button size="sm" label={t.mine.details} onClick={() => { if (onOpen) onOpen(task.id); else if (card.current) card.current.open = true; }} />}
+          {actions.accept && quickAccept && <AcceptButton accepting={accepting} quiet={open} />}
           {againButton}
           <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />
           <Opener task={task} onOpen={onOpen} />
@@ -115,8 +117,8 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
         {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
-          {actions.accept && <AcceptButton accepting={accepting} primary={!openWaitOf(task)} />}
-          <ReplyButton text={text} primary={!actions.accept} busy={busy} label={replyLabel} onSend={() => act(tellTask(task, text.trim()))} />
+          {actions.accept && <AcceptButton accepting={accepting} primary={!open} />}
+          <ReplyButton text={text} primary={!actions.accept || open} busy={busy} label={replyLabel} onSend={() => act(tellTask(task, text.trim()))} />
           {againButton}
           <span className="spacer" />
           <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />

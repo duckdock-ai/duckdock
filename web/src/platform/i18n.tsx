@@ -1441,6 +1441,7 @@ const en: Dict = {
     evidenceOpen: (n: number) => `${n} open`,
     evidenceLinksMissing: (n: number) => `${n} not found`,
     evidenceLinksFound: 'all found', evidenceSpot: 'Open the report at this point',
+    claimedCheck: (passed: boolean, ran: boolean) => `the agent says ${passed ? 'passed' : 'failed'}${ran ? '' : ', not run'}`,
     evidenceOn: (head: string, uncommitted: boolean) => (uncommitted ? `on ${head} + changes` : `on ${head}`),
     evidenceUncommittedTip: 'The change is not committed: the working copy on top of this commit was checked',
     evidenceMissing: 'missing',

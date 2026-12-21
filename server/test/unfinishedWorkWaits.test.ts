@@ -19,6 +19,7 @@ const waitingShape = z.object({ kind: z.string(), why: z.string() }).nullable().
 const evidenceShape = z.object({ kind: z.string(), state: z.string(), items: z.array(z.string()) });
 const taskShape = z.object({ id: z.string(), status: z.string(), waiting: waitingShape, evidence: z.array(evidenceShape).optional() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
+const eventsShape = z.array(z.object({ kind: z.string(), text: z.string() }));
 const outputsShape = z.record(z.string(), z.object({ files: z.array(z.string()) }));
 const reportShape = z.object({ unfound: z.object({ files: z.array(z.string()), commands: z.array(z.string()), tasks: z.array(z.string()) }).nullable() });
 const askedShape = z.object({ messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
@@ -89,6 +90,9 @@ test('work the agent reports as not finished waits as not finished, with its rea
   expect(links?.items).toEqual(['calc.py', CLAIMED_CHECK]);
   const report = await dock.call('task.report', { id: task.id }, reportShape);
   expect(report.unfound).toEqual({ files: ['calc.py'], commands: [CLAIMED_CHECK], tasks: [] });
+  const told = (await dock.get(`/api/tasks/${task.id}/events`, eventsShape)).find((event) => event.kind === 'agent' && event.text.includes(CLAIMED_CHECK));
+  expect(told?.text).not.toContain('✓');
+  expect(told?.text).toContain('the agent says it passed');
 }, TEST_WITHIN_MS);
 
 test('work that ends without a report is not shown as done: it waits with the agent\'s last words', async () => {

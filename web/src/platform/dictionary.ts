@@ -2643,6 +2643,7 @@ export interface Dict {
     evidenceLinksMissing: (n: number) => string;
     evidenceLinksFound: string;
     evidenceSpot: string;
+    claimedCheck: (passed: boolean, ran: boolean) => string;
     evidenceOn: (head: string, uncommitted: boolean) => string;
     evidenceUncommittedTip: string;
     evidenceMissing: string;

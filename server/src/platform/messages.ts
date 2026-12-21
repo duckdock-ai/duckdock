@@ -716,6 +716,8 @@ export interface Messages {
   noReport: string;
   waitUnreported: (said: string) => string;
   waitUnmet: (criteria: string) => string;
+  claimedCheck: (passed: boolean) => string;
+  claimedCriterion: (met: boolean) => string;
   researchMoved: (small: string, own: string, reason: string) => string;
   researchMovedInput: (reason: string) => string;
   researchReason: Record<'web' | 'turns' | 'no_report' | 'failed', string>;

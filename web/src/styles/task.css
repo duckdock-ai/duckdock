@@ -91,10 +91,8 @@
 .account-latest > .astryx-markdown { font-size: 16px; line-height: 1.5; }
 .account-left { padding-inline-start: var(--spacing-3); border-inline-start: 2px solid var(--color-warning); }
 .account-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.account-list li { display: flex; gap: var(--spacing-2); min-width: 0; }
+.account-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-2); min-width: 0; }
 .account-list code { overflow-wrap: anywhere; font-family: var(--font-family-code); font-size: 12.5px; }
-.account-list .ok > span { color: var(--color-text-success); }
-.account-list .bad > span { color: var(--color-text-error); }
 .claim { display: block; font-size: 12.5px; }
 .claim.met { color: var(--color-text-success); }
 .claim.unmet { color: var(--color-text-error); }
