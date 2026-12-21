@@ -1682,7 +1682,7 @@ export interface Dict {
     toBacklog: string;
     heldTitle: string;
     accessTitle: string;
-    returnLabel: string;
+    sendBack: string;
     stoppedTitle: (time: string, who: string) => string;
     stoppedNow: string;
     notStartedTitle: (time: string) => string;
@@ -2621,6 +2621,10 @@ export interface Dict {
     accept: string;
     acceptResult: string;
     applyChanges: string;
+    applyTo: (into: string) => string;
+    readyToApply: (into: string) => string;
+    seeChanges: string;
+    acceptWithNote: (label: string) => string;
     sending: string;
     fieldDamaged: string;
     fieldOff: (plugin: string) => string;
@@ -2641,6 +2645,7 @@ export interface Dict {
     evidenceOutdatedTip: string;
     evidenceMissingTip: string;
     evidenceGoals: Record<string, string>;
+    evidenceSaid: Record<string, Record<string, string>>;
     evidenceSources: Record<string, string>;
     evidenceBy: (who: string) => string;
     evidenceLabel: string;
@@ -2650,7 +2655,6 @@ export interface Dict {
     decisionPage: string;
     gateSays: GateSays;
     gateRaw: (text: string, value: string) => string;
-    decideWhy: string;
     decideWhyLabel: string;
     decideWhyHint: string;
     gateField: Record<string, string>;
@@ -2669,8 +2673,6 @@ export interface Dict {
     decisionKept: string;
     decisionSnapshot: string;
     decisionThen: (steps: string) => string;
-    decisionFrom: string;
-    decisionChanges: string;
     decisionDetails: string;
     decisionCommits: (n: number) => string;
     decisionUncommitted: string;
@@ -4325,7 +4327,6 @@ export interface Dict {
     tab: string;
     checked: string;
     checkedHint: string;
-    notChecked: string;
     passed: string;
     failed: string;
     noOutput: string;
@@ -4337,13 +4338,11 @@ export interface Dict {
     noWorktree: string;
     openDiff: string;
     review: string;
-    noReview: string;
     reviewPassed: string;
     reviewChanges: string;
     findings: (n: number) => string;
     severity: Record<string, string>;
     runs: string;
-    runsNowhere: string;
     claims: string;
     claimsHint: string;
     noClaims: string;

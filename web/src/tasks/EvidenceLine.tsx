@@ -24,15 +24,18 @@ function tipOf(t: TaskWords, one: EvidenceShown): string {
   return one.state === 'outdated' ? `${t.evidenceOutdatedTip}. ${said}` : said;
 }
 
+export const troubleFirst = <E extends Pick<EvidenceShown, 'state'>>(evidence: E[]): E[] => [...evidence.filter((one) => one.state !== 'passed'), ...evidence.filter((one) => one.state === 'passed')];
+const sentenceOf = (t: TaskWords, one: EvidenceShown): string => t.evidenceSaid[one.kind]?.[one.state] ?? `${t.evidenceKinds[one.kind] ?? (one.name || one.kind)}: ${valueOf(t, one)}`;
+
 export function EvidenceLine({ evidence, behind = 0 }: { evidence: EvidenceShown[]; behind?: number }) {
   const t = useT();
   if (!evidence.length) return null;
   return (
     <span className="decision-evidence" aria-label={t.task.evidenceLabel}>
-      {evidence.map((one) => (
+      {troubleFirst(evidence).map((one) => (
         <span key={one.kind} className={`decision-evidence-item is-${one.state}`} title={tipOf(t.task, one)}>
-          <Text type="supporting" color="secondary">{`${t.task.evidenceKinds[one.kind] ?? (one.name || one.kind)}:`}</Text>
-          <Text type="supporting" hasTabularNumbers>{valueOf(t.task, one)}</Text>
+          <span className="decision-evidence-mark" aria-hidden="true">{one.state === 'passed' ? MARK.passed : '!'}</span>
+          <Text type="supporting" color={one.state === 'passed' ? 'secondary' : undefined} hasTabularNumbers>{sentenceOf(t.task, one)}</Text>
         </span>
       ))}
       {behind > 0 && <span className="decision-evidence-item is-base" title={t.task.evidenceBaseTip}><Text type="supporting" color="secondary">{t.task.evidenceBaseMoved(behind)}</Text></span>}
