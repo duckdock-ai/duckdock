@@ -3,7 +3,7 @@ import { m } from '../platform/i18n.js';
 import { ANY, askKindNamed, type AskKind, type Where } from './askKinds.js';
 
 export interface Scoped { project: string; person: string; step: string; agent: string; task: string; session: string }
-export interface Asking { kind: string; subject: string; where: Where; scoped: Scoped }
+export interface Asking { kind: string; subject: string; where: Where; scoped: Scoped; unmatchedAsks?: boolean }
 export type Decision =
   | { effect: 'allow' }
   | { effect: 'deny'; reason: string }
@@ -65,7 +65,7 @@ export function decide(asking: Asking): Decision {
   const deny = touched(weighed, withEffect(rules.filter((rule) => !isDefault(rule)), 'deny'))[0];
   if (deny) return denied(deny);
   const standing = standingDecision(weighed);
-  if (standing === 'none' && kind.unmatched === 'allow') return { effect: 'allow' };
+  if (standing === 'none' && kind.unmatched === 'allow' && !asking.unmatchedAsks) return { effect: 'allow' };
   const ask = standing === 'none' ? { effect: 'ask' as const, risk: kind.unmatchedRisk?.() ?? '', patterns: kind.patternsOf(asking.subject), rule: null } : standing;
   if (ask.effect !== 'ask') return ask;
   return settledByAnswer(weighed, ask.patterns !== null) ? { effect: 'allow' } : ask;

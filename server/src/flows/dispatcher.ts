@@ -34,8 +34,9 @@ import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
-import { readsOnly } from './agentLimits.js';
+import { heldForAsks, readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
+import { AskedFirst } from './unsandboxedReads.js';
 import { learnsFrom } from './stepBrief.js';
 import { enterForSteps, startAgent, workplace } from './agentStart.js';
 import type { Entered } from '../places/place.js';
@@ -474,7 +475,7 @@ async function runAgent(task: Task, step: Omit<Place, 'runId'>, type: StepType) 
 }
 
 function failedOf(run: AgentRun): RunFailed | null {
-  if (run.state.detached || run.ok || run.limited) return null;
+  if (run.state.detached || run.ok || run.limited || run.askedFirst) return null;
   return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, refusedFor: run.refusedFor, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
 }
 
@@ -494,6 +495,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
   } catch (e) {
     run.error = e instanceof Error ? e.message : String(e);
     if (e instanceof ConnectionLimited) run.limited = true;
+    if (e instanceof AskedFirst) run.askedFirst = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
     if (e instanceof ConnectionRefused) run.refusedFor = e.reason;
   } finally {
@@ -538,6 +540,14 @@ function joinedProblem(task: Task, at: Place, failed: RunFailed): boolean {
 }
 const announceFailed = (taskId: string, failed: RunFailed | null | undefined) => { if (failed?.fingerprint) announce('runFailed', { taskId, failure: failed.failure, error: failed.error, fingerprint: failed.fingerprint }); };
 
+function endedUnstarted(now: Task, run: AgentRun): boolean {
+  const askedFirst = run.askedFirst ? heldForAsks(run.outcome) : null;
+  if (askedFirst) settle(now, run.at, askedFirst);
+  else if (!run.ok && run.refused) notStarted(now.id, run.at, run.refused);
+  else return false;
+  return true;
+}
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
@@ -549,7 +559,7 @@ async function afterRun(run: AgentRun) {
   if (run.ok && run.connectionId) liftProblemsOfConnection(run.connectionId, LIFTED_BY.run);
   if (run.failed && joinedProblem(now, at, run.failed)) return;
   announceFailed(task.id, run.failed);
-  if (!run.ok && run.refused) { notStarted(task.id, at, run.refused); return; }
+  if (endedUnstarted(now, run)) return;
   if (!run.ok) {
     const lifts = await limitLifts(run);
     if (lifts) {
