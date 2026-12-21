@@ -637,6 +637,24 @@ the task (`waiting`, `author_name`), and notices are addressed by it too (`notic
 (`web/src/shell/Mine.tsx`) shows what is waiting as cards with the decision inside, then the tasks on their way and the recently finished ones.
 A role on a flow step as an addressee will appear together with step parameters.
 
+### Tasks on the same files
+
+Two tasks that change the same code in separate worktrees meet as a conflict at the end, when nobody remembers
+why each change was made. DuckDock keeps the facts from the start and leaves the decision to whoever owns it.
+What a task touches is `tasks.touched` (`shapes/touched.shared.ts`): the files its worktree changed, and while
+it changed none, the paths its brief's `write_scope` names. `overlapOf` in `tasks/overlap.ts` is the one answer
+to "do these two tasks meet": the shared paths, their code areas and how much of the smaller task they cover;
+tasks already ordered by `needs` and branches of one fork do not count. The project map adds its own kinds of
+meeting inside the same function, so every reader gets them. A task that is created or given a new write scope
+names the running and queued tasks it meets in its feed, and `create_task` and `update_task` answer the lead
+with them; the lead decides whether the new task waits, is folded into the other one or runs beside it.
+While tasks run, the facts are kept by DuckDock's events, never by polling: an edit tool call adds its file at
+once (no git), and the end of an agent run or a step reads the worktree's changes against its fork point once.
+A pair that meets for the first time is told once (`touched.told`): a line in both feeds, the other task's title
+and files to both agents (mid-run where the runtime takes messages), the public task event `overlap.found`
+for rules and hooks, and a line in the lead agent's mailbox on its next turn. Nothing goes to the person: two
+agents on the same files are not their concern until the agents fail to bring the changes together.
+
 ## People
 
 `server/src/people/people.ee.ts` holds the rules, `server/src/people/access.ts` the entry over HTTP.
