@@ -10,6 +10,7 @@ import { products, services } from './services/serviceRegistry.js';
 import { flowChartDraw } from './flows/chartCommands.js';
 import { projectAnalyse } from './tasks/analysis.js';
 import { modelCharts, modelCheck, modelInstall, modelReview, modelToolState, taskChangeMap, taskPlan } from './models/modelCommands.js';
+import { taskCodeReach } from './tasks/overlapCommands.js';
 import { projectCodeWhole } from './map/mapCommands.js';
 import { startMapUpdates } from './map/mapQueue.js';
 import { diagramCreate, diagramsOfTask } from './knowledge/diagramCommands.js';
@@ -204,6 +205,7 @@ app.get('/api/state', async (c) => {
 app.post('/api/pipelines', async (c) => command(c, pipelineGraphSave, await c.req.json()));
 app.post('/api/tasks/:id/plan', async (c) => command(c, taskPlan, { ...(await body(c)), task_id: c.req.param('id') }));
 app.get('/api/tasks/:id/change-map', (c) => command(c, taskChangeMap, { task_id: c.req.param('id') }));
+app.get('/api/tasks/:id/code-reach', (c) => command(c, taskCodeReach, { task_id: c.req.param('id') }));
 app.get('/api/projects/:id/code-graph', (c) => command(c, projectCodeWhole, { project_id: c.req.param('id') }));
 app.get('/api/projects/:id/charts', (c) => command(c, modelCharts, { project_id: c.req.param('id') }));
 app.post('/api/projects/:id/analyse', (c) => command(c, projectAnalyse, { project_id: c.req.param('id') }));
