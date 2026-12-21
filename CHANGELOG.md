@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
   the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
   runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
+- **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
+  DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
+  crash in that moment goes to the restart like any other.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
