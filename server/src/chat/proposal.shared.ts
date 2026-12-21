@@ -3,7 +3,7 @@ import { isText, parsedRecord, recordOf } from '../platform/narrow.shared.js';
 export const NOT_DONE = 'Not done:';
 
 export interface ProposalItem { command: string; title: string; shown: string; input: Record<string, unknown> }
-export interface ProposalResult { title: string; ok: boolean; said: string }
+export interface ProposalResult { title: string; ok: boolean; said: string; skipped?: boolean }
 export interface ProposalDone { at: number; by: string; results: ProposalResult[] }
 export interface Proposal { items: ProposalItem[]; done: ProposalDone | null }
 
@@ -14,7 +14,7 @@ const itemOf = (x: unknown): ProposalItem[] => {
 };
 const resultOf = (x: unknown): ProposalResult[] => {
   const raw = recordOf(x);
-  return raw && isText(raw.title) && typeof raw.ok === 'boolean' && isText(raw.said) ? [{ title: raw.title, ok: raw.ok, said: raw.said }] : [];
+  return raw && isText(raw.title) && typeof raw.ok === 'boolean' && isText(raw.said) ? [{ title: raw.title, ok: raw.ok, said: raw.said, ...(raw.skipped === true ? { skipped: true } : {}) }] : [];
 };
 const doneOf = (x: unknown): ProposalDone | null => {
   const raw = recordOf(x);

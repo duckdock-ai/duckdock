@@ -1995,9 +1995,12 @@ export interface Dict {
     proposal: {
       title: (n: number) => string;
       run: string;
+      runSome: (n: number) => string;
       done: string;
       doneBy: (name: string) => string;
       refused: string;
+      keep: (title: string) => string;
+      leftOut: string;
     };
     decisionOutdated: string;
     decisionOutdatedHint: string;
