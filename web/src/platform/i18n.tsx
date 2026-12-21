@@ -1396,7 +1396,7 @@ const en: Dict = {
     actions: 'Task actions', learnNow: 'Review the work and update skills', learnStarted: 'The review is running; its result will appear in the task feed.',
     panelClose: 'Close · Esc', panelWide: 'Full width', panelNarrow: 'On the side', panelPrev: 'Previous in the list', panelNext: 'Next in the list',
     aria: 'Task',
-    description: 'Task description', describeAdd: 'Add a description',
+    description: 'Task description', describeAdd: 'Add a description', made: 'Made in this task',
     trail: 'Where you came from', trailBack: (title: string) => `Back: ${title}`,
     branchTitle: 'Task branch', mergedInto: (into: string) => `Merged into ${into}`, mergedFiles: (n: number) => `files: ${n}`, cleanups: { removed: 'branch and copy removed', kept: 'branch kept', 'kept-dirty': 'copy kept: it has unsaved changes' } as Record<string, string>, branchCopy: 'Copy the branch name', branchCopied: 'Branch name copied', branchOpen: (host: string) => `Open the branch on ${host}`, branchFrom: (base: string) => `from ${base}`, worktreeTitle: 'The task working copy on this machine', worktreeCopy: 'Copy the path of the working copy', worktreeCopied: 'Path of the working copy copied', noValue: '—',
     stopAgent: 'Stop agent',

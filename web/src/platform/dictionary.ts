@@ -2475,6 +2475,7 @@ export interface Dict {
     aria: string;
     description: string;
     describeAdd: string;
+    made: string;
     trail: string;
     trailBack: (title: string) => string;
     branchTitle: string;

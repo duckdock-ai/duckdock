@@ -322,3 +322,4 @@
 .folded-line-text > * { display: inline; }
 .folded-line.open .folded-line-text { white-space: normal; }
 .folded-line-more { flex: none; font-size: 12.5px; }
+.task-made { flex: none; display: flex; flex-direction: column; gap: var(--spacing-2); margin: var(--spacing-4) var(--spacing-5) 0; }
