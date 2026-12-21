@@ -45,6 +45,7 @@ import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxedReads.js';
 import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
+import { researchModel } from './researchModel.js';
 
 const SANDBOX_NEED: RuntimeNeed[] = ['isolation'];
 
@@ -54,7 +55,10 @@ async function performerOf(run: AgentRun) {
   if (!agent) throw new Error(m().stageHasNoAgent(stage.name));
   const refusal = overBudget(run.at.project, task);
   if (refusal) throw new Error(refusal);
-  const { connection, runtime: runtimeId, model } = await placeAgent(agent);
+  const placed = await placeAgent(agent);
+  const { connection, runtime: runtimeId } = placed;
+  const { model, own } = await researchModel(agent, task, placed);
+  if (own) run.research = { on: model, own };
   const runtime = runtimes[runtimeId];
   if (!runtime) throw new Error(m().unknownRuntime(runtimeId));
   const place = placeFor(task, stage, agent, run.at.project);

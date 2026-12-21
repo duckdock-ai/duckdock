@@ -715,6 +715,9 @@ export interface Messages {
   askedReport: string;
   reportedInText: string;
   noReport: string;
+  researchMoved: (small: string, own: string, reason: string) => string;
+  researchMovedInput: (reason: string) => string;
+  researchReason: Record<'web' | 'turns' | 'no_report' | 'failed', string>;
   checkRunning: (command: string) => string;
   checkPassed: (command: string) => string;
   preparing: (command: string) => string;

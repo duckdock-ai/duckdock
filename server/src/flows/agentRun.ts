@@ -100,6 +100,8 @@ export interface AgentRun {
   failure?: string;
   connectionId?: string | null;
   failed?: RunFailed | null;
+  research?: { on: string; own: string };
+  webRead?: boolean;
 }
 
 export interface Started { agent: Agent; sessionKey: string; session: AgentSession | null; stream: AsyncIterable<AgentEvent>; port: number; connectionId: string; again: Again }

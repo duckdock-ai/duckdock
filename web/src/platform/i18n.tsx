@@ -50,6 +50,7 @@ const en: Dict = {
       lessons: { name: 'Lesson review', about: "Works what an agent's conversation taught into skills. It continues the agent's conversation on its account: only the model changes, and on another model the conversation is not read from the cache." },
       commits: { name: 'Commit messages', about: 'Writes the commit message for the work of a step in Conventional Commits form. With no model a commit takes the task title.' },
       pictures: { name: 'Pictures', about: 'Reads the pictures, screenshots and scanned pages of the knowledge documents once: a description and the text in them. Off until you choose a model that sees pictures.' },
+      research: { name: 'Research', about: 'Reads the code and searches the web for the Researcher agent. Runs on a small model first and moves once to the agent\'s own model when it goes to the web, runs out of turns or ends without a report. Empty keeps the agent\'s own model.' },
       compaction: { name: 'Context compaction', about: "Writes the account of the earlier work when a run of DuckDock's own runtime nears the window of its model." },
     },
   },
