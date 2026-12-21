@@ -3925,7 +3925,6 @@ export interface Dict {
         windowLabel: string;
         windowHint: string;
         windowAuto: (window: string) => string;
-        idle: string;
         checks: { passed: string; failed: string; noEngine: string; noModel: string; notRunning: (error: string) => string; noReply: string; replied: (reply: string) => string };
       };
     };

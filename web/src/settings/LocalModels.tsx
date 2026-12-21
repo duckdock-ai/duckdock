@@ -78,7 +78,7 @@ export function SetupProgress({ job, notify }: { job: LocalJob; notify: Notify }
   const stopped = job.status === 'paused' || job.status === 'failed';
   return (
     <div className="local-job">
-      <ProgressBar label={words.phases[job.phase]} value={jobPercent(job)} variant={barVariant(job)} isIndeterminate={job.status === 'running' && job.total_bytes === 0} />
+      <ProgressBar label={words.phases[job.phase]} isLabelHidden value={jobPercent(job)} variant={barVariant(job)} isIndeterminate={job.status === 'running' && job.total_bytes === 0} />
       <span className="row">
         <span className="grow"><Text type="supporting" color="secondary">{job.status === 'paused' ? words.paused(jobLine(t, job)) : jobLine(t, job)}</Text></span>
         {stopped ? <Button size="sm" variant="primary" label={job.status === 'failed' ? words.retry : words.resume} onClick={() => act('local.job_resume')} /> : <Button size="sm" label={words.pause} onClick={() => act('local.job_pause')} />}
@@ -160,7 +160,7 @@ export function LocalModels({ catalog, runningModel, connections, notify }: { ca
   const picked = catalog?.models.find((row) => row.recommended);
   const running = catalog?.models.find((row) => row.id === runningModel);
   const lead = job ? catalog?.models.find((row) => row.id === job.target) : running ? undefined : picked;
-  const others = catalog?.models.filter((row) => row !== lead && row !== running) ?? [];
+  const others = (catalog?.models ?? []).filter((row) => row !== lead && row !== running).sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
   return (
     <div className="local-models">
       <Text type="label">{t.models.local.title}</Text>

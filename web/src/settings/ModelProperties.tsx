@@ -45,8 +45,8 @@ function FlagRow({ label, value, source, onChange }: { label: string; value: boo
   const words = t.models.properties;
   return (
     <span className="row local-property">
-      <span className="grow"><Switch label={label} value={value} onChange={onChange} /></span>
-      <Text type="supporting" color="secondary">{source === 'assumed' ? words.assumedFlag(value ? words.yes : words.no) : sourceText(t, source)}</Text>
+      <Switch label={label} value={value} onChange={onChange} />
+      <span className="grow"><Text type="supporting" color="secondary">{source === 'assumed' ? words.assumedFlag(value ? words.yes : words.no) : sourceText(t, source)}</Text></span>
       {source === 'user' && <Button size="sm" variant="ghost" label={words.reset} onClick={() => onChange(null)} />}
     </span>
   );

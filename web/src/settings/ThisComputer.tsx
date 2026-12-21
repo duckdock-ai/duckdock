@@ -16,6 +16,7 @@ import { TuneButton } from './Models';
 type Notify = (m: string) => void;
 const COMPUTER_ICON = 'computer';
 const AUTO = 'auto';
+const BACKEND_NAMES: Record<string, string> = { metal: 'Metal', cuda: 'CUDA 13', cuda12: 'CUDA 12', vulkan: 'Vulkan', hip: 'ROCm', cpu: 'CPU' };
 const DOT = { off: 'neutral', starting: 'warning', running: 'success', failed: 'error' } as const;
 const RESIDENT = new Set(['loaded', 'ready']);
 interface Checked { engine: string | null; models: number; server: string; server_error: string; reply: string | null; replied: boolean }
@@ -24,7 +25,7 @@ const nameOf = (catalog: LocalCatalog | null, id: string) => catalog?.models.fin
 
 function modelLine(t: Dict, model: LocalServerModel, isDefault: boolean): string {
   const words = t.models.local.here;
-  const memory = RESIDENT.has(model.state) ? [words.inMemory, model.spilled ? words.partRam : words.allGpu] : [words.notInMemory];
+  const memory = RESIDENT.has(model.state) ? [words.inMemory, model.spilled ? words.partRam : words.allGpu] : [model.state === 'loading' ? words.loading : words.notInMemory];
   return [...memory, words.context(tokensOf(t, model.window)), ...(isDefault ? [words.defaultChats] : [])].join(' · ');
 }
 
@@ -51,7 +52,8 @@ export function EngineRow({ server, notify }: { server: LocalServer; notify: Not
   const [checked, setChecked] = useState<Checked | null>(null);
   const check = () => { setChecking(true); runLocal<Checked>('local.check').then(setChecked).catch((e: Error) => notify(e.message)).finally(() => setChecking(false)); };
   const turn = (name: string) => { void runLocal(name).catch((e: Error) => notify(e.message)); };
-  const engine = server.engine ?? server.release;
+  const [build = server.release, backend = ''] = (server.engine ?? server.release).split(' ');
+  const engine = [build, BACKEND_NAMES[backend] ?? backend].filter(Boolean).join(' · ');
   return (
     <section className="model-row local-model" aria-label={words.engine(engine)}>
       <div className="model-row-head">
@@ -69,7 +71,7 @@ export function EngineRow({ server, notify }: { server: LocalServer; notify: Not
 function Loading({ percent }: { percent: number | null }) {
   const t = useT();
   const words = t.models.local.here;
-  return <div className="local-job"><ProgressBar label={words.loading} value={percent ?? 0} isIndeterminate={percent === null} /><Text type="supporting" color="secondary">{percent === null ? words.loading : words.loadingAt(percent)}</Text></div>;
+  return <div className="local-job"><ProgressBar label={words.loading} isLabelHidden value={percent ?? 0} isIndeterminate={percent === null} /><Text type="supporting" color="secondary">{percent === null ? words.loading : words.loadingAt(percent)}</Text></div>;
 }
 
 export function ThisComputerRow({ connection, server, catalog, chatModel, notify }: { connection: Connection; server: LocalServer; catalog: LocalCatalog | null; chatModel: string; notify: Notify }) {
@@ -98,7 +100,6 @@ export function ThisComputerRow({ connection, server, catalog, chatModel, notify
         <div className="form-body model-row-edit">
           {model && <WindowChoice model={model} notify={notify} />}
           <ModelPropertiesBlock id={connection.id} models={connection.models} fixedWindow notify={notify} />
-          <Text type="supporting" color="secondary">{words.idle}</Text>
         </div>
       )}
     </section>
