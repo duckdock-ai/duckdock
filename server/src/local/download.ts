@@ -28,7 +28,7 @@ const SECOND_MS = 1_000;
 const AGENT = { 'user-agent': 'Mozilla/5.0 duckdock-local', 'accept-encoding': 'identity' };
 
 export interface Source { url: string; dest: string; sha256: string }
-export interface DownloadRun { partials: string; signal: AbortSignal; connections?: number; onProgress?: (done: number, total: number) => void; onVerify?: () => void }
+export interface DownloadRun { partials: string; signal: AbortSignal; connections?: number; connectWithinMs?: number; onProgress?: (done: number, total: number) => void; onVerify?: () => void }
 export type FailureReason = 'hash' | 'space' | 'network' | 'refused' | 'protocol' | 'insecure';
 export class DownloadPaused extends Error {}
 export class DownloadFailed extends Error {
@@ -45,6 +45,7 @@ const absent = (): number => 0;
 const notThere = (): boolean => false;
 const checkpointLost = (): void => undefined;
 const keyOf = (url: string) => createHash('sha256').update(url).digest('hex');
+const connectWithin = (run: DownloadRun) => run.connectWithinMs ?? CONNECT_TIMEOUT_MS;
 const covered = (ranges: Range[]) => ranges.reduce((sum, [a, b]) => sum + b - a, 0);
 
 export function coalesce(ranges: Range[]): Range[] {
@@ -79,11 +80,19 @@ function allowed(url: string): boolean {
 
 const retryAfter = (answer: Response): number => { const seconds = Number(answer.headers.get('retry-after')); return Number.isFinite(seconds) && seconds > 0 ? seconds * SECOND_MS : 0; };
 
-async function request(url: string, headers: Record<string, string>, signal: AbortSignal): Promise<Response> {
+interface Reach { signal: AbortSignal; connectWithinMs: number }
+
+async function answerHeaders(at: string, headers: Record<string, string>, reach: Reach): Promise<Response> {
+  const connecting = new AbortController();
+  const timer = setTimeout(() => connecting.abort(new DOMException(`no answer from ${at} within ${reach.connectWithinMs} ms`, 'TimeoutError')), reach.connectWithinMs);
+  try { return await fetch(at, { headers: { ...AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.any([reach.signal, connecting.signal]) }); } finally { clearTimeout(timer); }
+}
+
+async function request(url: string, headers: Record<string, string>, reach: Reach): Promise<Response> {
   let at = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!allowed(at)) throw new DownloadFailed('insecure', `refusing ${at}: only https downloads are allowed`, { url: at });
-    const answer = await fetch(at, { headers: { ...AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(CONNECT_TIMEOUT_MS)]) });
+    const answer = await answerHeaders(at, headers, reach);
     const next = answer.headers.get('location');
     if (!REDIRECTS.has(answer.status) || !next) return answer;
     await answer.body?.cancel();
@@ -94,8 +103,8 @@ async function request(url: string, headers: Record<string, string>, signal: Abo
 
 const strongEtag = (answer: Response) => { const tag = answer.headers.get('etag') ?? ''; return tag.startsWith('"') && tag.endsWith('"') ? tag : ''; };
 
-async function probe(url: string, signal: AbortSignal): Promise<Remote> {
-  const answer = await request(url, { range: 'bytes=0-0' }, signal);
+async function probe(url: string, reach: Reach): Promise<Remote> {
+  const answer = await request(url, { range: 'bytes=0-0' }, reach);
   await answer.body?.cancel();
   if (REFUSED.has(answer.status)) throw new DownloadFailed('refused', `${new URL(url).host} refused the download (${answer.status})`, { host: new URL(url).host, status: answer.status });
   if (answer.status === STATUS_PARTIAL) {
@@ -134,7 +143,7 @@ function checkRange(answer: Response, start: number, end: number, remote: Remote
   if (remote.etag && strongEtag(answer) !== remote.etag) throw new DownloadFailed('protocol', 'the file changed on the server during the download');
 }
 
-interface Writer { handle: FileHandle; record: (start: number, end: number) => void; signal: AbortSignal }
+interface Writer { handle: FileHandle; record: (start: number, end: number) => void; signal: AbortSignal; connectWithinMs: number }
 
 async function pump(answer: Response, writer: Writer, start: number, end: number | null): Promise<number> {
   const reader = answer.body?.getReader();
@@ -157,7 +166,7 @@ async function readRange(url: string, remote: Remote, range: Range, writer: Writ
   const [start, end] = range;
   const headers: Record<string, string> = { range: `bytes=${start}-${end - 1}` };
   if (remote.etag) headers['if-range'] = remote.etag;
-  const answer = await request(url, headers, writer.signal);
+  const answer = await request(url, headers, writer);
   if (TRANSIENT.has(answer.status) || SERIAL_FALLBACK.has(answer.status)) { await answer.body?.cancel(); throw new HttpStatus(answer.status, retryAfter(answer)); }
   checkRange(answer, start, end, remote);
   const reached = await pump(answer, writer, start, end);
@@ -190,7 +199,7 @@ async function attempt(transfer: Transfer, handle: FileHandle, connections: numb
   let next = 0;
   const worker = async () => {
     for (let range = ranges[next++]; range; range = ranges[next++]) {
-      try { await readRange(transfer.source.url, transfer.remote, range, { handle, record, signal }); } catch (error) { if (!stoppedBySibling(error, local.signal)) errors.push(error); local.abort(); return; }
+      try { await readRange(transfer.source.url, transfer.remote, range, { handle, record, signal, connectWithinMs: connectWithin(run) }); } catch (error) { if (!stoppedBySibling(error, local.signal)) errors.push(error); local.abort(); return; }
     }
   };
   await Promise.all(Array.from({ length: Math.min(connections, ranges.length) }, worker));
@@ -228,10 +237,10 @@ async function fetchWhole(transfer: Transfer, run: DownloadRun): Promise<void> {
   const handle = await open(transfer.part, 'w+');
   try {
     transfer.have = [];
-    const answer = await request(transfer.source.url, {}, run.signal);
+    const answer = await request(transfer.source.url, {}, { signal: run.signal, connectWithinMs: connectWithin(run) });
     if (answer.status !== STATUS_OK) throw new HttpStatus(answer.status, retryAfter(answer));
     const record = (start: number, end: number) => { transfer.have = coalesce([...transfer.have, [start, end]]); transfer.report(transfer.have); };
-    const reached = await pump(answer, { handle, record, signal: run.signal }, 0, null);
+    const reached = await pump(answer, { handle, record, signal: run.signal, connectWithinMs: connectWithin(run) }, 0, null);
     if (transfer.remote.total && reached !== transfer.remote.total) throw new TypeError(`the download stopped ${transfer.remote.total - reached} bytes early`);
   } finally { await handle.close(); }
 }
@@ -283,7 +292,7 @@ async function prepare(sources: Source[], run: DownloadRun): Promise<Transfer[]>
   for (const source of sources) {
     if (!allowed(source.url)) throw new DownloadFailed('insecure', `refusing ${source.url}: only https downloads are allowed`, { url: source.url });
     if (await ready(source)) continue;
-    const remote = await probe(source.url, run.signal);
+    const remote = await probe(source.url, { signal: run.signal, connectWithinMs: connectWithin(run) });
     const key = keyOf(source.url);
     const part = join(run.partials, `${key}.part`);
     const side = join(run.partials, `${key}.ranges`);
