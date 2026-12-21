@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
+  To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
+  The text is now saved the moment you press a button or leave the editor.
+
 ## 0.1.7 — 2026-12-18
 
 ### New
