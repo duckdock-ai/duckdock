@@ -127,6 +127,7 @@ async function answers(): Promise<boolean> {
 }
 
 const server = Bun.spawn([process.execPath, SERVER], { cwd: join(ROOT, 'server'), env, stdout: 'inherit', stderr: 'inherit' });
+let failure: unknown = null;
 try {
   step('the server starts on a fresh data folder');
   await until('the server to answer', READY_WITHIN_MS, async () => ((await answers()) ? true : null));
@@ -169,6 +170,9 @@ try {
   }))}`);
   if (noSandbox && !allowed) fail('the reading task ran without asking to run without a system sandbox');
   if (!modelAsked.some((one) => one.includes(READ_ASK))) fail('the reading task never reached the model');
+} catch (e) {
+  failure = e;
+  console.error(e);
 } finally {
   step('stop');
   server.kill();
@@ -177,7 +181,9 @@ try {
   if (stopped === null) console.error('smoke: the server did not stop in time');
   const log = join(home, 'logs');
   if (existsSync(log)) for (const file of new Bun.Glob('*').scanSync(log)) console.log(`--- ${file}\n${readFileSync(join(log, file), 'utf8').split('\n').slice(-40).join('\n')}`);
-  rmSync(home, { recursive: true, force: true });
-  rmSync(repo, { recursive: true, force: true });
+  for (const folder of [home, repo]) {
+    try { rmSync(folder, { recursive: true, force: true }); } catch (e) { console.error(`smoke: ${folder} stays: ${e instanceof Error ? e.message : String(e)}`); }
+  }
 }
+if (failure !== null) process.exit(1);
 console.log('\nsmoke: passed');
