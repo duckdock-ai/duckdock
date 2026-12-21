@@ -1,5 +1,6 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
+import { findServer } from './serverKinds.js';
 import { runtimes } from './adapters/index.js';
 import { PROVIDERS, cancelLogin, loginInput, loginWithLink, signOutAt, startLogin } from '../people/auth.js';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
@@ -85,6 +86,18 @@ export const endpointModels = define({
     if (!URL.canParse(base_url)) throw new CommandError('invalid', m().endpointAddressRequired);
     const stored = getConnection(id ?? null)?.secret;
     return servedModels(base_url.replace(/\/+$/, ''), secret || (stored ? open(stored) : '')).catch((e: unknown) => { throw new CommandError('invalid', e instanceof Error ? e.message : String(e)); });
+  },
+});
+
+export const endpointFind = define({
+  name: 'endpoint.find',
+  effect: 'read',
+  description: 'Find out what answers at an address a person gives, with its key when it needs one: Ollama, LM Studio, a llama.cpp server, an OpenAI-compatible API or an Anthropic-compatible one. Answers with the kind, the address to save (with /v1 added when the server answers there, and added_v1 true), the runtime that speaks to it, and the models it serves; or found false with why: nothing answers, it wants a key, or it answers without a model list. Use its answer for connection.create.',
+  input: z.object({ base_url: z.string().trim().min(1), secret: z.string().trim().default('') }),
+  run: async ({ base_url, secret }, actor) => {
+    manage(actor);
+    if (!URL.canParse(base_url)) throw new CommandError('invalid', m().endpointAddressRequired);
+    return findServer(base_url, secret);
   },
 });
 
