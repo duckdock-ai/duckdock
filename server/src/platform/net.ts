@@ -60,4 +60,10 @@ export const isPrivateName = (name: string): boolean => {
   const bare = name.replace(/^\[|\]$/g, '').toLowerCase();
   return bare === 'localhost' || bare.endsWith(LOCAL_SUFFIX) || isPrivateAddress(bare);
 };
-export const resolvesPrivate = async (name: string): Promise<boolean> => (await lookup(name, { all: true }).catch(() => [])).some((one) => isPrivateAddress(one.address));
+const NO_ADDRESS = new Set(['ENOTFOUND', 'ENODATA']);
+const noAddress = (error: unknown): { address: string }[] => {
+  if (error instanceof Error && 'code' in error && typeof error.code === 'string' && NO_ADDRESS.has(error.code)) return [];
+  throw error;
+};
+export const privateAddressesOf = async (name: string): Promise<string[]> =>
+  (await lookup(name, { all: true }).catch(noAddress)).map((one) => one.address).filter(isPrivateAddress);

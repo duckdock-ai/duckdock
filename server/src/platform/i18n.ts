@@ -1364,6 +1364,7 @@ The version pull request may be merged only when its checks are green on a head 
   localJobNotFound: 'No such download.',
   localJobNotPaused: 'Only a paused download can be resumed.',
   localModelBusy: 'This model is downloading; cancel the download first.',
+  localJobBusy: (kind, target) => `Another job is already working on the same files (${kind} ${target}); wait for it or cancel it first.`,
   localNoEngineChoice: 'No engine build runs on this computer.',
   localNoEngine: 'The engine is not installed yet: install it first (local.engine_install).',
   localNoRecommendation: 'No model runs fast enough on this computer to set up by itself: choose one from the catalog (model_id).',
