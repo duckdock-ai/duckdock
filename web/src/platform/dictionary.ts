@@ -1061,6 +1061,10 @@ export interface Dict {
         name: string;
         about: string;
       };
+      research: {
+        name: string;
+        about: string;
+      };
       compaction: {
         name: string;
         about: string;

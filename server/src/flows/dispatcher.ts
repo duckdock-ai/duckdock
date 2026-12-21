@@ -29,6 +29,7 @@ import { flowOf, runEnds, stepBegins, stepEnds, stepFailed, stepSpent } from './
 import { Active, AgentRun, Place, holdOf, stopRun, track, untrack } from './agentRun.js';
 import { pause, withStop } from '../platform/stopSignal.js';
 import { conclude } from './agentEnd.js';
+import { movesUp } from './researchModel.js';
 import { stepSettled } from './evidence.js';
 import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
@@ -548,14 +549,22 @@ function endedUnstarted(now: Task, run: AgentRun): boolean {
   return true;
 }
 
+function stoppedShort(now: Task, run: AgentRun): boolean {
+  const { task, at } = run;
+  if (run.parked && run.refusedFor === 'budget') { budgetStopped(task.id, at, run.parked); return true; }
+  if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return true; }
+  if (movesUp(now, run)) return true;
+  if (!run.outOfTurns) return false;
+  settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns });
+  return true;
+}
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); return; }
-  if (run.parked && run.refusedFor === 'budget') { budgetStopped(task.id, at, run.parked); return; }
-  if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
-  if (run.outOfTurns) { settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns }); return; }
+  if (stoppedShort(now, run)) return;
   if (run.ok && run.connectionId) liftProblemsOfConnection(run.connectionId, LIFTED_BY.run);
   if (run.failed && joinedProblem(now, at, run.failed)) return;
   announceFailed(task.id, run.failed);

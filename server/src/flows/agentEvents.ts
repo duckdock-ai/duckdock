@@ -10,6 +10,7 @@ import { m } from '../platform/i18n.js';
 import { AgentRun, Started, agentSessions, type RunPlan } from './agentRun.js';
 import { PLAN_CHANGES, plannedBy } from '../agents/plan.js';
 import { PLAN_EVENT, planDone, planNow, planText } from '../agents/plan.shared.js';
+import { WEB_TOOLS } from './researchModel.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 
 const ACTIVITY_CHARS = 80;
@@ -125,6 +126,7 @@ const inWorktree = (text: string, roots: string[]) => roots.reduce((cut, root) =
 function toolCalled(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_call'>): string {
   const { task, state: { runId }, worktree } = run;
   run.called += 1;
+  if (WEB_TOOLS.has(ev.name)) run.webRead = true;
   const roots = worktreeRoots(worktree);
   const line = `${ev.name} ${inWorktree(ev.summary, roots)}`.trim();
   const detail = { tool: ev.name, input: shortInput(ev.input, roots) };
