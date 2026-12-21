@@ -22,11 +22,15 @@ export function openerPage(url: string, folder: string): string {
 
 const hasDesktop = () => process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 
-export function openInBrowser(page: string): boolean {
+export const canOpenOnDesktop = (): boolean => Boolean(OPENERS[process.platform]) && hasDesktop();
+
+export function openOnDesktop(path: string): boolean {
   const [opener, ...words] = OPENERS[process.platform] ?? [];
   if (!opener || !hasDesktop()) return false;
-  const child = spawn(opener, [...words, pathToFileURL(page).href], { stdio: 'ignore', detached: true, windowsHide: true });
+  const child = spawn(opener, [...words, pathToFileURL(path).href], { stdio: 'ignore', detached: true, windowsHide: true });
   child.once('error', () => undefined);
   child.unref();
   return true;
 }
+
+export const openInBrowser = (page: string): boolean => openOnDesktop(page);
