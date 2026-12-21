@@ -7,6 +7,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
+  into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
+  Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask
+  asks about the address.
 - **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
   outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
   and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
