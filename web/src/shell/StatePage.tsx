@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
@@ -13,11 +13,13 @@ import { MEMORY_CHANGED } from '../platform/memoryList';
 import { agoText } from '../platform/PullRow';
 import { showPage, showView } from '../platform/route';
 import { StatusMark } from '../platform/StatusMark';
-import { ProjectBadge } from '../platform/projectBadge';
+import { ProjectBadge, ProjectsContext } from '../platform/projectBadge';
 import { TitledPart } from '../platform/TitledPart';
 import { GoalCard } from '../chat/LeadGoal';
 import { useAcross } from '../platform/across';
 import { AcrossSwitch } from './AcrossSwitch';
+import { useForMe, useWaitCounts, WaitCount } from './Mine';
+import { MeContext } from '../settings/People.ee';
 
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
@@ -52,6 +54,8 @@ export function StatePage(props: Props) {
   return across ? <AllProjectsState state={props.state} onOpenTask={props.onOpenTask} notify={props.notify} /> : <ProjectStatePage {...props} />;
 }
 
+const waitingFirst = <W extends { work: { waiting: unknown[]; stuck: unknown[] } }>(works: W[]): W[] => [...works.filter(({ work }) => work.waiting.length + work.stuck.length > 0), ...works.filter(({ work }) => !work.waiting.length && !work.stuck.length)];
+
 function AllProjectsState({ state, onOpenTask, notify }: Omit<Props, 'project' | 'tasks'>) {
   const t = useT();
   const works = state.projects.map((project) => ({ project, work: workOf(state.tasks, project.id) })).filter(({ work }) => work.total > 0 || work.epics.length > 0);
@@ -61,8 +65,11 @@ function AllProjectsState({ state, onOpenTask, notify }: Omit<Props, 'project' |
   const total = sum((work) => work.total);
   const acts: Acts = { openTask: onOpenTask, openDiagram: () => undefined, projectId: '' };
   const running = all.flatMap((work) => work.running);
+  const me = useContext(MeContext);
+  const [waits, onCount] = useWaitCounts();
   return (
     <main className="state-page">
+      {state.projects.map((project) => <WaitCount key={project.id} tasks={state.tasks.filter((task) => task.project_id === project.id && !task.archived)} me={me} projectId={project.id} onCount={onCount} notify={notify} />)}
       <header className="state-top">
         <span className="state-title">
           <Text size="xl" weight="semibold">{t.across.stateTitle}</Text>
@@ -72,16 +79,11 @@ function AllProjectsState({ state, onOpenTask, notify }: Omit<Props, 'project' |
         {total > 0 && <span className="state-overall"><ProgressBar label={t.projectState.overall} isLabelHidden value={done} max={total} variant={done === total ? 'success' : 'accent'} /></span>}
       </header>
       {(state.goals ?? []).map((goal) => <GoalCard key={goal.id} goal={goal} notify={notify} />)}
-      {total > 0 && <Counts counts={{ running: running.length, waiting: sum((work) => work.waiting.length), stuck: sum((work) => work.stuck.length) }} done={done} total={total} />}
-      <div className="state-grid">
-        <div className="state-column">
-          {!works.length && <Text color="secondary">{t.projectState.noWork}</Text>}
-          {works.map(({ project, work }) => <WorkPart key={project.id} title={project.name} hint={t.projectState.summary(work.done, work.total)} epics={work.epics} loose={work.loose} state={state} acts={{ ...acts, projectId: project.id }} />)}
-        </div>
-        <div className="state-column">
-          {total > 0 && <AgentsNow running={running} state={state} slots={state.projects.reduce((slots, project) => slots + project.slots, 0)} acts={acts} />}
-          {total > 0 && <Attention stuck={all.flatMap((work) => work.stuck)} waiting={all.flatMap((work) => work.waiting)} acts={acts} />}
-        </div>
+      <Counts running={running.length} waits={waits} />
+      <div className="state-column state-wide">
+        {!works.length && <Text color="secondary">{t.projectState.noWork}</Text>}
+        {waitingFirst(works).map(({ project, work }) => <WorkPart key={project.id} title={project.name} hint={t.projectState.summary(work.done, work.total)} epics={work.epics} loose={work.loose} state={state} acts={{ ...acts, projectId: project.id }} />)}
+        {running.length > 0 && <AgentsNow running={running} state={state} slots={state.projects.reduce((slots, project) => slots + project.slots, 0)} acts={acts} />}
       </div>
     </main>
   );
@@ -94,7 +96,8 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
   const known = useProjectState(project.id, doneKey, notify);
   const { openDiagram, shown: diagram } = useDiagramOpener(project.id, notify);
   const acts: Acts = { openTask: onOpenTask, openDiagram, projectId: project.id };
-  const counts = { running: work.running.length, waiting: work.waiting.length, stuck: work.stuck.length };
+  const { waits } = useForMe(tasks, useContext(MeContext), project.id, notify);
+  const attention = [...work.stuck, ...work.waiting];
   return (
     <main className="state-page">
       <header className="state-top">
@@ -106,7 +109,7 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
         {work.total > 0 && <span className="state-overall"><ProgressBar label={t.projectState.overall} isLabelHidden value={work.done} max={work.total} variant={work.done === work.total ? 'success' : 'accent'} /></span>}
       </header>
       {(state.goals ?? []).filter((goal) => goal.project_id === project.id).map((goal) => <GoalCard key={goal.id} goal={goal} notify={notify} />)}
-      {work.total > 0 && <Counts counts={counts} done={work.done} total={work.total} />}
+      <Counts running={work.running.length} waits={waits} />
       <div className="state-grid">
         <div className="state-column">
           <WorkPart epics={work.epics} loose={work.loose} state={state} acts={acts} />
@@ -114,8 +117,8 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
           <Changes changes={known?.changes ?? null} acts={acts} />
         </div>
         <div className="state-column">
-          {work.total > 0 && <AgentsNow running={work.running} state={state} slots={project.slots} acts={acts} />}
-          {work.total > 0 && <Attention stuck={work.stuck} waiting={work.waiting} acts={acts} />}
+          {work.running.length > 0 && <AgentsNow running={work.running} state={state} slots={project.slots} acts={acts} />}
+          {attention.length > 0 && <Attention rows={attention} acts={acts} />}
           <Exists knowledge={known?.knowledge ?? null} acts={acts} />
         </div>
       </div>
@@ -124,10 +127,11 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
   );
 }
 
-function Counts({ counts, done, total }: { counts: Record<'running' | 'waiting' | 'stuck', number>; done: number; total: number }) {
+function Counts({ running, waits }: { running: number; waits: number }) {
   const t = useT();
   const words = t.projectState;
-  const tile = (key: keyof typeof words.counts, value: string, open: () => void) => (
+  if (!running && !waits) return null;
+  const tile = (key: keyof typeof words.counts, value: number, open: () => void) => (
     <button type="button" className={`state-count ${key}`} title={words.countsHint[key]} onClick={open}>
       <span className="state-count-label"><span className="state-dot" aria-hidden="true" /><Text type="supporting" color="secondary">{words.counts[key]}</Text></span>
       <Text size="xl" weight="semibold" hasTabularNumbers>{value}</Text>
@@ -135,10 +139,8 @@ function Counts({ counts, done, total }: { counts: Record<'running' | 'waiting' 
   );
   return (
     <div className="state-counts">
-      {tile('running', String(counts.running), () => showView('live'))}
-      {tile('waiting', String(counts.waiting), () => showView('mine'))}
-      {tile('stuck', String(counts.stuck), () => showView('mine'))}
-      {tile('done', words.epicDone(done, total), () => showView('board'))}
+      {waits > 0 && tile('waiting', waits, () => showView('mine'))}
+      {running > 0 && tile('running', running, () => showView('live'))}
     </div>
   );
 }
@@ -234,7 +236,6 @@ function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: St
   const words = t.projectState;
   return (
     <Part title={words.agents} hint={words.agentsHint(running.length, slots)}>
-      {!running.length && <Text color="secondary">{words.agentsNone}</Text>}
       <ul className="state-rows">
         {running.map((task) => {
           const { stage, agent } = taskRoute(task, state);
@@ -256,19 +257,17 @@ function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: St
   );
 }
 
-function Attention({ stuck, waiting, acts }: { stuck: Task[]; waiting: Task[]; acts: Acts }) {
+function Attention({ rows, acts }: { rows: Task[]; acts: Acts }) {
   const t = useT();
-  const rows = [...stuck, ...waiting];
+  const projects = useContext(ProjectsContext);
   return (
     <Part title={t.projectState.attention}>
-      {!rows.length && <Text color="secondary">{t.projectState.attentionNone}</Text>}
       <ul className="state-rows">
         {rows.map((task) => (
           <li key={task.id}>
             <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
               <StatusMark status={task.status} label={t.status[task.status].title} />
-              <span className="state-row-text"><Text maxLines={2}>{task.title}</Text></span>
-              <ProjectBadge id={task.project_id} home={acts.projectId} />
+              <span className="state-row-text"><Text maxLines={2}>{task.title}</Text>{task.project_id !== acts.projectId && <Text type="supporting" color="secondary" maxLines={1}>{projects.find((one) => one.id === task.project_id)?.name}</Text>}</span>
               <WaitBadge task={task} />
             </button>
           </li>

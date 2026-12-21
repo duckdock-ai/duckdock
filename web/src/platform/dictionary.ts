@@ -418,14 +418,10 @@ export interface Dict {
     counts: {
       running: string;
       waiting: string;
-      stuck: string;
-      done: string;
     };
     countsHint: {
       running: string;
       waiting: string;
-      stuck: string;
-      done: string;
     };
     work: string;
     workHint: string;
@@ -437,11 +433,9 @@ export interface Dict {
     elsewhereHint: string;
     noWork: string;
     agents: string;
-    agentsNone: string;
     agentsHint: (running: number, slots: number) => string;
     dock: string;
     attention: string;
-    attentionNone: string;
     exists: string;
     existsHint: string;
     plan: string;
