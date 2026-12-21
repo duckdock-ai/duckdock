@@ -97,7 +97,7 @@ test('a guard-only run reaches only the project hosts: a new address and a searc
   expect((await guard('WebFetch', { url: 'https://docs.example.com/api' }, true)).allow).toBe(true);
   expect((await guard('WebFetch', { url: 'https://other.example.org/' }, true)).allow).toBe(false);
   expect((await guard('mcp__playwright__browser_navigate', { url: 'https://elsewhere.example.net/' }, true)).allow).toBe(false);
-  expect(openAsksOfTask(task.id).map((ask) => [ask.kind, ask.subject]).sort()).toEqual([['host', 'elsewhere.example.net'], ['host', 'other.example.org']]);
+  expect(openAsksOfTask(task.id).map((ask) => [ask.kind, ask.subject]).sort()).toEqual([['page', 'elsewhere.example.net'], ['page', 'other.example.org']]);
   expect((await guardFor(runOf(taskOf()))('WebSearch', { query: 'sqlite wal' }, true)).allow).toBe(false);
   updateProject(project.id, { hosts: '[]' });
 });

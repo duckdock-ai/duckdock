@@ -4,20 +4,15 @@ import type { DenyKey as TextKey } from './commandFloor.js';
 import { ANY, type RuleMatch } from './askKinds.js';
 import { CATALOGUE, EDIT_CATALOGUE, READ_ONLY_COMMANDS, RISK_CATEGORIES_TRUSTED, type CatalogueEntry, type EditEntry } from './catalogue.js';
 import type { CommandMatch } from './commandMatch.js';
-import type { PermissionTemplate } from '../shapes/permissionTemplates.shared.js';
+import { isPreset, type PermissionTemplate } from '../shapes/permissionTemplates.shared.js';
 
 export const readOnlyRules = (): TemplateRule[] => READ_ONLY_COMMANDS.map(allowCommand);
-export const DEFAULT_TEMPLATE: PermissionTemplate = 'normal';
-export const PLAIN_FOLDER_TEMPLATE: PermissionTemplate = 'strict';
+export const DEFAULT_TEMPLATE: PermissionTemplate = 'auto';
+export const PLAIN_FOLDER_TEMPLATE: PermissionTemplate = 'ask';
 const REPLACED = 'template';
 export const SESSION_MODE_TEMPLATE = 'here-';
 
 export interface TemplateRule { kind: string; pattern: string; match?: RuleMatch; effect: RuleEffect; place: RulePlace; category: string; risk: TextKey | ''; remember: boolean }
-
-export const TRUSTED_HOSTS = [
-  'registry.npmjs.org', 'registry.yarnpkg.com', 'pypi.org', 'files.pythonhosted.org', 'crates.io', 'static.crates.io', 'index.crates.io',
-  'proxy.golang.org', 'sum.golang.org', 'rubygems.org', 'repo.maven.apache.org', 'github.com', 'codeload.github.com', 'objects.githubusercontent.com',
-];
 
 const anyOf = (list: string[]) => (list.length > 1 ? `(${list.join(' | ')})` : list.join(''));
 export const matchWords = (match: CommandMatch) => [anyOf(match.programs), ...(match.words ?? []).map(anyOf), ...(match.flags?.length ? [anyOf(match.flags)] : []), ...(match.text?.length ? [anyOf(match.text.map((one) => `"${one}"`))] : [])].join(' ');
@@ -33,14 +28,17 @@ const editRules = (entries: EditEntry[]): TemplateRule[] => entries.flatMap((ent
 const OPAQUE_RULE: TemplateRule = { kind: 'command', pattern: '(opaque)', match: { opaque: true }, effect: 'ask', place: 'outside', category: 'opaque', risk: 'riskOpaque', remember: false };
 export const anyRule = (kind: string, effect: RuleEffect, risk: TextKey): TemplateRule => ({ kind, pattern: ANY, effect, place: 'any', category: 'default', risk, remember: true });
 export const allowCommand = (match: CommandMatch): TemplateRule => ({ kind: 'command', pattern: matchWords(match), match, effect: 'allow', place: 'any', category: 'read-only', risk: '', remember: true });
-const allowHost = (host: string): TemplateRule => ({ kind: 'host', pattern: host, effect: 'allow', place: 'any', category: 'registry', risk: '', remember: true });
+
+const webReading = (): TemplateRule[] => [anyRule('page', 'allow', 'riskPageRead'), anyRule('search', 'allow', 'riskWebSearch')];
+const askFirst = (shared: TemplateRule[]): TemplateRule[] => [...catalogueRules(CATALOGUE), ...shared, anyRule('command', 'ask', 'riskStrictCommand'), ...readOnlyRules(), anyRule('host', 'ask', 'riskHostNotListed')];
 
 export function templateRules(template: PermissionTemplate): TemplateRule[] {
   const shared = [...editRules(EDIT_CATALOGUE), OPAQUE_RULE];
   switch (template) {
-    case 'strict': return [...catalogueRules(CATALOGUE), ...shared, anyRule('command', 'ask', 'riskStrictCommand'), ...readOnlyRules(), anyRule('host', 'deny', 'riskHostNotListed')];
-    case 'normal': return [...catalogueRules(CATALOGUE), ...shared, anyRule('host', 'ask', 'riskHostNotListed')];
-    case 'trusted': return [...catalogueRules(CATALOGUE.filter((entry) => RISK_CATEGORIES_TRUSTED.includes(entry.category))), ...shared, ...TRUSTED_HOSTS.map(allowHost), anyRule('host', 'ask', 'riskHostNotListed')];
+    case 'read': return [...askFirst(shared), anyRule('edit', 'deny', 'riskReadOnlySet'), ...webReading()];
+    case 'ask': return askFirst(shared);
+    case 'auto': return [...catalogueRules(CATALOGUE), ...shared, anyRule('host', 'ask', 'riskHostNotListed'), ...webReading()];
+    case 'full': return [...catalogueRules(CATALOGUE.filter((entry) => RISK_CATEGORIES_TRUSTED.includes(entry.category))), ...shared, anyRule('host', 'allow', 'riskHostNotListed'), ...webReading()];
     default: { const never: never = template; return never; }
   }
 }
@@ -52,7 +50,8 @@ const rowOf = (rule: TemplateRule, owner: Owner, template: string, by: string): 
 });
 
 export function replaceTemplateRules(owner: Owner, template: string, rules: TemplateRule[], by: string): number {
-  for (const rule of templateRulesOf(owner.scope, owner.id)) revokePermissionRule(rule.id, REPLACED);
+  const preset = isPreset(template) || !template;
+  for (const rule of templateRulesOf(owner.scope, owner.id)) if (isPreset(rule.template) === preset) revokePermissionRule(rule.id, REPLACED);
   return rules.map((rule) => createPermissionRule(rowOf(rule, owner, template, by))).length;
 }
 
@@ -64,6 +63,7 @@ export function applyTemplate(projectId: string, template: PermissionTemplate, b
 
 export const templateOf = (projectId: string): string => getProject(projectId)?.permission_template ?? '';
 
+const presetGiven = (projectId: string) => templateRulesOf('project', projectId).some((rule) => isPreset(rule.template));
 export function seedTemplates(by: string): void {
-  for (const project of listProjects()) if (!project.permission_template) applyTemplate(project.id, DEFAULT_TEMPLATE, by);
+  for (const project of listProjects()) if (!presetGiven(project.id)) applyTemplate(project.id, isPreset(project.permission_template) ? project.permission_template : DEFAULT_TEMPLATE, by);
 }

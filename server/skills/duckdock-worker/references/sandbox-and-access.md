@@ -88,8 +88,8 @@ move the base branch or the branch of another task.
 ### When an agent needs a host that isn't listed
 
 The agent doesn't have to guess. When it reaches for a host the project doesn't list (with `git clone`,
-`curl` or a web page), DuckDock asks the project's permission rules about it. With the
-**Normal** set the call is refused, the agent's turn ends, and the task waits for you with the host under
+`curl` or a package manager), DuckDock asks the project's permission rules about it. Under the
+**Auto** and **Ask** presets the call is refused, the agent's turn ends, and the task waits for you with the host under
 *Reach an address*. You answer:
 
 - *For this task*: the host opens for this task only.
@@ -98,9 +98,9 @@ The agent doesn't have to guess. When it reaches for a host the project doesn't 
 - *Refuse*: the host stays closed for this task. A note you add goes to the agent.
 
 When you've answered every host it asked for, the agent continues in the same session with the answer. It is
-told not to look for the same content another way. With the **Strict** set a host that is not listed is
-refused without a question; with **Trusted** the common package registries are open as well. The answer is the
-command `ask.answer`.
+told not to look for the same content another way. Under **Full access** the shell reaches any address. Web pages (DuckDock's page tool and the browser) and web searches are
+not the shell: under **Auto**, **Read only** and **Full access** they run without asking and are listed under
+**Ran without asking** (see Permissions). The answer is the command `ask.answer`.
 
 An agent whose *Internet* is off, or a step limited to this machine, is never asked about: it
 reaches only this machine.

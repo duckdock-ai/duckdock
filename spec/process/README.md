@@ -100,7 +100,7 @@ Every field is optional. A field that is left out is not changed.
 | `weekly_budget_tokens` | integer ≥ 0 | The same, per seven days. |
 | `place` | string \| null | The execution place of the project, by name; `null` for the machine DuckDock runs on. |
 | `pipeline` | string \| null | The default pipeline of new tasks, by name; `null` for none. |
-| `permission_template` | `strict` \| `normal` \| `trusted` | The shipped permission template the project starts from. Its rules are not listed in `permissions`. |
+| `permission_template` | `read` \| `ask` \| `auto` \| `full` | The permission preset of the project. Its rules are not listed in `permissions`. |
 
 ### 4.2 `statuses`
 

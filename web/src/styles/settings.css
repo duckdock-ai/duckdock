@@ -474,6 +474,12 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .perm-template > :first-child { flex: 1; min-width: 0; }
 .perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
 .perm-empty { padding: var(--spacing-3) 0; }
+.perm-unasked-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--spacing-4); padding: var(--spacing-3) 0; }
+.perm-unasked-row + .perm-unasked-row { border-top: var(--border-width) solid var(--color-border); }
+.perm-unasked-text { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.perm-url { display: flex; min-width: 0; font-weight: 500; white-space: nowrap; }
+.perm-url-start { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.perm-url-end { flex-shrink: 0; }
 .hook-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-2); }
 .hook-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); min-width: 0; }
 .hook-row-head > .pref-row-text { flex: 1; }
