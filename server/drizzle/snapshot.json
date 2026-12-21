@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e5ca82a2-6ce6-4014-9055-530d0a546840",
+  "id": "40b6dd6f-6e4d-457f-b315-a8fdeca01659",
   "prevIds": [
-    "1673682f-77bb-49ee-add8-a64b95976514"
+    "e5ca82a2-6ce6-4014-9055-530d0a546840"
   ],
   "ddl": [
     {
@@ -6153,6 +6153,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "touched",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
       "generated": null,
       "entityType": "columns"
     },

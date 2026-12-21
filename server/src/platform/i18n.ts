@@ -495,6 +495,7 @@ const en: Messages = {
   pullMergeRefused: (step, url, why) => `Step "${step}": the service did not merge ${url}: ${why}`,
   pullMergedNote: (step, url, sha) => `Step "${step}": merged ${url} at exactly the checked head ${sha}`,
   refreshReading: (step) => `Step "${step}": comparing the branch with the base and reading the checks`,
+  overlapPlanned: (title, files) => `Will change the same files as the task "${title}": ${files}`,
   refreshMerged: (base, sha) => `Merged the base ${base} into the branch and pushed it; waiting for CI on ${sha}`,
   refreshGreen: (base) => `The checks are green on a head that contains the current base ${base}`,
   refreshConflict: (step, base) => `Step "${step}": merging the base ${base} into the branch stopped on conflicts`,

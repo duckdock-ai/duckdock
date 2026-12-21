@@ -519,6 +519,7 @@ export interface Messages {
   pullMergedNote: (step: string, url: string, sha: string) => string;
   refreshReading: (step: string) => string;
   refreshMerged: (base: string, sha: string) => string;
+  overlapPlanned: (title: string, files: string) => string;
   refreshGreen: (base: string) => string;
   refreshConflict: (step: string, base: string) => string;
   refreshProtected: (step: string, files: string) => string;
