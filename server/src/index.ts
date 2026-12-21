@@ -135,6 +135,7 @@ import { LANGUAGE, m } from './platform/i18n.js';
 import { rechunkIfChanged } from './knowledge/chunks.js';
 import { startTerms } from './knowledge/terms.js';
 import { startEmbeddings } from './knowledge/embeddings.js';
+import { checkMachineAtStart } from './admin/setup.js';
 import { indexHistoryNow } from './knowledge/history.js';
 import { refreshAllDocuments } from './knowledge/documents.js';
 const STREAM_PING_MS = 20_000;
@@ -152,6 +153,7 @@ try { openDatabase(); } catch (e) {
 rechunkIfChanged();
 startTerms();
 startEmbeddings();
+checkMachineAtStart();
 indexHistoryNow();
 refreshAllDocuments();
 const app = new Hono<Env>();

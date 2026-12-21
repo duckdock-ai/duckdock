@@ -8,6 +8,7 @@ import { placeService } from '../agents/ask.js';
 import { connectionCreate } from '../agents/connectionCommands.js';
 import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
 import { accounts } from '../people/auth.js';
+import { cache } from '../platform/cache.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { embedderSettings, MODEL_ROLES, roleRun, setupLater, termsModel } from '../settings/config.js';
@@ -25,11 +26,24 @@ const shownNames = (names: string[]): string => {
   return names.length > NAMES_SHOWN ? m().setup.andMore(shown, names.length - NAMES_SHOWN) : shown;
 };
 
-async function agentStep(): Promise<SetupStep> {
+interface MachineFacts { programs: SetupStep[]; claude: { installed: boolean; signedIn: boolean } | null }
+const MACHINE_KEY = 'here';
+const MACHINE_FACTS_KEPT = 1;
+async function readMachine(): Promise<MachineFacts> {
+  const [programs, signedIn] = await Promise.all([machineSteps(), accounts()]);
+  const claude = signedIn.find((a) => a.provider === 'claude');
+  return { programs, claude: claude ? { installed: claude.installed, signedIn: claude.signedIn } : null };
+}
+const machine = cache<MachineFacts>({ name: 'setup.machine', maxEntries: MACHINE_FACTS_KEPT, dropOn: () => ({ auth: () => { rereadMachine(); } }) });
+const machineFacts = (recheck: boolean) => machine.load(MACHINE_KEY, readMachine, { anew: recheck });
+function rereadMachine() { machineFacts(true).catch((e: unknown) => console.error('duckdock setup machine check failed:', e instanceof Error ? e.message : String(e))); }
+export const checkMachineAtStart = rereadMachine;
+
+function agentStep(facts: MachineFacts): SetupStep {
   const words = m().setup;
   const working = listConnections().filter((c) => c.ok).map(connectionShown);
   if (working.length) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: shownNames(working), hint: '', checkable: true };
-  const claude = (await accounts()).find((a) => a.provider === 'claude');
+  const { claude } = facts;
   const hint = !claude?.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
   return { id: 'agent', required: true, state: SETUP_STATE.todo, title: words.agent, value: words.notSet, hint, checkable: listConnections().length > 0 };
 }
@@ -74,9 +88,10 @@ async function vectorsStep(): Promise<SetupStep> {
   return { ...base, state: SETUP_STATE.optional, value: words.off, hint: '', checkable: false, fix: await vectorsFix() };
 }
 
-export async function setupStatus(): Promise<SetupStatus> {
-  const [git, ...programs] = await machineSteps();
-  const steps = [...(git ? [git] : []), await agentStep(), projectStep(), await termsStep(), await vectorsStep(), ...programs];
+export async function setupStatus(recheck = false): Promise<SetupStatus> {
+  const facts = await machineFacts(recheck);
+  const [git, ...programs] = facts.programs;
+  const steps = [...(git ? [git] : []), agentStep(facts), projectStep(), await termsStep(), await vectorsStep(), ...programs];
   return { ready: steps.every((s) => s.state !== SETUP_STATE.todo), later: setupLater(), steps };
 }
 
@@ -97,9 +112,9 @@ const CHECKS: Partial<Record<SetupStep['id'], () => Promise<SetupChecked>>> = {
 export const setupRead = define({
   name: 'setup.status',
   effect: 'read',
-  description: 'What is set up on this DuckDock and what is still missing: git, a working agent connection, a project, search terms and embeddings for knowledge, and the programs optional features need on this machine: Java for model checking, a browser for agents, language servers for the code map. Each step carries its state (done, todo, optional), its value and what to do next.',
-  input: z.object({}),
-  run: () => setupStatus(),
+  description: 'What is set up on this DuckDock and what is still missing: git, a working agent connection, a project, search terms and embeddings for knowledge, and the programs optional features need on this machine: Java for model checking, a browser for agents, language servers for the code map. Each step carries its state (done, todo, optional), its value and what to do next. The programs and sign-ins of this machine are the ones found at the start or at the last recheck; recheck: true looks at the machine again.',
+  input: z.object({ recheck: z.boolean().default(false) }),
+  run: ({ recheck }) => setupStatus(recheck),
 });
 
 export const setupCheck = define({

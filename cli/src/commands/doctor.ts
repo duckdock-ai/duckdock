@@ -9,6 +9,7 @@ import { EXIT, printJson, theme, wantsJson } from '../lib/output.js';
 import { drifted, manager } from '../lib/service.js';
 import { HOUR_MS } from '../lib/units.js';
 import { listening } from './server.js';
+import { RECHECK_QUERY } from '../../../server/src/admin/setup.shared.js';
 
 const SEVERITIES = ['info', 'warning', 'error'] as const;
 type Severity = (typeof SEVERITIES)[number];
@@ -37,7 +38,7 @@ const CHECKS: Check[] = [
   { id: 'claude-cli', title: 'Claude Code', detect: () => (found('claude') === null ? one('claude-cli', 'warning', 'The claude program is not found in PATH: agents on the Claude Code runtime will not start.', 'install Claude Code and sign in') : []) },
   { id: 'programs', title: 'Programs that features need', detect: async () => {
     if (!await answers()) return [];
-    const { steps } = await api<{ steps: { id: string; state: string; title: string; value: string; hint: string }[] }>('/setup');
+    const { steps } = await api<{ steps: { id: string; state: string; title: string; value: string; hint: string }[] }>(`/setup?${RECHECK_QUERY}`);
     return steps.filter((s) => MACHINE_STEPS.includes(s.id) && s.state !== 'done').flatMap((s) => one('programs', s.state === 'todo' ? 'error' : 'info', `${s.title}: ${s.value}`, s.hint));
   } },
   { id: 'data-folder', title: 'Data folder', detect: () => { try { mkdirSync(home(), { recursive: true }); accessSync(home(), constants.W_OK); return []; } catch { return one('data-folder', 'error', `DuckDock cannot write to its data folder ${home()}.`, 'give your user write access to it, or set DUCKDOCK_HOME'); } } },

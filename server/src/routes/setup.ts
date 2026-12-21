@@ -13,6 +13,7 @@ import { escapeMarkup } from '../platform/markup.js';
 import { z } from 'zod';
 import { listModels } from '../agents/models.js';
 import { setupCheck, setupKnowledge, setupRead } from '../admin/setup.js';
+import { RECHECK_PARAM } from '../admin/setup.shared.js';
 import { hostCliConnect, hostDeviceCancel, hostDevicePoll, hostDeviceStart, hostOptions } from '../services/hostCommands.js';
 import { hostRepositories } from '../services/hostRepos.js';
 import { slashMenu } from '../chat/slashMenu.js';
@@ -21,7 +22,7 @@ import { toolServerCheck, toolServerCreate, toolServerDelete, toolServerUpdate }
 const CLOSE_AFTER_MS = 2500;
 
 export function setupRoutes(app: Hono<Env>): void {
-  app.get('/api/setup', (c) => command(c, setupRead, {}));
+  app.get('/api/setup', (c) => command(c, setupRead, { recheck: c.req.query(RECHECK_PARAM) === String(true) }));
   app.get('/api/projects/:id/setup/knowledge', (c) => command(c, setupKnowledge, { project_id: c.req.param('id') }));
   app.post('/api/setup/check', async (c) => command(c, setupCheck, await c.req.json()));
   app.get('/api/projects/:id/chat/commands', async (c) => {
