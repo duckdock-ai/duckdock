@@ -9,6 +9,7 @@ import { showChatLine } from '../platform/chatPlace';
 import { showTaskThread } from '../platform/taskTab';
 import { More } from '../platform/More';
 import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
+import { askTalkOver } from '../platform/talkOver';
 
 export type Act = (work: Promise<unknown>) => void;
 export interface Doing { task: Task; act: Act; notify: (m: string) => void; onOpen?: (id: string) => void; onGone?: () => void; steps?: string[] }
@@ -19,7 +20,7 @@ export interface Discussed { conversation_id: string; line_id: number; results: 
 export async function discussed(tasks: Task[]): Promise<Discussed> {
   const answer = await command<Discussed>('task.discuss', { ids: tasks.map((x) => x.id) });
   const [only] = tasks;
-  if (only && tasks.length === 1) showTaskThread(only.project_id, only.id);
+  if (only && tasks.length === 1) { askTalkOver(only.id); showTaskThread(only.project_id, only.id); }
   else await showChatLine(only?.project_id ?? '', answer.conversation_id, answer.line_id);
   return answer;
 }

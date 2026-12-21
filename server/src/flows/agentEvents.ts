@@ -1,3 +1,4 @@
+import { toolActivity } from './toolActivity.js';
 import { realpathSync } from 'node:fs';
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
@@ -44,7 +45,8 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   },
   tool_call: (ev, { run, started }) => {
     if (planCalled(run, ev)) return;
-    setTask(run.task.id, { ...beat(), activity: doing(toolCalled(run, started.agent, ev)) }, false);
+    toolCalled(run, started.agent, ev);
+    setTask(run.task.id, { ...beat(), activity: doing(toolActivity(ev.name, inWorktree(ev.summary, worktreeRoots(run.worktree)))) }, false);
   },
   tool_result: (ev, { run, started }) => {
     const planned = planAnswered(run, started.agent, ev);

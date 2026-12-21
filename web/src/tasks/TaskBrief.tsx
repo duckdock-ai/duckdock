@@ -23,7 +23,7 @@ export function TaskBrief({ event, open, marked = false }: { event: TaskEvent; o
   );
 }
 
-export function FirstBrief({ events }: { events: TaskEvent[] }) {
+export function FirstBrief({ events, open }: { events: TaskEvent[]; open: boolean }) {
   const first = firstBrief(events);
-  return first ? <TaskBrief event={first} open marked /> : null;
+  return first ? <TaskBrief event={first} open={open} marked /> : null;
 }

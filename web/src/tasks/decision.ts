@@ -19,6 +19,12 @@ export const appliesChanges = (task: Decided, merge: Pick<Outlook, 'files'> & { 
 
 export const middleCut = (text: string, room = BRANCH_SHOWN, head = BRANCH_HEAD): string => (text.length <= room ? text : `${text.slice(0, head)}…${text.slice(text.length - (room - head - 1))}`);
 
+export function branchShown(branch: string, taskId: string): string {
+  const mark = `/${taskId}/`;
+  const at = branch.indexOf(mark);
+  return at < 0 ? branch : branch.slice(at + mark.length);
+}
+
 export function decisionOutcome(words: DecisionWords, task: Decided, merge: Outlook | null, label: string): string {
   const ahead = task.ahead ?? [];
   if (mergesNext(task)) return merge && !merge.files && !merge.conflicts.length ? words.decisionNothing : words.decisionMerges(label === words.applyChanges ? words.applyShort : label, merge?.into ?? '');
