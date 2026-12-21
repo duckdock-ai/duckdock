@@ -65,13 +65,14 @@ export function applyTemplate(projectId: string, template: PermissionTemplate, b
 
 export const templateOf = (projectId: string): string => getProject(projectId)?.permission_template ?? '';
 
-const ruleKey = (rule: Pick<TemplateRule, 'kind' | 'pattern' | 'effect' | 'place'>) => `${rule.kind} ${rule.place} ${rule.effect} ${rule.pattern}`;
+const ruleKey = (rule: Pick<TemplateRule, 'kind' | 'pattern' | 'effect' | 'place'>, match: string) => `${rule.kind} ${rule.place} ${rule.effect} ${rule.pattern} ${match}`;
+const wantedKey = (rule: TemplateRule) => ruleKey(rule, rule.match ? JSON.stringify(rule.match) : '');
 const sameRules = (stored: string[], wanted: string[]) => stored.length === wanted.length && [...stored].sort().join('\n') === [...wanted].sort().join('\n');
 function presetToSeed(projectId: string, kept: string): PermissionTemplate | null {
   const given = templateRulesOf('project', projectId).filter((rule) => isPreset(rule.template));
   const template = given[0]?.template ?? kept;
   const preset = isPreset(template) ? template : DEFAULT_TEMPLATE;
-  return given.length && sameRules(given.map(ruleKey), templateRules(preset).map(ruleKey)) ? null : preset;
+  return given.length && sameRules(given.map((rule) => ruleKey(rule, rule.match)), templateRules(preset).map(wantedKey)) ? null : preset;
 }
 export function seedTemplates(by: string): void {
   for (const project of listProjects()) {

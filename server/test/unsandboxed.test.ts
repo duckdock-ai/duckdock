@@ -9,6 +9,7 @@ import { guardOf, hostsFor, isolationFor, mayGuardInsteadOfSandbox, needsOf, run
 import { guardInsteadOfSandbox } from '../src/flows/unsandboxed.js';
 import { PlaceRefused } from '../src/flows/policy.js';
 import { readOnlyCommand } from '../src/flows/catalogue.js';
+import { applyTemplate } from '../src/flows/permissionTemplates.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { claudeCode } from '../src/agents/adapters/claude.js';
 import { codex } from '../src/agents/adapters/codex.js';
@@ -40,20 +41,32 @@ const READING_COMMANDS = [
   'git log --oneline', 'git diff HEAD~1 | head -20', 'rg -n token src', 'ls -la', 'cat README.md', 'find . -name "*.ts"', 'git show HEAD:package.json',
   'cd src && ls', 'cat {README,NOTES}.md', "rg -n 'TODO$' src",
 ];
+const RUNS_A_PROGRAM = [
+  'sort --compress-program=sh notes.txt', 'sort --compress-program sh notes.txt', 'sort -o/tmp/sorted notes.txt', 'sort -uo sorted notes.txt', 'sort -T /tmp notes.txt',
+  'find . -exec sh {} \\;', 'find . -execdir sh {} \\;', 'find . -ok rm {} \\;', 'find . -okdir rm {} \\;', 'find . -delete', 'find . -fprint list.txt', 'find . -fls list.txt',
+  'git -c core.pager=sh log', 'git -ccore.pager=sh log', 'git --config-env=core.pager=PAGER_CMD log', 'git -p log', 'git --paginate log', 'git --exec-path=/tmp status',
+  'git diff --ext-diff', 'git log -p --textconv', 'git cat-file --filters HEAD:README.md', 'git show --output=out.patch', 'git grep --open-files-in-pager=sh foo',
+  'GIT_EXTERNAL_DIFF=sh git diff', 'GIT_PAGER=sh git log', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=sh git log', 'env GIT_EXTERNAL_DIFF=sh git diff',
+  'LESSOPEN="|sh x" cat README.md', 'echo $(GIT_PAGER=sh git log)', 'bash -c "GIT_EXTERNAL_DIFF=sh git diff"',
+  'less README.md', 'more README.md', 'rg -z foo', 'rg --search-zip foo', 'rg --hostname-bin=sh foo', 'rg --pre sh foo', 'tree -o/tmp/tree.txt',
+  'tar --to-command=sh -xf a.tar', 'tar --use-compress-program=sh -tf a.tar', 'rsync -e sh a b', 'xargs rm', 'man -P sh ls', "awk 'BEGIN{system(\"sh\")}'",
+  'sed -i s/a/b/ README.md', 'sed -n w/tmp/x README.md', 'sed e README.md', 'env sh', 'nice sh', 'timeout 5 sh', 'time sh', 'time -o out ls', 'curl -o x https://example.com',
+];
+const PLAIN_READS = ['LANG=C ls', 'TZ=UTC date', 'env LC_ALL=C sort notes.txt', 'git log -p', 'git -P log', 'git --no-pager log', 'timeout 5 rg foo', 'nice ls', 'time ls', 'sort -k2 -n notes.txt', 'jq . package.json'];
 const OUTSIDE_READS = [
   'cat /etc/passwd', 'cat ~/.ssh/id_rsa', 'rg secret ../other-project', 'ls C:\\Users',
   'cat $HOME/.ssh/id_rsa', 'cd; cat .aws/credentials', 'cat {/etc/passwd,x}', 'cat "${HOME}/.netrc"',
   'cd; cat notes.txt', 'cd - && cat notes.txt', 'cat $NOTES_DIR/plan.md', 'ls ~root', 'CDPATH=/ cd etc; cat passwd',
 ];
 
-function taskOf(origin = ''): Task {
-  const task = createTask({ project_id: project.id, title: 'Read the code' });
+function taskOf(origin = '', projectId = project.id): Task {
+  const task = createTask({ project_id: projectId, title: 'Read the code' });
   if (origin) setTask(task.id, { origin });
   return getTask(task.id) ?? task;
 }
 const work: Stage = { id: 'w', name: 'Work', agent_id: '', kind: 'work' };
 function runOf(task: Task, guardOnly = true, writes = false): AgentRun {
-  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage: writes ? work : review, runId: null, token: '' };
+  const at = { project: getProject(task.project_id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage: writes ? work : review, runId: null, token: '' };
   return { task, at, type: { readOnly: !writes } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0, guardOnly };
 }
 const closed = isolationFor(runOf(taskOf()), scratch, []).isolation;
@@ -87,6 +100,29 @@ test('the shell of a guard-only run reads inside the project without asking, and
     expect({ command, allow: (await guardFor(runOf(task))('Bash', { command }, true)).allow }).toEqual({ command, allow: false });
     expect(openAsksOfTask(task.id).map((ask) => ask.subject)).toEqual([command]);
   }
+});
+
+test('a read that runs a program or writes a file asks in a guard-only run, and plain reads with safe settings and wrappers do not', async () => {
+  for (const command of RUNS_A_PROGRAM) {
+    const task = taskOf();
+    expect({ command, allow: (await guardFor(runOf(task))('Bash', { command }, true)).allow }).toEqual({ command, allow: false });
+    expect({ command, asked: openAsksOfTask(task.id).map((ask) => ask.kind) }).toEqual({ command, asked: ['command'] });
+  }
+  for (const command of PLAIN_READS) {
+    const task = taskOf();
+    expect({ command, allow: (await guardFor(runOf(task))('Bash', { command }, true)).allow }).toEqual({ command, allow: true });
+    expect(openAsksOfTask(task.id)).toEqual([]);
+  }
+});
+
+const asking = createProject({ name: 'Asks first', repo_path: copy, base_branch: 'main', slots: 1 });
+updateProject(asking.id, { isolation: 'off' });
+
+test('the Ask preset lets the same plain reads through and asks about every read that runs a program or writes a file', async () => {
+  applyTemplate(asking.id, 'ask', 'test');
+  const verdict = async (command: string) => ({ command, allow: (await guardFor(runOf(taskOf('', asking.id), false, true))('Bash', { command }, true)).allow });
+  for (const command of RUNS_A_PROGRAM) expect(await verdict(command)).toEqual({ command, allow: false });
+  for (const command of [...PLAIN_READS, ...READING_COMMANDS]) expect(await verdict(command)).toEqual({ command, allow: true });
 });
 
 test('the shared read-only list keeps out the flags that write files or run programs', () => {

@@ -16,7 +16,7 @@ const HOME_WORDS = ['~', '$HOME', '${HOME}'];
 const QUIET_TARGETS = ['/dev/null', '/dev/stdout', '/dev/stderr'];
 const WORD_GAP = ' ';
 
-export interface Call { program: string; args: string[]; scripts: string[] }
+export interface Call { program: string; args: string[]; scripts: string[]; options: string[]; settings: string[] }
 export interface Site { call: Call; operands: string[]; fed: string[]; pipedInto: string | null }
 
 export const readable = (command: string): string => command.normalize('NFKC');
@@ -31,21 +31,25 @@ export function homeExpanded(word: string): string {
   return posix.normalize(home ? homedir() + word.slice(home.length) : word);
 }
 
-function gitWords(rest: string[]): { args: string[]; scripts: string[] } {
+function gitWords(rest: string[]): Pick<Call, 'args' | 'scripts' | 'options'> {
   const { at, aliases } = gitOptionsEnd(rest, 0);
+  const options = rest.slice(0, at);
   const value = aliases.get(rest[at] ?? '');
-  if (value === undefined) return { args: rest.slice(at), scripts: [] };
-  if (value.startsWith(SHELL_ALIAS)) return { args: [], scripts: [value.slice(SHELL_ALIAS.length)] };
-  return { args: [...value.trim().split(/\s+/), ...rest.slice(at + 1)], scripts: [] };
+  if (value === undefined) return { args: rest.slice(at), scripts: [], options };
+  if (value.startsWith(SHELL_ALIAS)) return { args: [], scripts: [value.slice(SHELL_ALIAS.length)], options };
+  return { args: [...value.trim().split(/\s+/), ...rest.slice(at + 1)], scripts: [], options };
 }
 
+const SETTING_MARK = '=';
+const settingName = (word: string): string => word.slice(0, word.indexOf(SETTING_MARK));
 export function callAt(argv: string[], at: number): Call {
   const word = argv[at] ?? '';
   const rest = argv.slice(at + 1);
+  const settings = argv.slice(0, at).filter((one) => ASSIGNMENT.test(one)).map(settingName);
   const dashed = GIT_DASHED.exec(baseName(word))?.[1];
-  if (dashed) return { program: GIT, ...gitWords([dashed, ...rest]) };
-  if (nameIn(word, [GIT])) return { program: GIT, ...gitWords(rest) };
-  return { program: baseName(word), args: rest, scripts: [] };
+  if (dashed) return { program: GIT, settings, ...gitWords([dashed, ...rest]) };
+  if (nameIn(word, [GIT])) return { program: GIT, settings, ...gitWords(rest) };
+  return { program: baseName(word), args: rest, scripts: [], options: [], settings };
 }
 
 export const scriptsOf = (argv: string[]): string[] => [...new Set([...argv.filter(nestedScript), ...codeWords(argv)])];

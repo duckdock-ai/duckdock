@@ -7,6 +7,11 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
+  `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
+  `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
+  They now ask; plain settings such as `LANG=C` and wrappers such as `timeout 5 rg foo` still pass. `less` and `more`
+  are no longer on the read-only list, since they can start a shell.
 - **Auto closes the private network in every IPv6 spelling.** An IPv6 address that carries a private IPv4 address
   in the IPv4-compatible, NAT64 or 6to4 form, or one in the old site-local range, counted as public. These are now
   refused like the IPv4 address inside them.

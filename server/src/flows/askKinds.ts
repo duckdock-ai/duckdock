@@ -32,6 +32,8 @@ export const commandMatchShape = z.object({
   flags: words.optional(),
   values: words.optional(),
   without: words.optional(),
+  globalWithout: words.optional(),
+  settings: words.optional(),
   target: z.enum(TARGET_CLASSES).optional(),
   text: words.optional(),
   textWithout: words.optional(),
