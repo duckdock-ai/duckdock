@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A plugin or marketplace name can no longer reach outside its folder.** A marketplace named `..` removed every
+  installed plugin, a plugin with the version `..` removed the others of its marketplace, and a skill name could write
+  outside the run's folder. Such a name is now refused before anything is touched.
 - **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
   their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
   change now stays; the same change proposed again still replaces itself.
