@@ -9,7 +9,7 @@ import { api, elapsed, taskRoute, type AgentSpend, type Project, type State, typ
 import { EnvironmentMarks } from '../projects/Environments';
 import { ProjectCommands } from './Commands';
 import { useT } from '../platform/i18n';
-import { compact, tokensOf, tokensDetail } from '../platform/PulseNote';
+import { compact, tokensOf } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 
 const WORKING_BLOB = 36;
@@ -105,7 +105,6 @@ function TodaySpend({ spend }: { spend: AgentSpend[] }) {
       <div className="breakdown-head"><b>{t.statusLine.todayTitle}</b><span>{compact(t, total)}</span></div>
       {rows.length ? (
         <>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{tokensDetail(t, all)}</Text>
           <div className="breakdown-bar">{rows.map((a, i) => <span key={a.agent_name} className={i === 0 ? 'talk' : ''} style={{ flexGrow: tokensOf(a) }} />)}</div>
           <ul className="breakdown-parts">
             {rows.map((a, i) => (

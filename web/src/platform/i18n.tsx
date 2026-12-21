@@ -371,7 +371,7 @@ const en: Dict = {
     noWork: 'No tasks yet. Ask the lead in the chat to plan the work.',
     agents: 'Agents now',
     agentsNone: 'No agent is working now.',
-    agentsHint: (running, slots) => `${running} of ${slots} places taken`,
+    agentsHint: (running, slots) => `${running} of ${slots} agents working`,
     dock: 'DuckDock',
     attention: 'Waiting for a person',
     attentionNone: 'Nothing waits for a person.',
@@ -952,7 +952,7 @@ const en: Dict = {
     tabPipelines: 'Pipelines',
     agents: 'Agents',
     offline: (command) => <>No connection to the DuckDock server: what you see may be out of date. Start the server with {command} in the project folder and this page will reconnect on its own.</>,
-    slots: (busy, total) => `Slots ${busy}/${total}`,
+    slots: (busy, total) => `${busy} of ${total} agents working`,
     addProject: 'Add project',
   },
   moves: {
