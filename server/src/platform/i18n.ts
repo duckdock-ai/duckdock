@@ -1012,7 +1012,7 @@ The version pull request may be merged only when its checks are green on a head 
     at: (ms) => new Date(ms).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }),
     took: (hours, minutes) => (hours ? `${hours} h ${minutes} min` : `${minutes} min`),
   },
-  leadFollowUp: (line, plan, result) => `${line}\n\nThis message is from DuckDock. When you made this task you planned to go on: ${plan}. Its result:\n${result}\n\nDo that now: it is part of the person's earlier request. What belongs to the person still goes through draft.`,
+  leadFollowUp: (line, plan, result, inEpic) => `${line}\n\nThis message is from DuckDock. When you made this task you planned to go on: ${plan}. Its result:\n${result}\n\nDo that now: it is part of the person's earlier request.${inEpic ? ' In the epic change only the tasks still in the backlog, and only where this result changes the plan; then say in one line what changed, or that the plan stands.' : ''} What belongs to the person still goes through draft.`,
   returnedForRework: (comment) => `Sent back for rework: ${comment}`,
 
   pipelineMissing: "The task's pipeline was deleted or is empty. Pick an agent in the task.",

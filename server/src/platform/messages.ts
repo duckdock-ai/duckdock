@@ -976,7 +976,7 @@ export interface Messages {
     at: (ms: number) => string;
     took: (hours: number, minutes: number) => string;
   };
-  leadFollowUp: (line: string, plan: string, result: string) => string;
+  leadFollowUp: (line: string, plan: string, result: string, inEpic: boolean) => string;
   returnedForRework: (comment: string) => string;
   pipelineMissing: string;
   agentMissing: string;
