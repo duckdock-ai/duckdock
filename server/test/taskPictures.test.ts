@@ -16,6 +16,7 @@ import { chatImagesDir, filesDir, keepPicture } from '../src/platform/files.js';
 import { FILES_ROUTE } from '../src/platform/files.shared.js';
 import { m } from '../src/platform/i18n.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
+import { givenFiles } from '../src/flows/taskPictures.js';
 import { scriptedModel, type ScriptedModel } from './fakeTurns.js';
 import { repository, until } from './instance.js';
 
@@ -165,4 +166,32 @@ test('Claude Code gets the pictures as image blocks of its first message', async
 test('Codex gets each picture as an image file of a new session, and none when it resumes', () => {
   expect(argsFor(specWith([shot]), [], '{ hook }')).toEqual(expect.arrayContaining(['--image', shot.path ?? '']));
   expect(argsFor(specWith([shot], 'thread-1'), [], '{ hook }')).not.toContain('--image');
+});
+
+const LEAD_WORDING = (name: string) => `Look at the attached screenshot ![the login page with the password error under the Password field](${name}). Read it carefully and report exactly what it shows.`;
+
+test('the lead\'s own wording keeps its sentence whole: the picture follows the paragraph as a block of its own', () => {
+  const project = projectOf('Wording');
+  const first = `${crypto.randomUUID()}.png`;
+  const second = `${crypto.randomUUID()}.png`;
+  const { lead } = inChat(project.id, { [first]: screenshot(), [second]: screenshot() });
+  const made = run(taskCreate, { project_id: project.id, title: 'Read the screenshots', description: `${LEAD_WORDING(first)} The second one, ${second}, shows the same page after a reload.\n\nName the files that render it.`, attachments: [first, second] }, lead);
+  const blocks = made.description.split('\n\n');
+  expect(blocks[0]).toBe(`Look at the attached screenshot *the login page with the password error under the Password field*. Read it carefully and report exactly what it shows. The second one, ${m().pictureBelow}, shows the same page after a reload.`);
+  expect(blocks[1]).toMatch(/^!\[the login page with the password error under the Password field\]\(\/api\/files\/[\w-]+\.png\)$/);
+  expect(blocks[2]).toMatch(/^!\[\]\(\/api\/files\/[\w-]+\.png\)$/);
+  expect(blocks[3]).toBe('Name the files that render it.');
+  expect(made.description).not.toContain('\n\n.');
+});
+
+test('a run at another place gets the pictures without paths it could not open', () => {
+  const description = `The problem:\n\n![](${keepPicture('image/png', screenshot())})`;
+  const away = givenFiles({ project_id: 'none', description }, { fresh: true, edge: ANTHROPIC_PICTURE_EDGE, temp: '/nowhere', here: false, inline: true });
+  expect(away.images).toHaveLength(1);
+  expect(away.images[0]?.path).toBeUndefined();
+  expect(away.reads).toEqual([]);
+  expect(away.note).not.toContain('/');
+  const codex = givenFiles({ project_id: 'none', description }, { fresh: true, edge: ANTHROPIC_PICTURE_EDGE, temp: '/nowhere', here: false, inline: false });
+  expect(codex.images).toEqual([]);
+  expect(codex.note).toContain(m().taskPictureAway(1));
 });

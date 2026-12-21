@@ -31,6 +31,10 @@ export interface Messages {
   taskPictureShown: (n: number, shown: number, path: string) => string;
   taskPictureByPath: (n: number, path: string) => string;
   taskFileByPath: (n: number, name: string, path: string) => string;
+  taskFilesAway: (lines: string) => string;
+  taskPictureShownAway: (n: number, shown: number) => string;
+  taskPictureAway: (n: number) => string;
+  taskFileAway: (n: number, name: string) => string;
   attachmentsOutsideChat: string;
   pictureBelow: string;
   attachmentNotInChat: (name: string) => string;

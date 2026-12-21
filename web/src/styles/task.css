@@ -49,9 +49,19 @@
 .knowledge-editor.compact.flat .bn-side-menu .bn-button:first-child { display: none; }
 .task-doc { overflow-wrap: anywhere; }
 .task-doc img { max-width: 100%; border-radius: 8px; }
+.task-pictures { --picture-cap: 300px; }
 .task-pictures img[src*="/api/files/"] { cursor: zoom-in; }
-.task-pictures .task-doc img[src*="/api/files/"] { display: block; width: auto; max-height: min(420px, 50vh); border: 1px solid var(--color-border); }
+.task-pictures .task-doc img[src*="/api/files/"] { display: block; border: 1px solid var(--color-border); }
+.task-pictures img[data-tall] { height: var(--picture-cap); object-fit: cover; object-position: top; mask-image: linear-gradient(to bottom, currentColor 55%, transparent); }
+.task-pictures [data-picture-size] { position: relative; }
+.task-pictures [data-picture-size]::after { content: attr(data-picture-size); position: absolute; inset-inline-end: var(--spacing-2); bottom: var(--spacing-2); padding: 2px var(--spacing-2); border-radius: var(--radius-full); background: var(--color-background-popover); color: var(--color-text-secondary); font-size: 12px; pointer-events: none; }
 .task-pictures-line { align-self: flex-start; margin: var(--spacing-2) var(--spacing-5) 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.picture-view { display: flex; flex-direction: column; height: 100dvh; }
+.picture-view-head { padding: var(--spacing-2) var(--spacing-4); }
+.picture-view-tools { display: inline-flex; align-items: center; gap: var(--spacing-2); }
+.picture-view-body { flex: 1; min-height: 0; overflow: auto; padding: var(--spacing-4); background: var(--color-background-muted); }
+.picture-view-body img { display: block; margin-inline: auto; max-width: 100%; height: auto; }
+.picture-view-body[data-fit="full"] img { max-width: none; }
 .knowledge-editor.compact [data-content-type="heading"] { --level: 1.5em; }
 .knowledge-editor.compact [data-content-type="heading"][data-level="2"] { --level: 1.25em; }
 .knowledge-editor.compact [data-content-type="heading"][data-level="3"] { --level: 1.1em; }

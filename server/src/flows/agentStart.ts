@@ -205,7 +205,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
-  const given = givenFiles(fresh, { fresh: !sessionId, edge: runtime.pictureEdge(connection.id), temp: sandbox.TMPDIR ?? tmpdir() });
+  const given = givenFiles(fresh, { fresh: !sessionId, edge: runtime.pictureEdge(connection.id), temp: sandbox.TMPDIR ?? tmpdir(), here: placed.entered.at.here, inline: runtime.meets('pictures') });
   prompt = [prompt, given.note].filter(Boolean).join('\n\n');
   const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
   const { isolation, ...limits } = limitsOf(run, runtime, env);
