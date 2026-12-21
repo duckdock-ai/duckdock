@@ -49,7 +49,7 @@ const PLACES = 2;
 const RUNS_ARG = /^runs=(\d+)$/;
 const ARGS_FROM = 2;
 const AGENT_TERMS = 'agent-terms';
-const TERMS_KEY = 'knowledge_terms_model';
+const TERMS_KEY = 'service_terms_model';
 const TERMS_MODEL = 'haiku';
 const LOCAL_OPENAI_API = 'http://localhost:11434/v1';
 

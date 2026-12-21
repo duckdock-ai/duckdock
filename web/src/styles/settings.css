@@ -520,3 +520,5 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .set-choice-mark svg { width: 16px; height: 16px; }
 .set-choice.on .set-home-text > :first-child { font-weight: 600; }
 .set-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); }
+.process-status { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-3) 0; }
+.process-status-actions { display: flex; gap: var(--spacing-2); margin-top: var(--spacing-2); }

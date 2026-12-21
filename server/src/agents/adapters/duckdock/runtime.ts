@@ -13,7 +13,7 @@ import { READS_ITSELF, nearRules, rulesChain } from '../projectRules.js';
 import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec, SANDBOXED_NEEDS } from '../types.js';
 import { MCP_CALL_MS, mcpTools } from './mcpTools.js';
 import { agentEnv } from '../hostEnv.js';
-import { startProxy } from './proxy.js';
+import { privateReach, startProxy } from './proxy.js';
 import { sandboxReady } from './sandbox.js';
 import type { ShellPlace } from './shellTool.js';
 import { runLoop, type Compactor, type LoopTool } from './loop.js';
@@ -82,9 +82,10 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
   const scratch = mkdtempSync(join(spec.env.TMPDIR ?? tmpdir(), 'duckdock-run-'));
   const scope = scopeOf(spec.cwd, [...(spec.isolation?.read ?? []), ...(spec.reads ?? [])], scratch);
   const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false)) : null;
+  const pages = await startProxy(privateReach(spec.guard), undefined, { privates: true });
   const env = agentEnv(spec.env);
   const shells = shellLog(dbSessionStore);
-  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts, at: spec.at };
+  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, pages: pages.url, processes: shells, localPorts: spec.localPorts, at: spec.at };
   const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env, MCP_CALL_MS, spec.cwd);
   const builtins = builtinTools(place, spec.model, searchOf(spec.connectionId, spec.model));
   const without = new Set(spec.withoutTools ?? []);
@@ -99,6 +100,7 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
       shells.endAll();
       await servers.close();
       proxy?.close();
+      pages.close();
       rmSync(scratch, { recursive: true, force: true });
     },
   };

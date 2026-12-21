@@ -80,7 +80,7 @@ beforeAll(async () => {
   const db = new Database(join(dock.home, 'duckdock.db'));
   db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection]);
   db.close();
-  await dock.call('settings.set', { doubt_connection: connection, doubt_model: 'fake' }, z.unknown());
+  await dock.call('settings.set', { service_doubt_connection: connection, service_doubt_model: 'fake' }, z.unknown());
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
   reviewer = (await dock.call('agent.create', { name: 'Fake reviewer', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);

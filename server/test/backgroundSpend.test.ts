@@ -46,8 +46,8 @@ test('the writing help records its spend on the connection it ran through', asyn
 });
 
 test('search terms for knowledge record their spend in the project of the page', async () => {
-  setSetting('knowledge_terms_connection', own.id);
-  setSetting('knowledge_terms_model', MODEL);
+  setSetting('service_terms_connection', own.id);
+  setSetting('service_terms_model', MODEL);
   replaceChunks({ project_id: project.id, source: 'pages', ref: 'page-1', title: 'A page', changed: Date.now() }, [{ section: 'Intro', part: 0, heading: 'Intro', text: 'What the page says.', hash: 'h1' }]);
   void fillTerms();
   const terms = await until(async () => { const done = rowsOf(RUN_KIND.terms).filter((row) => row.ended !== null && row.project_id === project.id); return done.length ? done : undefined; }, TERMS_WITHIN_MS, 'search terms runs');

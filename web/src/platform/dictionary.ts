@@ -811,12 +811,14 @@ export interface Dict {
   processFile: {
     title: string;
     hint: string;
-    statusLabel: string;
-    notKept: (path: string) => string;
-    inStep: (path: string) => string;
-    differ: (path: string) => string;
-    fileSide: (who: string) => string;
-    settingsSide: (who: string) => string;
+    statusMissing: (path: string) => string;
+    statusSame: (path: string) => string;
+    statusDiffer: string;
+    missingHint: string;
+    sameHint: string;
+    fileFact: (when: string) => string;
+    settingsFact: (when: string) => string;
+    by: (who: string, when: string) => string;
     notCommitted: string;
     takeFile: string;
     writeSettings: string;
@@ -993,11 +995,7 @@ export interface Dict {
     runsHere: string;
   };
   modelRoles: {
-    title: string;
-    hint: string;
-    off: string;
     automatic: string;
-    change: string;
     leadRuntime: string;
     leadRuntimeHint: string;
     notInstalled: (name: string) => string;
@@ -1010,14 +1008,6 @@ export interface Dict {
         name: string;
         about: string;
       };
-      doubt: {
-        name: string;
-        about: string;
-      };
-      terms: {
-        name: string;
-        about: string;
-      };
     };
   };
   serviceModels: {
@@ -1025,15 +1015,14 @@ export interface Dict {
     hint: string;
     same: {
       lead: string;
-      terms: string;
       run: string;
     };
     accountHint: string;
     sameAccount: {
       lead: string;
-      terms: string;
       run: string;
     };
+    off: string;
     roles: {
       writing: {
         name: string;
@@ -1064,6 +1053,14 @@ export interface Dict {
         about: string;
       };
       research: {
+        name: string;
+        about: string;
+      };
+      terms: {
+        name: string;
+        about: string;
+      };
+      doubt: {
         name: string;
         about: string;
       };
@@ -1755,7 +1752,6 @@ export interface Dict {
     slashNothingToCopy: string;
     paletteLabel: string;
     paletteSkill: string;
-    paletteRun: (name: string) => string;
     slashAria: string;
     effort: string;
     effortHint: string;
@@ -2112,7 +2108,7 @@ export interface Dict {
   palette: {
     label: string;
     placeholder: string;
-    groups: { recent: string; tasks: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; commands: string };
+    groups: { recent: string; tasks: string; conversations: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; skills: string };
     open: string;
     run: string;
     write: string;
@@ -2546,7 +2542,13 @@ export interface Dict {
     epicAddHint: string;
     epicDone: (done: number, all: number) => string;
     epicInProject: (project: string, done: number, all: number) => string;
-    brief: { title: string; objective: string; deliver: string; scope: string; check: string; edit: string; hints: { objective: string; deliver: string; scope: string; check: string } };
+    brief: {
+      title: string; objective: string; deliver: string; scope: string; check: string; edit: string;
+      hints: { objective: string; deliver: string; scope: string; check: string };
+      named: { objective: string; deliver: string; scope: string; check: string };
+      add: string;
+      addMissing: (parts: string[]) => string;
+    };
     propCriteria: string;
     criterionAdd: string;
     criterionHint: string;
@@ -4349,6 +4351,32 @@ export interface Dict {
     saidFailed: string;
     saidMet: string;
     saidUnmet: string;
+  };
+  sidebar: {
+    aria: string;
+    expand: string;
+    collapse: string;
+    newMenu: string;
+    newTask: string;
+    newConversation: string;
+    newPage: string;
+    newProject: string;
+    search: string;
+    screens: string;
+    fold: (name: string) => string;
+    showAll: (n: number) => string;
+    showFewer: string;
+    working: string;
+    waiting: (n: number) => string;
+    running: (n: number) => string;
+    openProject: (name: string) => string;
+    conversationMenu: (title: string) => string;
+    moveTo: (name: string) => string;
+    whereAgentsRun: string;
+    thisMachine: string;
+    slotsUsed: (used: number, all: number) => string;
+    placeStates: Record<string, string>;
+    untitled: string;
   };
   statusLine: {
     stopping: string;

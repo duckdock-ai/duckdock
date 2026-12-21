@@ -155,9 +155,12 @@ Four short fields say what a task is for, so that the worker, the reviewer and t
 The lead agent fills them whenever it creates a task, and asks again when one is missing. The worker and a review
 step get the brief first, before the description. A pipeline step reads the fields as `{{task.objective}}`,
 `{{task.deliver}}`, `{{task.scope}}` and `{{task.check}}`, so the last check of a pipeline can be given how to check
-it. The task's Overview opens with them, right under its state: four short lines, Objective, Deliver, Scope and
-Check, each changed in place with a click; an empty one waits behind a small + button with its name. The scope is told to the agent, not enforced: an
-agent that needs to change more says so in its report.
+it. The task's Overview opens with them, right under its state, as short lines in plain words: *Why*,
+*What to hand back*, *Where it may change things* and *How to check it*. A click
+on a line changes it in place. A task without a brief, usually one made by hand, shows one quiet line instead,
+*Add a brief — why this task exists and how to check it’s done*, which opens all four fields at once,
+each with an example; a partly filled brief keeps the empty ones behind one "Add …" line. The scope is told to the
+agent, not enforced: an agent that needs to change more says so in its report.
 
 From the command line:
 

@@ -46,13 +46,12 @@ opens [Updates](./updates.md).
 <Label>Notifications</Label>, <Label>People</Label>, <Label>Accounts</Label> and <Label>Models</Label> are
 described in [For me and notifications](./for-me-and-notifications.md),
 [Code hosts and services](./code-hosts-and-services.md) and
-[Agents and connections](../concepts/agents-and-connections.md). <Label>Models by role</Label> on the
-<Label>Models</Label> page picks the account and model of DuckDock's own roles: the lead agent (and its
-runtime), the doubter and the writer of knowledge search terms. <Label>Service models</Label> below it picks a
-model for background work that does not need the main one: the writing help, the digest, the improvement
-review, the review of a conversation, the lesson review, commit messages and compaction, and the research of the
+[Agents and connections](../concepts/agents-and-connections.md). <Label>Model for each kind of work</Label> on the
+<Label>Models</Label> page lists the account and model of each kind of DuckDock's own work: the lead agent (and its
+runtime) first, then the search terms of the knowledge, the doubt checks, the writing help, the digest, the improvement
+review, the review of a conversation, the lesson review, commit messages, compaction and the research of the
 Researcher agent, which starts on a small model (Haiku) and moves once to the agent's own model when it goes to the
-web, runs out of turns or ends without a report. Until you pick one, each runs on the model of its main role; see [Configuration](../reference/configuration.md#settings).
+web, runs out of turns or ends without a report. Empty means the main model of the role (the lead agent's, or the task agent's for the work of a run); search terms, commit messages and pictures are off while empty. See [Configuration](../reference/configuration.md#settings).
 
 <Label>People</Label> also lists the <Label>Browsers signed in on this machine</Label>, with
 <Label>Sign out</Label> for each and <Label>Sign out everywhere</Label>. <Label>Accounts</Label> holds
