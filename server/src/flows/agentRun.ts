@@ -87,7 +87,6 @@ export interface AgentRun {
   closePlace?: () => void;
   inPlace?: boolean;
   guardOnly?: boolean;
-  askedFirst?: boolean;
   closeBridge: () => void;
   calls: Map<string, ToolCall>;
   called: number;

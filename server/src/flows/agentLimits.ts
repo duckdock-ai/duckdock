@@ -26,7 +26,7 @@ import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
 import { readOnlyCommand } from './catalogue.js';
-import { unattended, wordsInside } from './unsandboxedReads.js';
+import { unattended, wordsInside } from './unsandboxed.js';
 import { shellPieces } from '../platform/shellWords.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
@@ -42,7 +42,7 @@ const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(
 const localOnly = (run: AgentRun) => offline(run.at.stage);
 const guardOnly = (run: AgentRun): boolean => run.guardOnly === true;
 export const runIsolated = (run: AgentRun): boolean => !guardOnly(run) && (isolated(run.at.project) || offline(run.at.stage) || readsOnly(run));
-export const mayGuardInsteadOfSandbox = (run: AgentRun): boolean => readsOnly(run) && !localOnly(run);
+export const mayGuardInsteadOfSandbox = (run: AgentRun): boolean => !localOnly(run) && runIsolated(run);
 const hostsListed = (run: AgentRun): boolean => isolated(run.at.project) || guardOnly(run);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && hostsListed(run);
 const ANY = '*';
@@ -99,7 +99,7 @@ function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVe
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
-    const strict = guardOnly(run) && action.kind === COMMAND_KIND;
+    const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND;
     if (strict && shellReads(run, action)) continue;
     const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
     ranUnasked(run, action.kind, action.subject, decision, { tool });
@@ -132,10 +132,11 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
 }
 export const tempBrief = (boxed: boolean): string => (boxed ? m().tempBrief : '');
 const ANY_SITE = 'any.site';
+export const reachesPublic = (run: AgentRun) => !localOnly(run) && decide({ kind: 'host', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export const readsPages = (run: AgentRun) => !localOnly(run) && decide({ kind: 'page', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
-  return [tempBrief(runIsolated(run)), guardOnly(run) ? m().unsandboxedBrief : '', reach ? m().internetBrief(reach) : '', reach && readsPages(run) ? m().pagesOpenBrief : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [tempBrief(runIsolated(run)), guardOnly(run) ? (readsOnly(run) ? m().unsandboxedBrief : m().unsandboxedWorkBrief) : '', reach ? m().internetBrief(reach) : '', reach && readsPages(run) ? m().pagesOpenBrief : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
@@ -260,7 +261,8 @@ export function isolationFor(run: AgentRun, scratch: string, runtime: string[]):
   if (!runIsolated(run) && !guardOnly(run)) return {};
   const branch = run.inPlace ? null : getTask(run.task.id)?.branch ?? null;
   const local = localReachOf(hostsFor(run));
-  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local }) };
+  const isolation = isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local });
+  return { isolation: reachesPublic(run) ? { ...isolation, trustStore: true } : isolation };
 }
 export const REPEAT_NOTE = 3;
 export const REPEAT_LIMIT = 20;

@@ -168,6 +168,7 @@ async function gatewayOf(gate: Gate, spec: RunSpec, token: string): Promise<Prox
   return startProxy(
     async (host) => (service.has(hostnameOf(host)) ? { allow: true } : guard(NETWORK_ASK, { host }, false)),
     async (path, body) => (path === `/${token}` ? hookAnswer(gate, spec, body) : null),
+    { privates: true },
   );
 }
 

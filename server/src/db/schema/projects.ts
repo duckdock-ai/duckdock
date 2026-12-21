@@ -33,7 +33,6 @@ export const projects = sqliteTable('projects', {
     release: text().notNull().default(''),
     agents_start: text().notNull().default('off'),
     repo_settings: text().notNull().default('off'),
-    unsandboxed_reads: text().notNull().default('off'),
     task_budget_tokens: integer().notNull().default(0),
     daily_budget_tokens: integer().notNull().default(0),
     weekly_budget_tokens: integer().notNull().default(0),

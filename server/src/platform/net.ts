@@ -29,10 +29,17 @@ export function isLoopbackAddress(address: string): boolean {
   return written === LOOPBACK_V6 || LOOPBACK_V4_IN_V6.test(written);
 }
 
-const PRIVATE_V4 = [/^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^169\.254\./, /^0\./];
-const PRIVATE_V6 = [/^\[f[cd][0-9a-f]{0,2}:/, /^\[fe[89ab][0-9a-f]:/, /^\[::\]$/];
-const MAPPED_V4 = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/;
 const BYTE = 256;
+const NON_PUBLIC_V4 = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4'];
+const PRIVATE_V6 = [/^\[f[cd][0-9a-f]{0,2}:/, /^\[fe[89ab][0-9a-f]:/, /^\[::\]$/, /^\[ff[0-9a-f]{0,2}:/, /^\[64:ff9b:1:/];
+const V4_BITS = 32;
+const v4Number = (address: string): number => address.split('.').reduce((all, part) => all * BYTE + Number(part), 0);
+const inV4Range = (address: string, range: string): boolean => {
+  const [base = '', prefix = ''] = range.split('/');
+  const size = 2 ** (V4_BITS - Number(prefix));
+  return Math.floor(v4Number(address) / size) === Math.floor(v4Number(base) / size);
+};
+const MAPPED_V4 = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/;
 const HEX = 16;
 const LOCAL_SUFFIX = '.local';
 function mappedV4(written: string): string | null {
@@ -43,7 +50,7 @@ function mappedV4(written: string): string | null {
 }
 export function isPrivateAddress(address: string): boolean {
   if (isLoopbackAddress(address)) return true;
-  if (isIPv4(address)) return PRIVATE_V4.some((range) => range.test(address));
+  if (isIPv4(address)) return NON_PUBLIC_V4.some((range) => inV4Range(address, range));
   if (!isIPv6(address)) return false;
   const written = new URL(`http://[${address}]/`).hostname;
   const inner = mappedV4(written);
