@@ -13,7 +13,7 @@ const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' };
 export const WORKTREES_HOME = join(DUCKDOCK_HOME, 'worktrees');
 export const TRIALS_HOME = join(DUCKDOCK_HOME, 'trials');
 const TASK_COPIES = [WORKTREES_HOME, TRIALS_HOME];
-const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+const NOTHING_RUNS = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath='];
 const inTaskCopy = (cwd: string) => TASK_COPIES.some((folder) => resolve(cwd).startsWith(folder + sep));
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -22,7 +22,7 @@ const timeoutOf = (args: string[]) => (args.some((arg) => NETWORK_COMMANDS.has(a
 export async function gitWith(cwd: string, env: Record<string, string>, args: string[]): Promise<string> {
   const timeoutMs = timeoutOf(args);
   let ran;
-  try { ran = await runBounded('git', [...(inTaskCopy(cwd) ? NO_HOOKS : []), ...args], { cwd, env: { ...gitEnv(cwd), ...NO_PROMPT, ...env }, timeoutMs }); }
+  try { ran = await runBounded('git', [...(inTaskCopy(cwd) ? NOTHING_RUNS : []), ...args], { cwd, env: { ...gitEnv(cwd), ...NO_PROMPT, ...env }, timeoutMs }); }
   catch (e) { throw new Error(said(e)); }
   if (ran.ended === ENDED.timedOut) throw new Error(m().gitTimedOut(args.join(' '), timeoutMs / MINUTE_MS));
   if (ran.ended === ENDED.stopped) throw new Error(m().gitStopped(args.join(' ')));
@@ -31,6 +31,7 @@ export async function gitWith(cwd: string, env: Record<string, string>, args: st
 }
 
 export const git = (cwd: string, ...args: string[]): Promise<string> => gitWith(cwd, {}, args);
+export const gitPlacing = (cwd: string, env: Record<string, string>, args: string[]): Promise<string> => gitWith(cwd, env, [...NOTHING_RUNS, ...args]);
 
 export const DUCKDOCK_IDENTITY = { name: 'DuckDock', email: 'duckdock@localhost' } as const;
 export const asDuckDock = { GIT_AUTHOR_NAME: DUCKDOCK_IDENTITY.name, GIT_AUTHOR_EMAIL: DUCKDOCK_IDENTITY.email, GIT_COMMITTER_NAME: DUCKDOCK_IDENTITY.name, GIT_COMMITTER_EMAIL: DUCKDOCK_IDENTITY.email };

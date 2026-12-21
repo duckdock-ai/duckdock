@@ -40,6 +40,9 @@ const SECRET_PLACE = /(^|\/)(\.ssh|\.aws|\.gnupg|\.kube)\/|(^|\/)(\.netrc|\.npmr
 const REMOTE_PLACE = /^([^/@:\s]+@)?[^/:\s]+:|^[a-z][a-z0-9+.-]*:\/\//i;
 const SOCKET_PATH = /^\/dev\/(tcp|udp)\//;
 const RELATIVE_START = /^\.\//;
+const RUNTIME_EXPANSION = /^[~=]|\$[\w{]/;
+const DRIVE_START = /^[A-Za-z]:/;
+const BACKSLASH = /\\/g;
 
 const wordPattern = (pattern: string) => new RegExp(`^${pattern.replace(REGEX_SPECIAL, '\\$&').replace(GLOB_STAR, '.*').replace(GLOB_ONE, '.')}$`, 's');
 const fits = (pattern: string, word: string) => pattern === word || (GLOB_MARK.test(pattern) && wordPattern(pattern).test(word));
@@ -47,10 +50,12 @@ const fitsLoosely = (pattern: string, word: string) => fits(pattern, word) || (G
 type Fit = typeof fits;
 
 const homeFolder = (path: string) => path === homedir() || path.startsWith(`${homedir()}/`);
-function outsideOf(word: string, folder: string): boolean {
-  const path = homeExpanded(word);
+export function outsideOf(word: string, folder: string): boolean {
+  const plain = word.replace(BACKSLASH, '/');
+  const path = homeExpanded(plain);
+  if (RUNTIME_EXPANSION.test(path) || DRIVE_START.test(path)) return true;
   if (folder) { const whole = posix.resolve(folder, path); return whole !== folder && !whole.startsWith(`${folder}/`); }
-  return path.startsWith('/') || path === PARENT || path.startsWith(`${PARENT}/`) || path !== posix.normalize(word);
+  return path.startsWith('/') || path === PARENT || path.startsWith(`${PARENT}/`) || path !== posix.normalize(plain);
 }
 const isSecret = (word: string) => { const path = homeExpanded(word); return (SECRET_NAME.test(baseName(path)) && !SECRET_EXAMPLE.test(path)) || SECRET_PLACE.test(path); };
 const TARGETS: Record<TargetClass, (word: string, folder: string) => boolean> = {

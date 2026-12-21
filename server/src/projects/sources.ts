@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, normalize, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { desktopBarred } from '../platform/opener.js';
-import { asDuckDock, gitWith } from '../platform/gitRun.js';
+import { asDuckDock, gitPlacing } from '../platform/gitRun.js';
+import { placeInside } from '../platform/pathGuard.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
 import { isShadowed } from '../platform/shadow.js';
@@ -126,21 +127,20 @@ const CONTEXT_COMMIT = 'Add the files the project started with';
 const MIB = 1_048_576;
 const MAX_CONTEXT_BYTES = MAX_CONTEXT_MIB * MIB;
 
-function placeInside(folder: string, path: string): string {
-  const relative = normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
-  const target = resolve(folder, relative);
-  if (!relative || relative.startsWith('..') || !target.startsWith(folder + sep) || relative.split('/').includes('.git')) throw new Error(m().contextFileBadPath(path));
+function placedFile(folder: string, path: string): string {
+  const target = placeInside(folder, path);
+  if (!target) throw new Error(m().contextFileBadPath(path));
   return target;
 }
 
 export async function keepContextFiles(folder: string, files: ContextFile[]): Promise<void> {
   if (!files.length) return;
-  const placed = files.map((file) => ({ target: placeInside(folder, file.path), bytes: Buffer.from(file.data, 'base64') }));
+  const placed = files.map((file) => ({ target: placedFile(folder, file.path), bytes: Buffer.from(file.data, 'base64') }));
   if (placed.reduce((sum, one) => sum + one.bytes.byteLength, 0) > MAX_CONTEXT_BYTES) throw new Error(m().contextFilesTooLarge(MAX_CONTEXT_MIB));
   for (const { target, bytes } of placed) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, bytes);
   }
-  await gitWith(folder, asDuckDock, ['add', '--all']);
-  await gitWith(folder, asDuckDock, ['commit', '--quiet', '-m', CONTEXT_COMMIT]);
+  await gitPlacing(folder, asDuckDock, ['add', '--all']);
+  await gitPlacing(folder, asDuckDock, ['commit', '--quiet', '-m', CONTEXT_COMMIT]);
 }

@@ -27,8 +27,7 @@ import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
 import { readOnlyCommand } from './catalogue.js';
-import { unattended, wordsInside } from './unsandboxed.js';
-import { shellPieces } from '../platform/shellWords.js';
+import { commandInside, unattended } from './unsandboxed.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
 
@@ -68,7 +67,7 @@ function asked(run: AgentRun, kind: string, subject: string, decision: Extract<D
 const nobodyToAsk = (run: AgentRun): boolean => guardOnly(run) && unattended(run.task);
 const unanswered = (subject: string): GuardVerdict => ({ allow: false, reason: m().unattendedRefused(subject) });
 const COMMAND_KIND = 'command';
-const shellReads = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && shellPieces(action.subject).every((piece) => wordsInside(piece.argv)));
+const readsInside = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && commandInside(action.subject, run.worktree));
 interface Reach { kind: string; subject: string; said: string; seen: Record<string, string> }
 function reachOf(refused: GuardVerdict): Reach {
   if (refused.host) return { kind: 'host', subject: refused.host, said: m().hostAsked(refused.host), seen: { host: refused.host } };
@@ -100,8 +99,7 @@ function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVe
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
-    const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND;
-    if (strict && shellReads(run, action)) continue;
+    const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND && !readsInside(run, action);
     const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
     ranUnasked(run, action.kind, action.subject, decision, { tool });
     if (decision.effect === 'deny') return { allow: false, reason: decision.reason };

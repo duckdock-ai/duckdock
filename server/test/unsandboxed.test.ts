@@ -36,8 +36,15 @@ const WRITING_COMMANDS = [
   'ls && rm README.md', 'git diff --output=patch.txt', 'rg --pre=sh foo', 'git -c core.pager=sh log', 'git grep -O sh foo', 'sort -o out.txt in.txt', 'uniq in out',
   'tree -o out.txt', 'npm install', 'curl -o x https://example.com',
 ];
-const READING_COMMANDS = ['git log --oneline', 'git diff HEAD~1 | head -20', 'rg -n token src', 'ls -la', 'cat README.md', 'find . -name "*.ts"', 'git show HEAD:package.json'];
-const OUTSIDE_READS = ['cat /etc/passwd', 'cat ~/.ssh/id_rsa', 'rg secret ../other-project', 'ls C:\\Users'];
+const READING_COMMANDS = [
+  'git log --oneline', 'git diff HEAD~1 | head -20', 'rg -n token src', 'ls -la', 'cat README.md', 'find . -name "*.ts"', 'git show HEAD:package.json',
+  'cd src && ls', 'cat {README,NOTES}.md', "rg -n 'TODO$' src",
+];
+const OUTSIDE_READS = [
+  'cat /etc/passwd', 'cat ~/.ssh/id_rsa', 'rg secret ../other-project', 'ls C:\\Users',
+  'cat $HOME/.ssh/id_rsa', 'cd; cat .aws/credentials', 'cat {/etc/passwd,x}', 'cat "${HOME}/.netrc"',
+  'cd; cat notes.txt', 'cd - && cat notes.txt', 'cat $NOTES_DIR/plan.md', 'ls ~root', 'CDPATH=/ cd etc; cat passwd',
+];
 
 function taskOf(origin = ''): Task {
   const task = createTask({ project_id: project.id, title: 'Read the code' });

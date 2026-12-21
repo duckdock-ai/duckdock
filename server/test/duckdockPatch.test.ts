@@ -84,6 +84,12 @@ test('the guard checks every path of a patch and refuses it in a read-only run',
   expect(guard({ ...at, readOnly: true }, 'apply_patch', { input: patch('*** Add File: ok.ts', '+x') }).allow).toBe(false);
 });
 
+test('an agent cannot write git data however the name is spelled', () => {
+  const at = { cwd: root, readOnly: false, hosts: null };
+  for (const path of ['.git/config', '.GIT/config', '.Git/hooks/pre-commit', 'sub/.git/config', '.git']) expect(guard(at, 'Write', { file_path: path, content: 'x' }).allow).toBe(false);
+  expect(guard(at, 'Write', { file_path: 'docs/gitignore-notes.md', content: 'x' }).allow).toBe(true);
+});
+
 test('a run of the DuckDock runtime is not offered the tools it is given without', async () => {
   const listed = async (model: string, withoutTools?: string[]) => {
     const spec: RunSpec = { cwd: root, prompt: 'look', systemPrompt: 's', model, maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }), ...(withoutTools ? { withoutTools } : {}) };
