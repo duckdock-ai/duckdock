@@ -3067,7 +3067,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_explain",
     },
     {
-      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. \`ids: true\` adds every dependent's id (for drawing). Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
       "effect": null,
       "input": {
         "properties": {
@@ -3082,6 +3082,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maximum": 4,
             "minimum": 1,
             "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
           },
           "targets": {
             "items": {
@@ -3188,7 +3192,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_tour",
     },
     {
-      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. \`ids: true\` adds the id of every added or changed declaration and file (for drawing). Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
       "effect": null,
       "input": {
         "properties": {
@@ -3197,6 +3201,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maximum": 5000,
             "minimum": 200,
             "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
           },
           "since": {
             "default": "visit",
@@ -4366,7 +4374,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_explain",
     },
     {
-      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. \`ids: true\` adds every dependent's id (for drawing). Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
       "effect": null,
       "input": {
         "properties": {
@@ -4381,6 +4389,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maximum": 4,
             "minimum": 1,
             "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
           },
           "targets": {
             "items": {
@@ -4487,7 +4499,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_tour",
     },
     {
-      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. \`ids: true\` adds the id of every added or changed declaration and file (for drawing). Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
       "effect": null,
       "input": {
         "properties": {
@@ -4496,6 +4508,10 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "maximum": 5000,
             "minimum": 200,
             "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
           },
           "since": {
             "default": "visit",

@@ -149,14 +149,14 @@ async function taskTargets(index: MapIndex, taskId: string, actor: Actor): Promi
 export const mapImpact = define({
   name: 'map.impact',
   effect: 'read',
-  description: "What a change would touch: from `targets` (declarations, files or areas) or the files a task changed (`task_id`), the code that calls or imports them up to `depth` steps back, grouped by area with the nearest distance, the tests that reach them, `write_scope_hint` (the folders of the targets themselves) and `check_also` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope.",
-  input: z.object({ project_id: z.string(), targets: z.array(z.string().trim().min(1).max(MAX_PLACE_CHARS)).max(MAX_TARGETS).optional(), task_id: z.string().optional(), depth: z.number().int().min(DEPTH.min).max(DEPTH.max).default(DEPTH.fallback), tests: z.boolean().default(true), budget: budgetOf(IMPACT_BUDGET) }),
-  run: async ({ project_id, targets, task_id, depth, tests, budget }, actor) => {
+  description: "What a change would touch: from `targets` (declarations, files or areas) or the files a task changed (`task_id`), the code that calls or imports them up to `depth` steps back, grouped by area with the nearest distance, the tests that reach them, `write_scope_hint` (the folders of the targets themselves) and `check_also` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. `ids: true` adds every dependent's id (for drawing).",
+  input: z.object({ project_id: z.string(), targets: z.array(z.string().trim().min(1).max(MAX_PLACE_CHARS)).max(MAX_TARGETS).optional(), task_id: z.string().optional(), depth: z.number().int().min(DEPTH.min).max(DEPTH.max).default(DEPTH.fallback), tests: z.boolean().default(true), budget: budgetOf(IMPACT_BUDGET), ids: z.boolean().default(false) }),
+  run: async ({ project_id, targets, task_id, depth, tests, budget, ids }, actor) => {
     const { index, stamp } = await ready(project_id);
     const areaNodes = (asked: string) => { const area = areaIdOf(index, asked); return area && !resolveNode(index, asked) ? [...index.nodes.values()].filter((node) => node.area === area && node.kind === 'file') : [nodeOrThrow(index, asked)]; };
     const chosen = task_id ? await taskTargets(index, task_id, actor) : (targets ?? []).flatMap(areaNodes);
     if (!chosen.length) throw new CommandError('invalid', m().mapImpactNoTargets);
-    return { stamp, ...impactOf(index, { targets: chosen, depth, tests, budget, missing: missingOf(mapStateOf(project_id)?.missing ?? '') }) };
+    return { stamp, ...impactOf(index, { targets: chosen, depth, tests, budget, ids, missing: missingOf(mapStateOf(project_id)?.missing ?? '') }) };
   },
 });
 
@@ -173,16 +173,16 @@ async function sinceOf(projectId: string, asked: string, actor: Actor): Promise<
 export const mapDiff = define({
   name: 'map.diff',
   effect: 'read',
-  description: "What changed in a project's code on the base branch since a point: `since` is a commit, `visit` (the last time this person marked the map seen) or `task:<id>` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. `files_only` says the map has no record of declarations that far back, so only files are listed.",
-  input: z.object({ project_id: z.string(), since: z.string().trim().min(1).max(MAX_PLACE_CHARS).default(VISIT), budget: budgetOf(DIFF_BUDGET) }),
-  run: async ({ project_id, since, budget }, actor) => {
+  description: "What changed in a project's code on the base branch since a point: `since` is a commit, `visit` (the last time this person marked the map seen) or `task:<id>` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. `files_only` says the map has no record of declarations that far back, so only files are listed. `ids: true` adds the id of every added or changed declaration and file (for drawing).",
+  input: z.object({ project_id: z.string(), since: z.string().trim().min(1).max(MAX_PLACE_CHARS).default(VISIT), budget: budgetOf(DIFF_BUDGET), ids: z.boolean().default(false) }),
+  run: async ({ project_id, since, budget, ids }, actor) => {
     const found = project(project_id);
     await mapReady(project_id);
     const stamp = await mapStampOf(found);
     const state = mapStateOf(project_id);
     const from = await sinceOf(project_id, since, actor);
     if (!from) throw new CommandError('invalid', m().mapNothingSeen);
-    return { stamp, ...await diffOf({ projectId: project_id, root: found.repo_path, since: from, until: state?.head ?? found.base_branch, firstHead: state?.first_head ?? '', budget }) };
+    return { stamp, ...await diffOf({ projectId: project_id, root: found.repo_path, since: from, until: state?.head ?? found.base_branch, firstHead: state?.first_head ?? '', budget, ids }) };
   },
 });
 

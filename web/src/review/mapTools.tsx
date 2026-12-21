@@ -3,13 +3,15 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useT } from '../platform/i18n';
-import { useState } from 'react';
-import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapLink } from './projectMap';
+import { useState, type ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapDiffed, type MapLink } from './projectMap';
 
-export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all';
+export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all' | 'changed' | 'path' | 'impact';
 export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
   { key: '/', combo: '/', act: 'find' }, { key: 'Escape', combo: 'esc', act: 'clear' },
   { key: '1', combo: '1', act: 'areas' }, { key: '2', combo: '2', act: 'files' }, { key: '3', combo: '3', act: 'all' },
+  { key: 'd', combo: 'd', act: 'changed' }, { key: 'p', combo: 'p', act: 'path' }, { key: 'i', combo: 'i', act: 'impact' },
 ];
 const SHOWN_LINKS = 5;
 export const CARD_ROOM = 340;
@@ -88,7 +90,7 @@ function AreaFacts({ card, words }: { card: AreaCard; words: AreaWords }) {
   );
 }
 
-export function PickedCard({ card, words, onShow, onClose }: { card: Explained | AreaCard | null; words: AreaWords; onShow: (id: string) => void; onClose: () => void }) {
+export function PickedCard({ card, words, onShow, onClose, acts }: { card: Explained | AreaCard | null; words: AreaWords; onShow: (id: string) => void; onClose: () => void; acts: ReactNode }) {
   const t = useT();
   const width = useViewportStore((state) => state.width);
   const beside = cardBeside(width, TYPICAL_NODE);
@@ -97,6 +99,7 @@ export function PickedCard({ card, words, onShow, onClose }: { card: Explained |
       <button type="button" className="map-card-close" aria-label={t.review.cardClose} title={t.review.cardClose} onClick={onClose}>×</button>
       {!card && <Text type="supporting" color="secondary">{t.review.cardReading}</Text>}
       {card && (isAreaCard(card) ? <AreaFacts card={card} words={words} /> : <NodeCard card={card} onShow={onShow} />)}
+      {card && <div className="map-card-acts">{acts}</div>}
     </Panel>
   );
 }
@@ -109,6 +112,39 @@ export function MapKeysHelp() {
       <dl>{MAP_SHORTCUTS.map((shortcut) => <div key={shortcut.key}><dt><Kbd keys={shortcut.combo} /></dt><dd>{t.review.mapKeys[shortcut.act]}</dd></div>)}</dl>
       <Text type="supporting" weight="semibold">{t.review.mapLines}</Text>
       <span className="map-help-lines"><span className="cc-line mutual">{t.review.lineMutual}</span><span className="cc-line out">{t.review.lineOut}</span><span className="cc-line into">{t.review.lineInto}</span><span className="cc-line thick">{t.review.lineThick}</span></span>
+    </Panel>
+  );
+}
+
+export function CardActs({ isArea, onPath, onImpact }: { isArea: boolean; onPath: () => void; onImpact: () => void }) {
+  const t = useT();
+  return (
+    <>
+      {!isArea && <Button variant="secondary" size="sm" label={t.review.mapPathFrom} onClick={onPath} />}
+      <Button variant="secondary" size="sm" label={t.review.mapImpact} onClick={onImpact} />
+    </>
+  );
+}
+
+export function ChangedToggle({ diff, on, onToggle }: { diff: MapDiffed | null; on: boolean; onToggle: () => void }) {
+  const t = useT();
+  const count = diff?.ids.length ?? 0;
+  const title = !diff ? t.review.mapChangedFirst : count ? t.review.mapChangedTitle : t.review.mapChangedNone;
+  return <button type="button" className="map-toggle" aria-pressed={on} disabled={!count} title={title} aria-label={title} onClick={onToggle}>{t.review.mapChanged(diff?.files ?? 0)}</button>;
+}
+
+export interface LensItem { key: string; label: string; go: string }
+export function LensNote({ note, items, chain, onGo, onClose }: { note: string; items: LensItem[]; chain: boolean; onGo: (id: string) => void; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Panel position="top-center" className="map-lens" role="status">
+      <Text type="supporting">{note}</Text>
+      {items.length > 0 && (
+        <ol className={`map-lens-items${chain ? ' chain' : ''}`}>
+          {items.map((item) => <li key={item.key}><button type="button" className="map-card-link" title={t.review.mapGoTo} onClick={() => onGo(item.go)}>{item.label}</button></li>)}
+        </ol>
+      )}
+      <button type="button" className="map-card-close" aria-label={t.review.mapLensClose} title={t.review.mapLensClose} onClick={onClose}>×</button>
     </Panel>
   );
 }

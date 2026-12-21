@@ -74,3 +74,24 @@ export function areaTitle(id: string, words: AreaWords): string {
   return group === WHOLE ? `${words.project} · ${words.rootFiles}` : `${group} · ${words.rootFiles}`;
 }
 export const pileTitle = (name: string, words: AreaWords): string => (name === WHOLE ? words.rootFiles : name);
+
+export interface MapDiffed { commits: number; files: number; ids: string[] }
+export function useMapDiff(projectId: string): MapDiffed | null {
+  const [got, setGot] = useState<{ of: string; diff: MapDiffed | null } | null>(null);
+  useEffect(() => {
+    let current = true;
+    const seen = () => { if (current) api(`/projects/${projectId}/map/seen`, 'POST', {}).catch(() => undefined); };
+    api<MapDiffed>(`/projects/${projectId}/map/diff`)
+      .then((diff) => { if (current) setGot({ of: projectId, diff: { commits: diff.commits, files: diff.files, ids: diff.ids } }); seen(); })
+      .catch(() => { if (current) setGot({ of: projectId, diff: null }); seen(); });
+    return () => { current = false; };
+  }, [projectId]);
+  return got?.of === projectId ? got.diff : null;
+}
+
+export interface PathHop { id: string; where: string; edge?: string }
+export interface PathAnswer { found: boolean; hops?: PathHop[]; none?: { reach_from: number; reach_to: number; same_area: boolean; found_ignoring_direction?: number } }
+export const askPath = (projectId: string, from: string, to: string, directed: boolean) =>
+  api<PathAnswer>(`/projects/${projectId}/map/path?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&directed=${String(directed)}`);
+export interface ImpactAnswer { targets: { id: string; where: string }[]; ids: string[]; touches: { files_total: number; units_total: number } }
+export const askImpact = (projectId: string, target: string) => api<ImpactAnswer>(`/projects/${projectId}/map/impact?target=${encodeURIComponent(target)}`);
