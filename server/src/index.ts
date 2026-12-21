@@ -46,6 +46,7 @@ import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
 import './local/localCommands.js';
+import './local/downloadCommands.js';
 import './admin/processCommands.js';
 import './admin/contextCommands.js';
 import './admin/changeCommands.js';

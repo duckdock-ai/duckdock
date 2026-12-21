@@ -1,0 +1,56 @@
+import { expect, test } from 'bun:test';
+import { DownloadPaused } from '../src/local/download.js';
+import { listJobs, pauseJob, rateOf, registerRunner, removeJob, resumeJob, startJob, type JobControl } from '../src/local/jobs.js';
+
+const TOTAL = 100;
+const HALF = 50;
+const WINDOW_START = 0;
+const TWO_SECONDS = 2_000;
+const TEN_SECONDS = 10_000;
+const BYTES_PER_SECOND = 25;
+const SECONDS_LEFT = 2;
+const SETTLE_TIMEOUT_MS = 5_000;
+
+async function settled(id: string, status: string) {
+  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+  for (;;) {
+    const job = (await listJobs()).find((one) => one.id === id);
+    if (job?.status === status) return job;
+    if (Date.now() > deadline) throw new Error(`job ${id} did not become ${status}`);
+    await Bun.sleep(1);
+  }
+}
+
+test('a speed and a time left appear only when they can be measured honestly', () => {
+  expect(rateOf([[WINDOW_START, 0]], HALF, TOTAL)).toEqual({ rate: null, left: null });
+  expect(rateOf([[WINDOW_START, 0], [WINDOW_START + 1, HALF]], HALF, TOTAL)).toEqual({ rate: null, left: null });
+  expect(rateOf([[WINDOW_START, 0], [TWO_SECONDS, HALF]], HALF, TOTAL)).toEqual({ rate: BYTES_PER_SECOND, left: SECONDS_LEFT });
+  expect(rateOf([[WINDOW_START, HALF], [TEN_SECONDS, HALF]], HALF, TOTAL)).toEqual({ rate: null, left: null });
+});
+
+test('a download pauses keeping its record, resumes as the same job, and finishes', async () => {
+  let attempts = 0;
+  registerRunner('model', async (_target: string, control: JobControl) => {
+    attempts += 1;
+    control.progress(HALF, TOTAL);
+    if (attempts === 1) await new Promise<void>((resolve) => control.signal.addEventListener('abort', () => resolve(), { once: true })).then(() => { throw new DownloadPaused('paused'); });
+    control.progress(TOTAL, TOTAL);
+  });
+  const job = await startJob('model', 'pause-me');
+  expect((await startJob('model', 'pause-me')).id).toBe(job.id);
+  await pauseJob(job.id);
+  const paused = await settled(job.id, 'paused');
+  expect(paused.done_bytes).toBe(HALF);
+  expect(await resumeJob(job.id)).not.toBe('not_paused');
+  const done = await settled(job.id, 'done');
+  expect(done).toMatchObject({ done_bytes: TOTAL, phase: 'done' });
+  expect(await resumeJob(job.id)).toBe('not_paused');
+});
+
+test('a failed download keeps the reason and a cancelled one leaves the list', async () => {
+  registerRunner('engine', () => Promise.reject(new Error('the disk vanished')));
+  const job = await startJob('engine', 'metal');
+  expect((await settled(job.id, 'failed')).error).toBe('the disk vanished');
+  await removeJob(job.id);
+  expect((await listJobs()).some((one) => one.id === job.id)).toBe(false);
+});
