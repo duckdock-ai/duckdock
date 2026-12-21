@@ -262,6 +262,7 @@ export interface Messages {
   pluginAgentsSpent: (count: number) => string;
   onlyPluginAgents: (names: string[]) => string;
   mailboxLine: (id: string, title: string, kind: string) => string;
+  mailboxOverlap: (one: string, title: string, other: string, otherTitle: string, files: string) => string;
   leadMailbox: (lines: string, more: number) => string;
   archiveOnlyDone: string;
   flowStepUnreached: (step: string) => string;
@@ -519,6 +520,9 @@ export interface Messages {
   pullMergedNote: (step: string, url: string, sha: string) => string;
   refreshReading: (step: string) => string;
   refreshMerged: (base: string, sha: string) => string;
+  overlapPlanned: (title: string, files: string) => string;
+  overlapFound: (title: string, files: string) => string;
+  overlapNote: (title: string, files: string) => string;
   refreshGreen: (base: string) => string;
   refreshConflict: (step: string, base: string) => string;
   refreshProtected: (step: string, files: string) => string;

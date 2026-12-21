@@ -1,9 +1,10 @@
 import { toolActivity } from './toolActivity.js';
 import { realpathSync } from 'node:fs';
+import { isAbsolute, relative } from 'node:path';
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
-import { addEvent, countRunDetail, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
+import { addEvent, noteTouched, taskTouched, countRunDetail, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
 import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
@@ -13,6 +14,7 @@ import { PLAN_CHANGES, plannedBy } from '../agents/plan.js';
 import { PLAN_EVENT, planDone, planNow, planText } from '../agents/plan.shared.js';
 import { WEB_TOOLS } from './researchModel.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
+import { announce } from '../platform/lifecycle.js';
 
 const ACTIVITY_CHARS = 80;
 const INPUT_VALUE_CHARS = 4000;
@@ -46,6 +48,7 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   tool_call: (ev, { run, started }) => {
     if (planCalled(run, ev)) return;
     toolCalled(run, started.agent, ev);
+    touched(run, ev);
     setTask(run.task.id, { ...beat(), activity: doing(toolActivity(ev.name, inWorktree(ev.summary, worktreeRoots(run.worktree)))) }, false);
   },
   tool_result: (ev, { run, started }) => {
@@ -113,6 +116,24 @@ function planAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result
     else setEventDetail(plan.event, planText(items), line);
   }
   return line;
+}
+
+const EDIT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const PATH_KEYS = ['file_path', 'notebook_path'];
+export function editedPath(worktree: string, tool: string, input: unknown): string | null {
+  if (!EDIT_TOOLS.has(tool) || !worktree || !input || typeof input !== 'object') return null;
+  const given = PATH_KEYS.map((key): unknown => Reflect.get(input, key)).find((value) => typeof value === 'string');
+  if (typeof given !== 'string') return null;
+  const inside = relative(worktree, given);
+  return inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside : null;
+}
+function touched(run: AgentRun, ev: AgentEventOf<'tool_call'>): void {
+  const path = editedPath(run.worktree, ev.name, ev.input);
+  if (!path) return;
+  const now = taskTouched(getTask(run.task.id) ?? run.task);
+  if (now.files.includes(path)) return;
+  noteTouched(run.task.id, { files: [...now.files, path].sort() });
+  announce('filesTouched', { taskId: run.task.id });
 }
 
 function realOf(path: string): string {

@@ -1,5 +1,6 @@
 import { HOLDS_FORGOTTEN } from '../flows/holdRepeats.js';
 import { reach } from './reach.js';
+import { notePlannedOverlaps } from './overlap.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
@@ -147,6 +148,7 @@ function fillNew(task: Task, input: CreateInput, free: boolean) {
   if (input.criteria.length) setTask(task.id, { criteria: JSON.stringify(input.criteria) }, false);
   if (input.brief) setTask(task.id, { brief: briefOf(task, input.brief) }, false);
   if (free && input.place_id !== undefined) setTask(task.id, placeChoice(input.place_id), false);
+  if (input.kind !== 'epic') notePlannedOverlaps(getTask(task.id) ?? task);
 }
 
 const AGENTS_START = 'on';
@@ -322,6 +324,8 @@ export const taskUpdate = define({
   }),
   run: (input, actor): Task => {
     changeTask(input, actor);
+    const changed = getTask(input.id);
+    if (changed && input.brief?.scope !== undefined) notePlannedOverlaps(changed);
     queueChanged();
     return present(getTask(input.id), 'task');
   },
