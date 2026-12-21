@@ -6,6 +6,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text';
 import { type Project, type State, type Task } from '../platform/api';
 import { Lane } from '../tasks/Lane';
+import { tasksSignature } from './tasksSignature';
 import { NeedCard, WAIT_ACTIONS } from '../tasks/NeedCard';
 import { Hint, useHint } from '../platform/Hint';
 import { useT, type Dict } from '../platform/i18n';
@@ -45,8 +46,9 @@ export function useForMe(tasks: Task[], me: string | null, projectId: string, no
   const pages = useWaitingPages(projectId).filter((page) => !isSnoozed('page', page.id));
   const pulls = usePullWaits(projectId).filter((wait) => !isSnoozed('pull', wait.pull.id, wait.kind));
   const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && !isSnoozed('ask', ask.id) && (!me || !ask.person || ask.person === me || scope === 'team'));
-  const proposals = useProposals(projectId, tasks, notify);
-  const problems = useProblems(projectId, tasks, notify);
+  const signature = tasksSignature(tasks, projectId);
+  const proposals = useProposals(projectId, signature, notify);
+  const problems = useProblems(projectId, signature, notify);
   return { own, needs, pages, pulls, questions, proposals, problems, waits: needs.length + pages.length + pulls.length + questions.length + openProposals(proposals.items) + problems.groups.length };
 }
 

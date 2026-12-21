@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
@@ -8,6 +8,8 @@ import { CheckDialog } from '../evals/CheckDialog';
 import { verdictWords } from '../evals/verdictWords';
 import { showEvalRun } from '../platform/route';
 import { useT } from '../platform/i18n';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery, useToldFailure } from '../platform/lists';
 
 const KIND_TONE: Record<ImprovementKind, 'purple' | 'blue' | 'teal' | 'orange' | 'cyan' | 'pink' | 'yellow'> = { pipeline: 'purple', purpose: 'blue', prompt: 'teal', skill: 'cyan', tools: 'orange', missing: 'pink', rule: 'yellow' };
 const EVAL_TONE: Record<ImprovementEval, 'neutral' | 'warning' | 'success' | 'error'> = { none: 'neutral', needed: 'warning', better: 'success', same: 'neutral', worse: 'error' };
@@ -165,15 +167,15 @@ export interface Proposals { items: Improvement[] | null; checks: EvalRun[]; loa
 const isOpen = (item: Improvement) => item.status === 'open' || item.status === 'failed';
 export const openProposals = (items: Improvement[] | null) => (items ?? []).filter(isOpen).length;
 
-export function useProposals(projectId: string, fresh: unknown, notify: (m: string) => void): Proposals {
-  const [items, setItems] = useState<Improvement[] | null>(null);
-  const [checks, setChecks] = useState<EvalRun[]>([]);
-  const load = useCallback(() => {
-    command<Improvement[]>('improvement.list', { project_id: projectId }).then(setItems).catch((e: Error) => notify(e.message));
-    command<EvalRun[]>('eval.run_list', { project_id: projectId }).then(setChecks).catch((e: Error) => notify(e.message));
-  }, [projectId, notify]);
-  useEffect(load, [load, fresh]);
-  return { items, checks, load };
+const NO_CHECKS: EvalRun[] = [];
+
+export function useProposals(projectId: string, signature: string, notify: (m: string) => void): Proposals {
+  const items = useQuery(listQuery(LIST.improvements, [projectId, signature], () => command<Improvement[]>('improvement.list', { project_id: projectId })));
+  const checks = useQuery(listQuery(LIST.checks, [projectId, signature], () => command<EvalRun[]>('eval.run_list', { project_id: projectId })));
+  useToldFailure(items.error, notify);
+  useToldFailure(checks.error, notify);
+  const load = useCallback(() => { void items.refetch(); void checks.refetch(); }, [items, checks]);
+  return { items: items.data ?? null, checks: checks.data ?? NO_CHECKS, load };
 }
 
 interface Props { proposals: Proposals; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }

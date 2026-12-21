@@ -8,11 +8,15 @@ import { createRoot } from 'react-dom/client';
 import { Themed } from './platform/theme';
 import { DesktopChrome } from './platform/desktop';
 import { App } from './shell/App';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { lists } from './platform/lists';
 import { present } from '../../server/src/platform/present.shared';
 
 createRoot(present(document.getElementById('root'), 'the #root element')).render(
-  <Themed>
-    <DesktopChrome />
-    <App />
-  </Themed>,
+  <QueryClientProvider client={lists}>
+    <Themed>
+      <DesktopChrome />
+      <App />
+    </Themed>
+  </QueryClientProvider>,
 );

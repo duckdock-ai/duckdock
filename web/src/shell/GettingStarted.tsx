@@ -12,7 +12,7 @@ interface Props { stamp: string; onAddProject: () => void; onSettings: (section:
 export function GettingStarted({ stamp, onAddProject, onSettings, onKnowledge, onIntro, notify }: Props) {
   const words = useT().setup;
   const intro = useT().firstRun;
-  const { status, load } = useSetup(stamp);
+  const { status, load, recheck } = useSetup(stamp);
   if (!status || status.ready || status.later) return null;
   const required = status.steps.filter((s) => s.required);
   const done = required.filter((s) => s.state === SETUP_STATE.done).length;
@@ -33,7 +33,7 @@ export function GettingStarted({ stamp, onAddProject, onSettings, onKnowledge, o
         <span className="setup-count">{words.progress(done, required.length)}</span>
       </header>
       <div className="setup-bar" role="progressbar" aria-valuemin={0} aria-valuemax={required.length} aria-valuenow={done}><span style={{ width: `${required.length ? (done / required.length) * PERCENT : PERCENT}%` }} /></div>
-      <SetupChecklist steps={status.steps} actions={actions} onChecked={load} />
+      <SetupChecklist steps={status.steps} actions={actions} onChecked={recheck} />
       <footer className="setup-foot"><Button variant="ghost" size="sm" label={words.later} onClick={later} /><Button variant="secondary" size="sm" label={intro.continueIntro} onClick={onIntro} /></footer>
     </section>
   );

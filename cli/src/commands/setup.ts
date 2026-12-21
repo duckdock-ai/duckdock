@@ -8,6 +8,7 @@ import { manager } from '../lib/service.js';
 import { SINGLE_USE_NOTE, openInterface } from './dashboard.js';
 import { machineFindings } from './doctor.js';
 import { installService, runHere, untilReady } from './server.js';
+import { RECHECK_QUERY } from '../../../server/src/admin/setup.shared.js';
 
 const MACHINE_CHECKS = ['bun-runtime', 'tools', 'claude-cli', 'data-folder'];
 const CHECK_WAIT_MS = 120_000;
@@ -86,7 +87,7 @@ async function steps(opts: Options): Promise<Report['steps']> {
   const quiet = wantsJson(opts);
   heading(quiet, 'Setup');
   const out: Report['steps'] = [];
-  for (const s of status.parse(await api('/setup', 'GET', undefined, STATUS_WAIT_MS)).steps) {
+  for (const s of status.parse(await api(`/setup?${RECHECK_QUERY}`, 'GET', undefined, STATUS_WAIT_MS)).steps) {
     const told = s.hint || (s.state !== 'done' ? fixLine(s.fix) : '');
     if (!quiet) console.log(`${MARK[s.state]}  ${s.title}: ${s.value}${told ? `\n      ${theme.muted(told)}` : ''}`);
     if (!opts.check || !s.checkable) { out.push(s); continue; }

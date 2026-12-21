@@ -12,6 +12,8 @@ import { NavIcon } from '../platform/icons';
 import { agoText, PullFacts, PullStateIcon, useAgo } from '../platform/PullRow';
 import { PullSetup, usePullSetup, type ConnectGithub } from './PullSetup';
 import { SnoozeMenu } from '../platform/snoozes';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery } from '../platform/lists';
 
 export const PULLS_CHANGED = 'duckdock-pulls';
 const isFilter = (value: string): value is PullFilter => PULL_FILTERS.some((one) => one === value);
@@ -125,16 +127,9 @@ export function PullRequests({ project, tasks, connect, onOpenTask, notify }: Pr
   );
 }
 
-export function usePullWaits(projectId: string): PullWaiting[] {
-  const [waits, setWaits] = useState<PullWaiting[]>([]);
-  useEffect(() => {
-    const load = () => { command<PullWaiting[]>('pull.waiting', { project_id: projectId }).then(setWaits).catch(() => setWaits([])); };
-    load();
-    window.addEventListener(PULLS_CHANGED, load);
-    return () => window.removeEventListener(PULLS_CHANGED, load);
-  }, [projectId]);
-  return waits;
-}
+const NO_WAITS: PullWaiting[] = [];
+const pullWaitsQuery = (projectId: string) => listQuery(LIST.pullWaits, [projectId], () => command<PullWaiting[]>('pull.waiting', { project_id: projectId }).catch(() => NO_WAITS));
+export const usePullWaits = (projectId: string): PullWaiting[] => useQuery(pullWaitsQuery(projectId)).data ?? NO_WAITS;
 
 const WAIT_TONES = { review_requested: 'blue', checks_failed: 'red', watch_handed: 'orange', ready_to_merge: 'green' } as const;
 export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { projectId: string; waits: PullWaiting[]; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }) {
