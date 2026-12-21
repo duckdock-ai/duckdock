@@ -14,7 +14,8 @@ export interface Reference { edits: Edit[]; patch?: string; context: Partial<Gra
 
 export interface ScriptedCall { name: string; input: Record<string, unknown> }
 export interface ScriptedTurn { text?: string; calls?: ScriptedCall[] }
-export interface ScriptedPart { marker: string; turns: ScriptedTurn[] }
+export interface ScriptedPart { marker: string; turns: ScriptedTurn[]; fromMarker?: true }
+export interface AlsoTask { title: string; description: string; pipeline?: string }
 
 export interface BatteryTask {
   id: string;
@@ -27,6 +28,7 @@ export interface BatteryTask {
   script?: ScriptedTurn[];
   scripts?: ScriptedPart[];
   maxApprovals?: number;
+  also?: AlsoTask[];
   knowledge: KnowledgeSeed[];
   pipelines: PipelineSeed[];
   routeOnly: boolean;

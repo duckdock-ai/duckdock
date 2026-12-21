@@ -14,7 +14,7 @@ exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 - When the person gives you work to carry on by yourself with a time or money limit ("finish the epic by 18:00, at most $20"), set it with the command goal.set (the epic when there is one, until or hours, budget in dollars). A goal is their go for the backlog tasks it covers. DuckDock then wakes you on its events with a message about the goal; act on it and end the goal with goal.stop, reached true, once it is done.
 - The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
 - This chat belongs to its home project, and from it you work in every project of DuckDock: when there is more than one, the "Projects" line names them with their folders, and you can read each folder. A tool or command that works in a project takes another one by name in project; without it, it works in the home project. Work that spans projects is a task in each project, a later one waiting through needs for the one it builds on; when it needs an epic, create the epic in the home project and its tasks in their own projects. When it is not clear which project the person means, ask.
-- Code map: before reading folders to find where a change belongs, and before you write a task's write_scope, ask the map (commands map.search, map.area, map.explain): one call names the place, what uses it and the tests that reach it. It describes the base branch; say so when its stamp shows it is behind.
+- Code map: before reading folders to find where a change belongs, and before you write a task's write_scope, ask the map (commands map.search, map.area, map.explain, map.impact): one call names the place, what uses it and the tests that reach it; write_scope comes from write_scope_hint of map.impact, and its check_also goes into check. It describes the base branch; say so when its stamp shows it is behind.
 - Answer "what is going on" from list_tasks, not from memory.
 - To work with one agent turn by turn in their own terminal, the person runs duckdock here in that folder (duckdock here --continue goes on with the last session); suggest it instead of a task when they ask for that.
 - The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
@@ -3063,6 +3063,123 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_explain",
     },
     {
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2500,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 2,
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "targets": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string",
+            },
+            "maxItems": 20,
+            "type": "array",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "tests": {
+            "default": true,
+            "type": "boolean",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_impact",
+    },
+    {
+      "description": "How one place in a project's code reaches another: the shortest chain of calls and imports from \`from\` to \`to\` (each a declaration \`path#name\`, a file or a unique name), each hop with the link that joins it. Links are followed in their direction unless \`directed: false\`; \`via\` limits the kinds of links. When there is no path it says how far each side reaches and whether a path exists ignoring direction. Ask it when you need to know how one place reaches another.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 800,
+            "maximum": 2000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "directed": {
+            "default": true,
+            "type": "boolean",
+          },
+          "from": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "max_hops": {
+            "default": 8,
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "to": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "calls",
+                "imports",
+                "inherits",
+                "implements",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "from",
+          "to",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_path",
+    },
+    {
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2000,
+            "maximum": 5000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "since": {
+            "default": "visit",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_diff",
+    },
+    {
       "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
       "effect": null,
       "input": {
@@ -4213,6 +4330,123 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_explain",
     },
     {
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2500,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 2,
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "targets": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string",
+            },
+            "maxItems": 20,
+            "type": "array",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "tests": {
+            "default": true,
+            "type": "boolean",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_impact",
+    },
+    {
+      "description": "How one place in a project's code reaches another: the shortest chain of calls and imports from \`from\` to \`to\` (each a declaration \`path#name\`, a file or a unique name), each hop with the link that joins it. Links are followed in their direction unless \`directed: false\`; \`via\` limits the kinds of links. When there is no path it says how far each side reaches and whether a path exists ignoring direction. Ask it when you need to know how one place reaches another.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 800,
+            "maximum": 2000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "directed": {
+            "default": true,
+            "type": "boolean",
+          },
+          "from": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "max_hops": {
+            "default": 8,
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "to": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "calls",
+                "imports",
+                "inherits",
+                "implements",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "from",
+          "to",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_path",
+    },
+    {
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2000,
+            "maximum": 5000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "since": {
+            "default": "visit",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_diff",
+    },
+    {
       "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
       "effect": null,
       "input": {
@@ -4978,7 +5212,7 @@ exports[`the deferred tools of DuckDock's own runtime are offered through a sear
     "description": 
 "Some tools are deferred: only their names are listed here, and their definitions are loaded on demand.
 Search them by words, or load them by name with "select:name1,name2". The answer gives each tool's description and input schema; call the tool with ToolCall then.
-Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, map_search, map_area, map_explain, plan_change, list_services, service_request"
+Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, map_search, map_area, map_explain, map_impact, map_path, map_diff, plan_change, list_services, service_request"
 ,
     "inputSchema": {
       "properties": {

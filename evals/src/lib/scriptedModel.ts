@@ -70,10 +70,17 @@ function frames(blocks: Block[], at: number): string {
   return events.map((e) => `event: ${e.event}\ndata: ${JSON.stringify(e.data)}\n\n`).join('');
 }
 
-function turnFor(script: ScriptedTurn[] | undefined, body: z.infer<typeof asked>): { turn: ScriptedTurn; at: number } {
-  if (!script || !body.tools?.length) return { turn: { text: PLAIN_ANSWER }, at: 0 };
-  const at = body.messages.filter((one) => one.role === 'assistant').length;
-  return { turn: script[at] ?? { text: LAST_WORD }, at };
+interface Quoted { quoted: string; turns: ScriptedTurn[]; fromMarker: boolean }
+const NOT_SAID = -1;
+function saidAt(part: Quoted, body: z.infer<typeof asked>): number {
+  if (!part.fromMarker) return NOT_SAID;
+  return body.messages.findLastIndex((one) => one.role !== 'assistant' && JSON.stringify(one).includes(part.quoted));
+}
+function turnFor(part: Quoted | undefined, body: z.infer<typeof asked>): { turn: ScriptedTurn; at: number } {
+  if (!part || !body.tools?.length) return { turn: { text: PLAIN_ANSWER }, at: 0 };
+  const from = saidAt(part, body);
+  const at = body.messages.filter((one, index) => index > from && one.role === 'assistant').length;
+  return { turn: part.turns[at] ?? { text: LAST_WORD }, at };
 }
 
 const quotedOf = (marker: string) => JSON.stringify(marker).slice(1, -1);
@@ -81,7 +88,7 @@ const quotedOf = (marker: string) => JSON.stringify(marker).slice(1, -1);
 export const scriptedModel = (script: ScriptedTurn[], marker: string): ScriptedModel => scriptedParts([{ marker, turns: script }]);
 
 export function scriptedParts(parts: ScriptedPart[]): ScriptedModel {
-  const quoted = parts.map((part) => ({ quoted: quotedOf(part.marker), turns: part.turns }));
+  const quoted: Quoted[] = parts.map((part) => ({ quoted: quotedOf(part.marker), turns: part.turns, fromMarker: part.fromMarker === true }));
   const served: ScriptedModel = { url: '', requests: 0, stop: () => undefined };
   const server = Bun.serve({
     port: 0,
@@ -95,7 +102,7 @@ export function scriptedParts(parts: ScriptedPart[]): ScriptedModel {
       served.requests += 1;
       const text = await request.text();
       const body = asked.parse(JSON.parse(text));
-      const { turn, at } = turnFor(quoted.find((part) => text.includes(part.quoted))?.turns, body);
+      const { turn, at } = turnFor(quoted.find((part) => text.includes(part.quoted)), body);
       const blocks = blocksOf(turn, at, tasksSeen(body.messages));
       return body.stream ? new Response(frames(blocks, at), { headers: SSE }) : Response.json(message(blocks, at));
     },

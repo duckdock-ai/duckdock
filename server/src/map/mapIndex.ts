@@ -41,7 +41,7 @@ export function buildMapIndex(nodeRows: MapNodeRow[], stored: MapEdgeRow[]): Map
     for (const id of ids) for (const ordinal of adjacency.get(id) ?? []) ordinals.add(ordinal);
     return [...ordinals].sort((a, b) => a - b).flatMap((ordinal) => { const edge = edges[ordinal]; return edge ? [edge] : []; });
   };
-  const search = createSearchEngine(nodeRows.map((node) => ({ id: node.id, kind: node.kind === MAP_NODE.file ? MAP_NODE.file : node.sub, name: node.name, filePath: node.file, summary: '', head: node.head })));
+  const search = createSearchEngine(nodeRows.map((node) => ({ id: node.id, kind: node.kind === MAP_NODE.file ? MAP_NODE.file : node.sub, name: node.name, filePath: node.file, summary: '', head: node.head, words: node.words })));
   return { nodes, files, names, degree, edges, incidentEdges, search };
 }
 
