@@ -1,3 +1,5 @@
+import { pointMark } from '../platform/AgentPointer';
+import { contextMark } from '../../../server/src/chat/contextItems.shared';
 import { TaskWatchers } from '../settings/People.ee';
 import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
 import { PluginGuard, useSlot } from '../platform/slots';
@@ -20,9 +22,9 @@ import { sendingAccept } from '../platform/held';
 import { tokensText, tokensDetail, tokensOf } from '../platform/PulseNote';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
-import { TaskGlance } from './TaskGlance';
 import { NowBar } from './NowBar';
 import { FirstBrief, firstBrief } from './TaskBrief';
+import { GlanceMore, useGlance } from './TaskGlance';
 import { neighbour } from './shownTasks';
 import { NavIcon } from '../platform/icons';
 import { RunStrip, RunView } from './RunView';
@@ -44,9 +46,11 @@ import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
 import { Account } from './Account';
 import { TaskThread } from './TaskThread';
-import { TaskContext } from './TaskContext';
+import { inheritedSkills, WorkPlace } from './TaskContext';
 import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
-import { CatchUpButton, CatchUpNote } from './CatchUp';
+import { catchUpItem, CatchUpNote } from './CatchUp';
+import { Kbd } from '@astryxdesign/core/Kbd';
+import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
@@ -142,6 +146,13 @@ function Needs({ task, state, onChange }: { task: Task; state: State; onChange: 
 }
 
 const NO_EPIC = '-';
+const HEAD_BLOB = 20;
+
+function TaskAgent({ task, state }: Pick<Props, 'task' | 'state'>) {
+  const agent = state.agents.find((one) => one.id === task.agent_id);
+  if (!agent) return null;
+  return <span className="task-agent" title={agentLine(agent, state.runtimes)}><Blob look={lookOf(agent)} size={HEAD_BLOB} busy={task.status === 'running'} />{agent.name}</span>;
+}
 const ROUTE_BLOB = 28;
 
 const WIDE_KEY = 'duckdock.task.wide';
@@ -154,8 +165,7 @@ const inDialog = (el: EventTarget | null) => el instanceof Element && el.closest
 const typingIn = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 interface Shape { wide: boolean; onWide: (on: boolean) => void; rail: boolean; onRail: (on: boolean) => void }
-function PanelControls({ task, wide, onWide, rail, onRail, onOpen, onClose, notify }: Pick<Props, 'task' | 'onOpen' | 'onClose' | 'notify'> & Shape) {
-  const t = useT();
+function useTaskKeys({ task, onOpen, onClose }: Pick<Props, 'task' | 'onOpen' | 'onClose'>) {
   const step = (by: 1 | -1) => { const next = neighbour(task.id, by); if (next) { leftTasks(); onOpen(next); } };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -167,20 +177,22 @@ function PanelControls({ task, wide, onWide, rail, onRail, onOpen, onClose, noti
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
-  return (
-    <>
-      <button type="button" className="icon-btn tip start" aria-label={t.task.panelClose} onClick={onClose}><NavIcon name="collapse" /></button>
-      <button type="button" className="icon-btn tip start" aria-pressed={wide} aria-label={wide ? t.task.panelNarrow : t.task.panelWide} onClick={() => onWide(!wide)}><NavIcon name="expand" /></button>
-      <span className="task-bar-rule" />
-      <button type="button" className="icon-btn tip start" aria-label={t.task.panelPrev} onClick={() => step(-1)}><NavIcon name="up" /></button>
-      <button type="button" className="icon-btn tip start" aria-label={t.task.panelNext} onClick={() => step(1)}><NavIcon name="down" /></button>
-      <span className="spacer" />
-      <button type="button" className="icon-btn tip" aria-pressed={rail} aria-label={rail ? t.task.propsHide : t.task.propsShow} onClick={() => onRail(!rail)}><NavIcon name="rail" /></button>
-      <button type="button" className="icon-btn tip" aria-label={t.memory.copyLink} onClick={() => { void navigator.clipboard.writeText(window.location.href).then(() => notify(t.memory.linkCopied)); }}><NavIcon name="link" /></button>
-    </>
-  );
+  return step;
 }
 
+const keyed = (keys: string) => <Kbd keys={keys} />;
+
+function useViewItems({ task, wide, onWide, rail, onRail, onOpen, onClose, notify }: Pick<Props, 'task' | 'onOpen' | 'onClose' | 'notify'> & Shape): DropdownMenuOption[] {
+  const t = useT();
+  const step = useTaskKeys({ task, onOpen, onClose });
+  return [
+    { label: wide ? t.task.panelNarrow : t.task.panelWide, onClick: () => onWide(!wide) },
+    { label: rail ? t.task.propsHide : t.task.propsShow, onClick: () => onRail(!rail) },
+    { label: t.memory.copyLink, onClick: () => { void navigator.clipboard.writeText(window.location.href).then(() => notify(t.memory.linkCopied)); } },
+    { label: t.task.panelPrev, endContent: keyed('alt+up'), onClick: () => step(-1) },
+    { label: t.task.panelNext, endContent: keyed('alt+down'), onClick: () => step(1) },
+  ];
+}
 
 function useTaskEvents(taskId: string) {
   const [loaded, setLoaded] = useState(false);
@@ -225,19 +237,21 @@ function routeChoices(state: State, project: Project, t: Dict): Choice[] {
 
 function WorkProps({ task, project, state, act }: Pick<Props, 'task' | 'project' | 'state'> & { act: Act }) {
   const t = useT();
+  const inherited = inheritedSkills(task, state);
   return (
     <>
-      <div className="prop"><dt>{t.task.propRoute}</dt>
+      <div className="prop" {...pointMark('field', contextMark('route'))}><dt>{t.task.propRoute}</dt>
       <dd>
         <PickField
           label={t.task.propRoute} hint={t.task.routeHint} placeholder={t.task.propRoute} disabled={task.status === 'running'} value={routeValue(task)}
           options={routeChoices(state, project, t)} onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', routeBody(v)))}
         />
       </dd></div>
+      <WorkPlace task={task} state={state} />
       <div className="prop"><dt>{t.task.propNeeds}</dt>
       <dd><Needs task={task} state={state} onChange={(needs) => act(api(`/tasks/${task.id}`, 'PATCH', { needs }))} /></dd></div>
       <div className="prop"><dt>{t.skills.title}</dt>
-      <dd><SkillPicker label={t.skills.title} isLabelHidden hint={t.skills.taskHint} value={parseSkills(task.skills)} onChange={(names) => act(api(`/tasks/${task.id}`, 'PATCH', { skills: names }))} /></dd></div>
+      <dd className="prop-stack"><SkillPicker label={t.skills.title} isLabelHidden hint={t.skills.taskHint} value={parseSkills(task.skills)} onChange={(names) => act(api(`/tasks/${task.id}`, 'PATCH', { skills: names }))} />{inherited.length > 0 && <Text type="supporting" color="secondary">{t.taskContext.inherited(inherited.join(', '))}</Text>}</dd></div>
       <div className="prop"><dt>{t.taskPages.title}</dt>
       <dd><PagePicker projectId={task.project_id} isLabelHidden value={parseSkills(task.pages)} onChange={(pages) => act(api(`/tasks/${task.id}`, 'PATCH', { pages }))} /></dd></div>
       <div className="prop"><dt>{t.task.propEpic}</dt>
@@ -295,10 +309,13 @@ function Overview({ task, state, events, editable, typed, act, notify }: Pick<Pr
 }
 
 function TaskDescription({ task, editable, typed, notify }: Pick<Props, 'task' | 'notify'> & { editable: boolean; typed: string | undefined }) {
+  const t = useT();
   const [description, setDescription] = useState(task.description);
+  const [writing, setWriting] = useState(false);
   const mentions = usePageMentions(task.project_id);
   if (typed !== undefined) return <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{typed}</Markdown></div>;
-  if (editable) return <KnowledgeEditor compact flat mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
+  if (editable && !description.trim() && !writing) return <button type="button" className="line-add" onClick={() => setWriting(true)}><span aria-hidden="true">+</span>{t.task.describeAdd}</button>;
+  if (editable) return <KnowledgeEditor compact flat focused={writing} mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
   return task.description ? <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div> : null;
 }
 
@@ -404,17 +421,18 @@ function PluginTabBody({ tab, task, project }: Pick<Props, 'task' | 'project'> &
   return <PluginGuard plugin={entry.plugin}><Shown task={task} project={project} /></PluginGuard>;
 }
 
-function TaskTabs({ tab, onTab, proposed, shots }: { tab: string; onTab: (tab: string) => void; proposed: number; shots: number }) {
+function TaskTabs({ task, tab, onTab, proposed, shots }: { task: Task; tab: string; onTab: (tab: string) => void; proposed: number; shots: number }) {
   const t = useT();
   const extra = useSlot(TASK_TAB_SLOT);
+  const places = useGlance(task);
   return (
     <TabList value={tab} onChange={onTab} hasDivider>
       <Tab value={OVERVIEW} label={t.task.tabOverview} />
       <Tab value={THREAD_TAB} label={t.task.tabChat} />
-      <Tab value="report" label={t.report.tab} />
-      <Tab value={DIFF_TAB} label={t.task.tabDiff} />
-      <Tab value="run" label={t.task.tabRun} />
-      <Tab value="diagrams" label={t.diagram.tab} />
+      <Tab value="report" label={t.report.tab} endContent={<GlanceMore places={places} tab="report" />} />
+      <Tab value={DIFF_TAB} label={t.task.tabDiff} endContent={<GlanceMore places={places} tab="diff" />} />
+      <Tab value="run" label={t.task.tabRun} endContent={<GlanceMore places={places} tab="run" />} />
+      <Tab value="diagrams" label={t.diagram.tab} endContent={<GlanceMore places={places} tab="diagrams" />} />
       {(proposed > 0 || tab === 'knowledge') && <Tab value="knowledge" label={t.proposals.tab(proposed)} />}
       {shots > 0 && <Tab value="shots" label={t.task.tabShots(shots)} />}
       {extra.map((entry) => <Tab key={entry.plugin} value={pluginTab(entry.plugin)} label={entry.options.label ?? entry.plugin} />)}
@@ -495,6 +513,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const close = () => { if (leaving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) gone(); else setLeaving(true); };
   const scope = useMemo(() => ({ projectId: task.project_id, copy: task.worktree ? task.id : '' }), [task.project_id, task.worktree, task.id]);
   const shownStatus = shownStatusOf(t, project, task);
+  const viewItems = useViewItems({ task, wide, onWide: widen, rail, onRail: showRail, onOpen, onClose: close, notify });
+  const catchUp = catchUpItem(task, t, { busy, act, onAsked: () => setTab(THREAD_TAB) });
 
   return (
     <FileScopeProvider value={scope}>
@@ -502,29 +522,30 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       <Resizer name="task" edge="start" initial={DRAWER_WIDTH} min={420} max={1600} />
       <div className="task-head">
         <div className="task-bar">
-          <PanelControls task={task} wide={wide} onWide={widen} rail={rail} onRail={showRail} onOpen={onOpen} onClose={close} notify={notify} />
+          <button type="button" className="icon-btn tip start" aria-label={t.task.panelClose} onClick={close}><NavIcon name="collapse" /></button>
           <span className="task-state"><StatusMark status={task.status} label={shownStatus} />{shownStatus}</span>
+          <TaskAgent task={task} state={state} />
+          <span className="spacer" />
           <TaskWatchers taskId={task.id} />
           {running && <RunningActions task={task} busy={busy} act={act} onStop={stop} notify={notify} />}
-          <CatchUpButton task={task} busy={busy} act={act} onAsked={() => setTab(THREAD_TAB)} />
-          <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
+          <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} first={catchUp ? [catchUp] : []} view={viewItems} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
         <ReplayNote replay={replay} saves notify={notify} />
         <TaskTitle task={task} editable={editable} typed={typedText(typed, 'title')} act={act} />
         <StateBar shown={!(tab === THREAD_TAB && task.waiting)} task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!epic && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
-        {!epic && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
+        {!epic && <div className="task-tabs" {...pointMark('field', contextMark('results'))}><TaskTabs task={task} tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} /></div>}
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><CatchUpNote task={task} /><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}
           {tab !== OVERVIEW && tab !== THREAD_TAB && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
-        {rail && <section className="task-rail" aria-label={t.task.props}><TaskContext task={task} state={state} shots={shots.length} onTab={setTab} /><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
+        {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
       </div>
     </aside>
     </FileScopeProvider>

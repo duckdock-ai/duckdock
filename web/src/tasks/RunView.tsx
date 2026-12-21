@@ -79,6 +79,7 @@ function StepActions({ task, step, notify }: { task: Task; step: RunStep; notify
   );
 }
 
+const agentsOf = (run: Run): string => [...new Set(run.steps.filter((step) => step.kind === 'work').map((step) => step.name))].join(', ');
 const lastFailed = (steps: RunStep[]): string | undefined => steps.findLast(fixable)?.id;
 const CLOCK_TICK_MS = 5000;
 export function RunView({ task, notify }: { task: Task; notify: (m: string) => void }) {
@@ -91,15 +92,15 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
   return (
     <div className="runs">
       {runs.map((run, i) => (
-        <section key={run.id} className="run">
-          <header className="run-head">
+        <details key={run.id} className="run" open={i === 0}>
+          <summary className="run-head">
             <Text weight="semibold">{t.task.runTitle(runs.length - i, when(run.started))}</Text>
-            {run.flow_name && <Text type="supporting" color="secondary" maxLines={1}>{run.flow_name}</Text>}
+            <Text type="supporting" color="secondary" maxLines={1}>{[run.flow_name, agentsOf(run)].filter(Boolean).join(' · ')}</Text>
             <span className="spacer" />
             <Text type="supporting" color="secondary" hasTabularNumbers>{factsText(t, run.facts, elapsed(run.started, run.ended ?? now, t))}</Text>
-            <Text type="supporting" color="secondary">{t.task.runStates[run.status] ?? run.status}</Text>
+            <span className={`run-state ${run.status}`}>{t.task.runStates[run.status] ?? run.status}</span>
             {run.flow_id && <Button variant="ghost" size="sm" label={t.canvas.showOnCanvas} onClick={() => showPipeline(run.flow_id, run.id)} />}
-          </header>
+          </summary>
           {run.steps.map((step) => {
             const empty = !step.input && !step.output && !step.note;
             return (
@@ -123,7 +124,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
               </details>
             );
           })}
-        </section>
+        </details>
       ))}
     </div>
   );

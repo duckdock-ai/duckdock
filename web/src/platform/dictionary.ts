@@ -2239,9 +2239,7 @@ export interface Dict {
     };
   };
   taskContext: {
-    workplace: string; worktree: string; noWorktree: string; branch: string; agent: string; place: string; route: string; oneAgent: (name: string) => string;
-    brief: string; briefSkills: string; openBrief: string;
-    results: string; report: string; changes: (added: number, removed: number) => string; changesPlain: string; shots: (n: number) => string; diagrams: string;
+    worktree: string; agent: string; place: string; inherited: (names: string) => string;
   };
   chatContext: {
     title: string; toggle: string; close: string;
@@ -2466,6 +2464,7 @@ export interface Dict {
     panelNext: string;
     aria: string;
     description: string;
+    describeAdd: string;
     trail: string;
     trailBack: (title: string) => string;
     branchTitle: string;
@@ -2659,9 +2658,7 @@ export interface Dict {
     propsHide: string;
     propsShow: string;
     tabChat: string;
-    glance: string;
-    glanceFiles: (n: number, added: number, removed: number) => string;
-    glanceRuns: (n: number) => string;
+    glanceLines: (added: number, removed: number) => string;
     nowWorking: (agent: string, step: string) => string;
     nowWorkingAlone: (agent: string) => string;
     tabRun: string;

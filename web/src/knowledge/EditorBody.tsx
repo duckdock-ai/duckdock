@@ -36,7 +36,7 @@ export interface LinkTarget { title: string; group: string; href: string }
 export interface Mentions { find: (query: string) => LinkTarget[]; create?: (title: string) => Promise<LinkTarget | null> }
 const TEXT_BLOCKS = ['paragraph', 'heading', 'bulletListItem', 'numberedListItem', 'checkListItem', 'quote'];
 
-export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, mentions, notify }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; notify: (message: string) => void }) {
+export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, focused = false, mentions, notify }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; focused?: boolean; notify: (message: string) => void }) {
   const dark = useDark();
   const t = useT();
   const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: en, uploadFile: (file) => uploadPicture(file, latest.current.notify) }, []);
@@ -54,6 +54,7 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
   };
   const latest = useRef({ onChange, onDirty, flush, notify });
   useEffect(() => { latest.current = { onChange, onDirty, flush, notify }; });
+  useEffect(() => { if (focused) editor.focus(); }, [editor, focused]);
 
   useEffect(() => {
     let alive = true;
