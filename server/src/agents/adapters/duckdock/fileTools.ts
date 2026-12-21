@@ -47,7 +47,7 @@ function page(lines: string[], from: number, limit: number): { text: string; end
 
 const readInput = z.object({
   file_path: z.string().describe('The file or folder to read, relative to the working copy or absolute inside it'),
-  offset: z.number().int().min(1).optional().describe('The line to start from, counted from 1'),
+  offset: z.number().int().min(0).optional().describe('The line to start from, counted from 1; 0 also means the first line'),
   limit: z.number().int().min(1).max(READ_LINES).optional().describe(`How many lines to read, at most ${READ_LINES}`),
 });
 function readTool(scope: Scope): LoopTool {
@@ -67,7 +67,7 @@ function readTool(scope: Scope): LoopTool {
       if (binary(bytes)) return failed(`${input.file_path} is a binary file.`);
       scope.reads.set(path, changedAt(path));
       const lines = bytes.toString('utf8').split('\n');
-      const from = (input.offset ?? 1) - 1;
+      const from = Math.max((input.offset ?? 1) - 1, 0);
       const { text, end } = page(lines, from, input.limit ?? READ_LINES);
       const more = end < lines.length ? `\n\n(The file has ${lines.length} lines; shown ${from + 1}-${end}. Read on with offset ${end + 1}.)` : '';
       return { text: (text || '(empty)') + more };

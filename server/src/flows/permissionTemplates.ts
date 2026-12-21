@@ -2,6 +2,7 @@ import { createPermissionRule, getProject, listProjects, revokePermissionRule, t
 import { m } from '../platform/i18n.js';
 import type { DenyKey as TextKey } from './commandFloor.js';
 import { ANY, type RuleMatch } from './askKinds.js';
+import { PRIVATE_NETWORK } from './policy.js';
 import { CATALOGUE, EDIT_CATALOGUE, READ_ONLY_COMMANDS, RISK_CATEGORIES_TRUSTED, type CatalogueEntry, type EditEntry } from './catalogue.js';
 import type { CommandMatch } from './commandMatch.js';
 import { isPreset, type PermissionTemplate } from '../shapes/permissionTemplates.shared.js';
@@ -27,6 +28,7 @@ const editRules = (entries: EditEntry[]): TemplateRule[] => entries.flatMap((ent
 
 const OPAQUE_RULE: TemplateRule = { kind: 'command', pattern: '(opaque)', match: { opaque: true }, effect: 'ask', place: 'outside', category: 'opaque', risk: 'riskOpaque', remember: false };
 export const anyRule = (kind: string, effect: RuleEffect, risk: TextKey): TemplateRule => ({ kind, pattern: ANY, effect, place: 'any', category: 'default', risk, remember: true });
+const PRIVATE_NETWORK_RULE: TemplateRule = { kind: 'host', pattern: PRIVATE_NETWORK, effect: 'deny', place: 'any', category: 'network', risk: 'riskPrivateNetwork', remember: false };
 export const allowCommand = (match: CommandMatch): TemplateRule => ({ kind: 'command', pattern: matchWords(match), match, effect: 'allow', place: 'any', category: 'read-only', risk: '', remember: true });
 
 const webReading = (): TemplateRule[] => [anyRule('page', 'allow', 'riskPageRead'), anyRule('search', 'allow', 'riskWebSearch')];
@@ -37,7 +39,7 @@ export function templateRules(template: PermissionTemplate): TemplateRule[] {
   switch (template) {
     case 'read': return [...askFirst(shared), anyRule('edit', 'deny', 'riskReadOnlySet'), ...webReading()];
     case 'ask': return askFirst(shared);
-    case 'auto': return [...catalogueRules(CATALOGUE), ...shared, anyRule('host', 'ask', 'riskHostNotListed'), ...webReading()];
+    case 'auto': return [...catalogueRules(CATALOGUE), ...shared, PRIVATE_NETWORK_RULE, anyRule('host', 'allow', 'riskHostNotListed'), ...webReading()];
     case 'full': return [...catalogueRules(CATALOGUE.filter((entry) => RISK_CATEGORIES_TRUSTED.includes(entry.category))), ...shared, anyRule('host', 'allow', 'riskHostNotListed'), ...webReading()];
     default: { const never: never = template; return never; }
   }
@@ -63,7 +65,17 @@ export function applyTemplate(projectId: string, template: PermissionTemplate, b
 
 export const templateOf = (projectId: string): string => getProject(projectId)?.permission_template ?? '';
 
-const presetGiven = (projectId: string) => templateRulesOf('project', projectId).some((rule) => isPreset(rule.template));
+const ruleKey = (rule: Pick<TemplateRule, 'kind' | 'pattern' | 'effect' | 'place'>) => `${rule.kind} ${rule.place} ${rule.effect} ${rule.pattern}`;
+const sameRules = (stored: string[], wanted: string[]) => stored.length === wanted.length && [...stored].sort().join('\n') === [...wanted].sort().join('\n');
+function presetToSeed(projectId: string, kept: string): PermissionTemplate | null {
+  const given = templateRulesOf('project', projectId).filter((rule) => isPreset(rule.template));
+  const template = given[0]?.template ?? kept;
+  const preset = isPreset(template) ? template : DEFAULT_TEMPLATE;
+  return given.length && sameRules(given.map(ruleKey), templateRules(preset).map(ruleKey)) ? null : preset;
+}
 export function seedTemplates(by: string): void {
-  for (const project of listProjects()) if (!presetGiven(project.id)) applyTemplate(project.id, isPreset(project.permission_template) ? project.permission_template : DEFAULT_TEMPLATE, by);
+  for (const project of listProjects()) {
+    const preset = presetToSeed(project.id, project.permission_template);
+    if (preset) applyTemplate(project.id, preset, by);
+  }
 }

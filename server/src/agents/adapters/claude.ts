@@ -53,11 +53,12 @@ const readsOf = (isolation: Isolation): { denyRead: string[]; allowRead: string[
   ? { denyRead: [...isolation.shut.folders, ...isolation.shut.loose], allowRead: [...isolation.read, ...isolation.shut.kept] }
   : { denyRead: isolation.denyRead, allowRead: isolation.read });
 const SOCKETS_BY_PATH = 'darwin';
+const TRUST_STORE_SERVICE = 'com.apple.trustd.agent';
 const socketsOf = (sockets: string[]) => (platform() === SOCKETS_BY_PATH ? { allowUnixSockets: sockets } : { allowAllUnixSockets: sockets.length > 0 });
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets) },
+    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets), ...(isolation.trustStore ? { allowMachLookup: [TRUST_STORE_SERVICE] } : {}) },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, ...readsOf(isolation) },
   };
 }
@@ -93,7 +94,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     systemPrompt: spec.base === 'none' ? spec.systemPrompt : { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(spec.repoSettings === true))].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
-    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...quietAt(spec.at) }),
+    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...(spec.maxOutput ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(spec.maxOutput) } : {}), ...quietAt(spec.at) }),
     ...spawnedAt(spec.at, spec.cwd),
     forwardSubagentText: true,
     canUseTool: async (name, input) => {

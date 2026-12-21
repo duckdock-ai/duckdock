@@ -57,7 +57,7 @@ change it rule by rule. Your own rules stay when you pick another preset.
 |---|---|
 | **Read only** | Read the project, read web pages and search the web, and report. It changes no file: the sandbox closes writing too. Every command but reading asks. |
 | **Ask** | Read the project and run read-only commands. Any other command, a web page or a search of a site that is not listed, and an address the shell reaches, ask first. A project in a plain folder, not a git repository, starts here. |
-| **Auto** | The default. Work inside the sandbox: edit its working copy, run the project's checks and commands, read web pages and search the web. Still asked: the shell reaching an address that is not listed, publishing, cloud and database commands, rewriting history outside the sandbox. Pushes stay refused. |
+| **Auto** | The default. Work inside the sandbox: edit its working copy, run the project's checks and commands, reach the public internet from the shell (install packages, download files), read web pages and search the web; each address is written down in what ran without asking. The private network stays closed: loopback, private ranges, link-local and cloud metadata addresses, CGNAT, unique-local and the like are refused, checked on the address a name resolves to. Still asked: uploading files, copying to another machine, raw sockets, secrets and tokens going out, publishing, cloud and database commands, rewriting history outside the sandbox. Pushes stay refused. |
 | **Full access** | Fewer questions: only publishing, cloud and database commands ask, and the shell reaches any address. The sandbox and the hard floor still hold. |
 
 Reading a web page here means DuckDock's own page tool fetching it, or the agent's browser opening it. The shell,

@@ -62,6 +62,7 @@ export interface RunSpec {
   model: string;
   effort?: Effort;
   maxTurns: number;
+  maxOutput?: number;
   sessionId: string | null;
   resumeAt?: string | null;
   fork?: boolean;
@@ -96,7 +97,7 @@ export interface RunSpec {
 
 export interface LocalReach { any: boolean; ports: number[]; never: number[]; sockets: string[] }
 export interface ShutReads { folders: string[]; passable: string[]; kept: string[]; loose: string[] }
-export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads }
+export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads; trustStore?: boolean }
 
 export type Drafted =
   | { kind: 'message' }
