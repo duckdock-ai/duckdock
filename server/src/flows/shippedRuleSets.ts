@@ -41,6 +41,11 @@ const sharedFailure: Check = { left: sameFailuresPlace(DEFAULT_FAILURE_MINUTES),
 const accountFailure = (): Check => ({ left: '{{event.failure}}', operator: 'matches', right: `^(${[...ACCOUNT_FAILURES].join('|')})$` });
 const holdShared = (): RuleTemplate => ({ key: 'hold_shared_failure', event: 'run.failed', checks: [sharedFailure, accountFailure()], combine: 'any', command: 'problem.hold_tasks', input: { task_id: TASK, minutes: String(DEFAULT_FAILURE_MINUTES) }, decides: false });
 
+const waitsForPerson: Check = { left: '{{task.status}}', operator: 'equals', right: 'review' };
+const closedByPeople: Check = { left: '{{task.open}}', operator: 'equals', right: 'no' };
+const hasBaseStep: Check = { left: '{{event.step}}', operator: 'matches', right: '.+' };
+const refreshOnLanding: RuleTemplate = { key: 'refresh_on_landing', event: 'base.moved', checks: [hasBaseStep, waitsForPerson, closedByPeople], combine: 'all', command: 'task.runFrom', input: { id: TASK, step: '{{event.step}}' }, decides: false };
+
 const SHIPPED_SETS: SetTemplate[] = [
   { key: 'solo', rules: [assessRisk, acceptGreen] },
   { key: 'team', rules: [assessRisk, holdUnmet, acceptSmall, mergeSmall] },
@@ -51,4 +56,5 @@ export const shippedSets = (): SetTemplate[] => [
   ...SHIPPED_SETS,
   { key: 'make_it_a_check', rules: [lessonCheck(), reviewCheck()] },
   { key: 'system_problems', rules: [holdShared()], onByDefault: true },
+  { key: 'keep_fresh', rules: [refreshOnLanding], onByDefault: true },
 ];

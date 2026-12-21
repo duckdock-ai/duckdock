@@ -6,6 +6,7 @@ import { END, stepType, stepTypes, type StepType } from '../flows/steps.js';
 import { entryOf, flowProblems, moveBy, pastIdle, type Flow } from '../flows/route.js';
 import { chainEdges } from '../flows/steps.js';
 import { agentRoute } from '../flows/dispatcher.js';
+import { SHIPPED_PIPELINES, type PipelineTemplate } from '../flows/shippedPipelines.js';
 import { agentMaxLoops } from '../settings/config.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { walkRuns } from './runWalk.js';
@@ -203,6 +204,23 @@ if (agentMaxLoops() < 1) agentBroken.push(`a task with one agent gets no rounds 
 console.log(`prove: ${agentRoutes} routes of a task with one agent, ${agentBroken.length} of them strand a task or never send the work back`);
 for (const line of agentBroken.slice(0, SHOWN)) console.error(`  ${line}`);
 if (agentBroken.length) process.exit(1);
+
+const CONFLICT = 'conflict';
+function templateBreaks(template: PipelineTemplate): string[] {
+  const stages: Stage[] = template.steps.map((one) => ({ id: one.id, name: one.id, kind: one.kind, agent_id: '', ...(one.settings ? { settings: one.settings } : {}), ...(one.limits ? { limits: one.limits } : {}) }));
+  const flow: Flow = { stages, edges: template.lines.map((one) => ({ ...one })), max_loops: agentMaxLoops() };
+  const problems = flowProblems(flow).map((problem) => `${template.key}: ${problem.kind}`);
+  const found = strands(flow, () => false);
+  const toPerson = stages.filter((stage) => outcomeIds(stage).includes(CONFLICT)).flatMap((stage) => {
+    const move = moveBy(flow, stage, CONFLICT, 0, () => false);
+    return move.kind === 'step' && !isPerson(move.next) ? [] : [`${template.key}: a conflict at ${stage.id} reaches a person before an agent`];
+  });
+  return [...problems, ...(found ? [`${template.key}: ${found}`] : []), ...toPerson];
+}
+const templateBroken = SHIPPED_PIPELINES.flatMap(templateBreaks);
+console.log(`prove: ${SHIPPED_PIPELINES.length} shipped pipeline templates, ${templateBroken.length} of them fail the publish check, strand a task or hand a conflict to a person`);
+for (const line of templateBroken.slice(0, SHOWN)) console.error(`  ${line}`);
+if (templateBroken.length) process.exit(1);
 
 const WALK_ACTS = MAX_STEPS + RUN_WALK_EXTRA;
 const walked = walkRuns(WALK_ACTS);

@@ -418,6 +418,7 @@ export const taskComment = define({
 
 export const taskRunFrom = define({
   name: 'task.runFrom',
+  rules: 'free',
   effect: 'write',
   description: "Run a task again from one step of its flow (by step id or name): the step is repeated with what it was last given, and the task goes on from there. Refused while the task is running, and for a person's step.",
   input: z.object({ id: z.string(), step: z.string().min(1) }),

@@ -522,6 +522,7 @@ export interface Messages {
   refreshMerged: (base: string, sha: string) => string;
   overlapPlanned: (title: string, files: string) => string;
   overlapFound: (title: string, files: string) => string;
+  baseMovedLine: (title: string, files: string) => string;
   overlapNote: (title: string, files: string) => string;
   refreshGreen: (base: string) => string;
   refreshConflict: (step: string, base: string) => string;
@@ -1268,6 +1269,12 @@ export interface Messages {
   undone: (base: string) => string;
   mergeConflict: (base: string) => string;
   checkAfterBase: (base: string, command: string) => string;
+  syncUpToDate: (base: string) => string;
+  syncReading: (step: string) => string;
+  syncMerged: (base: string, commits: number) => string;
+  syncConflict: (base: string, files: string) => string;
+  syncConflictInput: (base: string, files: string, landed: string) => string;
+  syncLanded: (title: string, summary: string) => string;
   cloneBadSource: string;
   contextFileBadPath: (path: string) => string;
   contextFilesTooLarge: (mib: number) => string;

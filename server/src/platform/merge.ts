@@ -4,6 +4,11 @@ import { m } from './i18n.js';
 import type { Cleanup, Delivered, MergedFile, MergeMethod } from './merge.shared.js';
 
 export const TASK_TRAILER = 'DuckDock-Task';
+export async function tasksLandedOn(worktree: string, target: string, files: string[]): Promise<string[]> {
+  const fork = (await git(worktree, 'merge-base', target, 'HEAD')).trim();
+  const said = await git(worktree, 'log', `--format=%(trailers:key=${TASK_TRAILER},valueonly)`, `${fork}..${target}`, '--', ...files);
+  return [...new Set(said.split('\n').map((line) => line.trim()).filter(Boolean))];
+}
 const TASK_BRANCH_PREFIX = 'duckdock/';
 
 export interface MergePlan { into: string; method: MergeMethod; title: string; body: string; cleanup: boolean }

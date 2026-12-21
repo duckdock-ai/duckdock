@@ -22,7 +22,7 @@ export interface StepType {
   section: StepSection;
   outcomes: StepOutcome[];
   readOnly?: boolean;
-  standard?: 'after-work' | 'last' | 'delivery' | 'pull-delivery';
+  standard?: 'after-work' | 'before-person' | 'last' | 'delivery' | 'pull-delivery';
   merges?: boolean;
   records?: string[];
   delivers?: boolean;
