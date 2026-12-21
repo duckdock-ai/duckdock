@@ -18,7 +18,7 @@ board, <kbd>G</kbd> <kbd>,</kbd> Settings). <kbd>?</kbd> lists them all.
 
 Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat. The page heading,
 that line and the number on the rail count the same: every task, question, pull request, knowledge page, problem
-report and harness proposal on the page. The line is hidden when nothing waits; a section with nothing in it is
+report and harness proposal on the page. The line in the header across all projects adds up the same count for every project. The line is hidden when nothing waits; a section with nothing in it is
 not shown. The same cards also sit at the end of each task's thread, on its
 <Label>Chat and events</Label> tab. From top to bottom:
 
@@ -46,7 +46,8 @@ not shown. The same cards also sit at the end of each task's thread, on its
 4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools, each folded to
    its title, the first line of why and <Label>Accept</Label>; the rest opens on a click. See
    [Improving the harness](./improvements.md).
-5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
+5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**. Each finished task carries chips for the
+   pages and files it made, and where its work went: the branch, the pull request or the merge.
 
 When people sign in to DuckDock, <Label>Whose tasks</Label> at the top switches between <Label>Mine</Label>
 (tasks you posted) and <Label>The whole team</Label>. When nothing waits, the page says so: the agents manage by

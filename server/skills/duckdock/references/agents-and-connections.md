@@ -356,6 +356,13 @@ Besides the main chat, each person has one thread with the lead agent per task: 
 for you on the task is answered in place, and the line of your decision lands. The main chat keeps a link to the
 task. See The task's thread.
 
+A task, pull request, commit or knowledge page named in a reply becomes a live chip. A task chip is followed by
+what the task made: a chip for each knowledge page or diagram it wrote and for each file its agents wrote, which
+opens the page or the file beside the chat. The same chips stand under *Made in this task* on the
+task's *Overview* and *Report*, and beside each row of *Finished recently* on
+*For me*. They come from one record, the one the context panel lists as a conversation's outputs
+(`task.outputs`).
+
 When the lead agent changes several things of one kind in one answer, they share one card in the chat:
 "Created 4 tasks", the titles, and *Open*. In a shared conversation the card names the person it
 acted for.
