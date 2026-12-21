@@ -939,7 +939,7 @@ const en: Dict = {
     didKinds: { task: 'a task', page: 'a knowledge page', agent: 'an agent', setting: 'a setting', view: 'a screen', step: 'a pipeline step', field: 'a field' },
     tabMine: 'For me',
     tabLive: 'Live',
-    navAria: 'DuckDock sections',
+    navAria: 'DuckDock sections', railMore: 'More sections',
     tabCustomize: 'Customize',
     tabBoard: 'Board',
     tabPipelines: 'Pipelines',
@@ -1203,6 +1203,7 @@ const en: Dict = {
     nextStep: 'Arrives at the next step', now: 'Send now', afterTurn: 'After this turn', stop: 'Stop the turn',
     pickFirst: 'Allow once (or Enter)', pickSecond: 'Allow for longer', pickThird: 'Deny', deny: 'Deny', or: 'or',
     nextTask: 'Previous or next task', closeTask: 'Close the task',
+    goTo: 'Go to', goThen: (key) => `G, then ${key.toUpperCase()}`,
     findAnything: 'Find a task, page, screen, setting or command', findFile: 'Find a file in the code', undo: 'undo your last change (outside a text field)', redo: 'redo what you undid',
   },
   asks: {
