@@ -281,13 +281,15 @@ accepts.**
   Most reviews propose nothing.
 - **The lead agent.** When a missing tool, a rule or a pipeline stands in its way, it files a proposal that
   says what it was trying to do.
-- **By hand.** *Review the work* in the inbox runs a review now. The review is recorded as a run of
-  the kind *Harness improvement*, so you see what it cost.
+- **By hand.** Ask the lead agent to review the work, or press *Review the work* beside open
+  proposals. The review is recorded as a run of the kind *Harness improvement*, so you see what it
+  cost.
 
 ### The inbox
 
 Proposals wait in *Harness improvements* on the *For me* page, and as an
-*Improvement proposed* notice. Each proposal shows:
+*Improvement proposed* notice. The section is shown only while a proposal is open. A proposal is
+folded to its kind, title, the first line of why and *Accept*; a click opens:
 
 - what kind of change it is: *Pipeline*, *Pipeline purpose*, *Agent prompt*,
   *Skill*, *Tools*, *Missing* or *Rule in the way*;
@@ -302,7 +304,7 @@ Proposals wait in *Harness improvements* on the *For me* page, and as an
 |---|---|
 | *Accept* | DuckDock runs the commands in order, on your behalf, so the pipeline history and the skill log name you. If a command fails, the proposal is marked *Did not apply*, with the reason. |
 | *Accept without eval* | For a change to prompts, skills or tools that has not been judged yet. Then it is your call. |
-| *Reject* | You give a reason. The reason is kept: the same change is not proposed again, and the next review reads it. |
+| *Reject…* | Opens a field for the reason; *Reject* sends it. The reason is kept: the same change is not proposed again, and the next review reads it. |
 
 A change to prompts, skills or tools is first judged by the evals battery on real tasks: better, same or
 worse. Until then it shows *Waits for evals*. After *evals: worse*, only

@@ -9,8 +9,8 @@ import { Lane } from '../tasks/Lane';
 import { NeedCard, WAIT_ACTIONS } from '../tasks/NeedCard';
 import { Hint, useHint } from '../platform/Hint';
 import { useT, type Dict } from '../platform/i18n';
-import { Improvements } from './Improvements';
-import { Problems } from './Problems';
+import { Improvements, openProposals, useProposals } from './Improvements';
+import { Problems, useProblems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { AskList, usePermissions } from '../platform/AskCard';
@@ -36,14 +36,16 @@ const RECENT_SHOWN = 12;
 const URGENCY = Object.keys(WAIT_ACTIONS);
 const urgency = (task: Task) => URGENCY.indexOf(task.waiting?.kind ?? '');
 
-export function useForMe(tasks: Task[], me: string | null, projectId: string, scope: Scope = 'mine') {
+export function useForMe(tasks: Task[], me: string | null, projectId: string, notify: (m: string) => void, scope: Scope = 'mine') {
   const { isSnoozed } = useSnoozes();
   const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
   const needs = own.filter((task) => task.waiting && !isSnoozed('task', task.id, task.waiting.kind)).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
   const pages = useWaitingPages(projectId).filter((page) => !isSnoozed('page', page.id));
   const pulls = usePullWaits(projectId).filter((wait) => !isSnoozed('pull', wait.pull.id, wait.kind));
   const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && !isSnoozed('ask', ask.id) && (!me || !ask.person || ask.person === me || scope === 'team'));
-  return { own, needs, pages, pulls, questions, waits: needs.length + pages.length + pulls.length + questions.length };
+  const proposals = useProposals(projectId, tasks, notify);
+  const problems = useProblems(projectId, tasks, notify);
+  return { own, needs, pages, pulls, questions, proposals, problems, waits: needs.length + pages.length + pulls.length + questions.length + openProposals(proposals.items) + problems.groups.length };
 }
 
 interface Props {
@@ -82,18 +84,40 @@ function WhereChip({ task }: { task: Task }) {
   return <span className="where-chip branch" title={where.branch}><NavIcon name="branch" /><code>{where.branch}</code></span>;
 }
 
-interface Waits { project: Project; tasks: Task[]; me: string | null; scope: Scope; openTask: string | null; onOpen: (id: string) => void; onCount: (project: string, waits: number) => void; notify: (m: string) => void }
-function ProjectWaits({ project, tasks, me, scope, openTask, onOpen, onCount, notify }: Waits) {
-  const { needs, pages, pulls, questions, waits } = useForMe(tasks, me, project.id, scope);
+interface Waits { project: Project; tasks: Task[]; state: State; me: string | null; scope: Scope; openTask: string | null; onOpen: (id: string) => void; onCount: (project: string, waits: number) => void; notify: (m: string) => void }
+function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCount, notify }: Waits) {
+  const { needs, pages, pulls, questions, proposals, problems, waits } = useForMe(tasks, me, project.id, notify, scope);
   useEffect(() => onCount(project.id, waits), [onCount, project.id, waits]);
   if (!waits) return null;
   return (
     <section className="mine-part mine-project" aria-label={project.name}>
       <header><span className="mine-project-name"><ProjectGlyph project={project} /><Text weight="semibold">{project.name}</Text></span><Text color="secondary" hasTabularNumbers>{waits}</Text></header>
       {questions.length > 0 && <AskList asks={questions} notify={notify} />}
-      {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
       <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
       <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
+      <Problems problems={problems} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
+      <Improvements proposals={proposals} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
+    </section>
+  );
+}
+
+function NeedCards({ needs, openTask, onOpen, notify }: { needs: Task[]; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }) {
+  return <>{needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}</>;
+}
+
+const hereHeading = (t: Dict, waits: number, elsewhere: number) => (waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear);
+
+interface NeedsProps { needs: Task[]; waits: number; hint: { shown: boolean; dismiss: () => void }; empty: string; state: State; me: string | null; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }
+function Needs({ needs, waits, hint, empty, state, me, projectId, openTask, onOpen, notify }: NeedsProps) {
+  const t = useT();
+  if (!needs.length && waits && !hint.shown) return null;
+  return (
+    <section className="mine-part" aria-label={t.mine.needs}>
+      {!waits && <Text color="secondary">{empty}</Text>}
+      {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
+      {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
+      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
     </section>
   );
 }
@@ -106,12 +130,12 @@ function useWaitCounts(): [number, (project: string, waits: number) => void] {
   return [Object.values(counts).reduce((sum, n) => sum + n, 0), onCount];
 }
 
-function AllWaits({ state, me, scope, projectId, openTask, onOpen, onCount, notify }: Omit<Waits, 'project' | 'tasks'> & { state: State; projectId: string }) {
+function AllWaits({ state, me, scope, projectId, openTask, onOpen, onCount, notify }: Omit<Waits, 'project' | 'tasks'> & { projectId: string }) {
   const projects = [...state.projects].sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
   const live = state.tasks.filter((task) => !task.archived);
   return (
     <>
-      {projects.map((project) => <ProjectWaits key={project.id} project={project} tasks={live.filter((task) => task.project_id === project.id)} me={me} scope={scope} openTask={openTask} onOpen={onOpen} onCount={onCount} notify={notify} />)}
+      {projects.map((project) => <ProjectWaits key={project.id} project={project} tasks={live.filter((task) => task.project_id === project.id)} state={state} me={me} scope={scope} openTask={openTask} onOpen={onOpen} onCount={onCount} notify={notify} />)}
     </>
   );
 }
@@ -122,7 +146,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const several = state.projects.length > 1;
   const across = useAcross('mine') && several;
   const shown = across ? state.tasks.filter((task) => !task.archived) : tasks;
-  const { own, needs, pages, pulls, questions, waits } = useForMe(shown, me, projectId, scope);
+  const { own, needs, pages, pulls, questions, proposals, problems, waits } = useForMe(shown, me, projectId, notify, scope);
   const hint = useHint('waiting', needs.length > 0);
   const [acrossWaits, onCount] = useWaitCounts();
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
@@ -134,7 +158,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
     <main className="mine">
       {before}
       <header className="mine-top">
-        <Text size="xl" weight="semibold">{across ? acrossHeading(t, acrossWaits) : waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear}</Text>
+        <Text size="xl" weight="semibold">{across ? acrossHeading(t, acrossWaits) : hereHeading(t, waits, elsewhere)}</Text>
         <span className="spacer" />
         {several && <AcrossSwitch view="mine" />}
         {me && (
@@ -154,20 +178,15 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
         </section>
       )}
 
-      {!across && <section className="mine-part" aria-label={t.mine.needs}>
-        {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
-        {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
-        {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
-        {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
-      </section>}
+      {!across && <Needs needs={needs} waits={waits} hint={hint} empty={tasks.length ? t.mine.needsEmpty : t.mine.empty} state={state} me={me} projectId={projectId} openTask={openTask} onOpen={onOpen} notify={notify} />}
 
       {!across && <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />}
 
       {!across && <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />}
 
-      <Problems projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
+      {!across && <Problems problems={problems} projectId={projectId} state={state} onOpen={onOpen} notify={notify} />}
 
-      <Improvements projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
+      {!across && <Improvements proposals={proposals} projectId={projectId} state={state} onOpen={onOpen} notify={notify} />}
 
       <SnoozedList onOpen={onOpen} notify={notify} />
 

@@ -111,7 +111,7 @@ export function PullRequests({ project, tasks, connect, onOpenTask, notify }: Pr
       </header>
       {list && list.syncs.length > 0 && <SyncLine syncs={list.syncs} busy={busy} onRefresh={refresh} />}
       {needs && <PullSetup setup={needs} projectId={project.id} connect={connect} onChanged={() => { reloadSetup(); reload(); }} notify={notify} />}
-      {!needs && <TabList value={filter} onChange={(value) => { if (isFilter(value)) setFilter(value); }} hasDivider size="sm" aria-label={t.pulls.filterAria}>
+      {!needs && list && list.syncs.length > 0 && <TabList value={filter} onChange={(value) => { if (isFilter(value)) setFilter(value); }} hasDivider size="sm" aria-label={t.pulls.filterAria}>
         {PULL_FILTERS.map((one) => <Tab key={one} value={one} label={t.pulls.filters[one]} />)}
       </TabList>}
       {!needs && list && !list.syncs.length && <Text color="secondary">{t.pulls.noRepos}</Text>}
