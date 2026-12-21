@@ -188,6 +188,7 @@ function keepChange(done: Recording): ChangeNote | null {
   const saved = orm.insert(changes).values({ created: Date.now(), command: done.command, effect: done.effect, kind: done.kind, by: actorKey(done.actor), by_name: actorName(done.actor), rows: JSON.stringify(rows), trash: trash ? 1 : 0, reverts: done.reverts }).returning({ id: changes.id }).get();
   if (done.reverts !== null) orm.update(changes).set({ reverted_by: saved.id }).where(eq(changes.id, done.reverts)).run();
   forgetOld();
+  announce('changeKept', { id: saved.id, command: done.command, by: actorName(done.actor), tables: [...new Set(rows.map((row) => row.table))] });
   return { id: saved.id, summary: summaryOf(rows) };
 }
 

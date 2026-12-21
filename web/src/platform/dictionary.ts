@@ -818,6 +818,15 @@ export interface Dict {
   processFile: {
     title: string;
     hint: string;
+    statusLabel: string;
+    notKept: (path: string) => string;
+    inStep: (path: string) => string;
+    differ: (path: string) => string;
+    fileSide: (who: string) => string;
+    settingsSide: (who: string) => string;
+    notCommitted: string;
+    takeFile: string;
+    writeSettings: string;
     writeLabel: string;
     write: string;
     writeHint: string;

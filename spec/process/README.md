@@ -212,6 +212,7 @@ The front matter fields, all optional:
 | `subagents` | integer 0–6 | How many sub-agents one run may start. |
 | `skills` | list of strings | Skills it always has, by name. |
 | `max_turns` | integer ≥ 1 | Turns one run may take. |
+| `preset` | `read`, `ask`, `auto` or `full` | Its own permission preset in every project; left out, it follows each project. |
 | `look` | string | How its duck looks. |
 | `connection` | string \| null | The model connection, by name; `null` for the first connection of its runtime. |
 | `place` | string \| null | Its execution place, by name; `null` for the machine DuckDock runs on. |
