@@ -14,6 +14,7 @@ export interface DirectApi {
   port: (connection: Reached) => ModelPort;
   searches: (connection: Reached) => boolean;
   search: (connection: Reached, query: string, model: string, signal: AbortSignal) => Promise<Searched>;
+  pictureEdge: number;
 }
 
 interface SdkParts<Client> {
@@ -23,15 +24,17 @@ interface SdkParts<Client> {
   port: (client: Client) => ModelPort;
   searches?: (connection: Reached) => boolean;
   search?: (client: Client, query: string, model: string, signal: AbortSignal) => Promise<Searched>;
+  pictureEdge: number;
 }
 
-export function sdkApi<Client>({ clientOf, listed, ask, port, searches, search }: SdkParts<Client>): DirectApi {
+export function sdkApi<Client>({ clientOf, listed, ask, port, searches, search, pictureEdge }: SdkParts<Client>): DirectApi {
   const reached = (connection: Reached): Client => {
     const client = clientOf(connection);
     if (!client) throw new Error('this connection has no client for its SDK');
     return client;
   };
   return {
+    pictureEdge,
     reaches: (connection) => clientOf(connection) !== null,
     listed: (connection) => listed(reached(connection)),
     ask: (connection, asked, model) => ask(reached(connection), asked, model),

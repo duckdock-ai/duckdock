@@ -17,6 +17,7 @@ import { m } from '../../platform/i18n.js';
 import { madeNames, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type RunsAt, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
 import { standardModel } from '../models.js';
+import { ANTHROPIC_PICTURE_EDGE } from '../anthropicApi.js';
 
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -256,7 +257,7 @@ async function* measuredAtStart(session: Query): AsyncGenerator<AgentEvent> {
   if (usage) yield { type: 'context', measured: measuredOf(usage) };
 }
 
-function openedFor(spec: RunSpec, turns: Turns) {
+export function openedFor(spec: RunSpec, turns: Turns) {
   const pictures = spec.images ?? [];
   const text = spec.compact ? '/compact' : spec.prompt;
   if (!spec.inbox && !pictures.length && !spec.promptId) return { prompt: text, close: () => {} };
@@ -332,6 +333,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
 export const claudeCode: AgentRuntime = {
   id: 'claude-code',
   label: 'Claude Code',
+  pictureEdge: () => ANTHROPIC_PICTURE_EDGE,
   forks: true,
   guardsEveryCall: true,
   compacts: true,

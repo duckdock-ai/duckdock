@@ -2722,6 +2722,8 @@ export interface Dict {
     tabDiff: string;
     tabShots: (count: number) => string;
     noShots: string;
+    picturesAttached: (n: number) => string;
+    pictureLarge: (n: number) => string;
     noChanges: string;
     diffFailed: (message: string) => string;
     placeholderReview: string;

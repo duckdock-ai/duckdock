@@ -49,6 +49,9 @@
 .knowledge-editor.compact.flat .bn-side-menu .bn-button:first-child { display: none; }
 .task-doc { overflow-wrap: anywhere; }
 .task-doc img { max-width: 100%; border-radius: 8px; }
+.task-pictures img[src*="/api/files/"] { cursor: zoom-in; }
+.task-pictures .task-doc img[src*="/api/files/"] { display: block; width: auto; max-height: min(420px, 50vh); border: 1px solid var(--color-border); }
+.task-pictures-line { align-self: flex-start; margin: var(--spacing-2) var(--spacing-5) 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .knowledge-editor.compact [data-content-type="heading"] { --level: 1.5em; }
 .knowledge-editor.compact [data-content-type="heading"][data-level="2"] { --level: 1.25em; }
 .knowledge-editor.compact [data-content-type="heading"][data-level="3"] { --level: 1.1em; }

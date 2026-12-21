@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
+import { OPENAI_PICTURE_EDGE } from './openaiApi.js';
 import { chatCompat, imagePart, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
 import { modelPort } from './modelPort.js';
 
@@ -16,6 +17,7 @@ const streamsOf = (sdk: OpenAI): ChatStreams => ({ stream: (body, signal) => sdk
 
 export const openaiChatApi = sdkApi<ChatClient>({
   clientOf,
+  pictureEdge: OPENAI_PICTURE_EDGE,
   listed: async ({ sdk }) => {
     const ids: string[] = [];
     for await (const model of sdk.models.list()) ids.push(model.id);

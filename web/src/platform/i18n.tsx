@@ -1503,6 +1503,8 @@ const en: Dict = {
     tabDiff: 'Changes',
     tabShots: (count) => `Screenshots ${count}`,
     noShots: 'No screenshots. Agents with the browser turned on take them.',
+    picturesAttached: (n) => `${counted('en', n, { one: 'picture', other: 'pictures' })} attached`,
+    pictureLarge: (n) => `Picture ${n} of the description`,
     noChanges: 'No changes yet.',
     diffFailed: (message) => `Could not load the changes: ${message}`,
     placeholderReview: 'What should be fixed? The task goes back to the agent with this comment',
