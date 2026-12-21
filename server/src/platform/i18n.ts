@@ -1277,6 +1277,7 @@ The version pull request may be merged only when its checks are green on a head 
   noFolderChooser: 'The system folder chooser is only available on the machine DuckDock runs on.',
   noDialogsHere: 'DuckDock runs here without windows of the system (a test, an eval or a session with no screen), so the folder chooser does not open: type the path of the folder.',
   noFolderOpener: 'Folders open only on the machine DuckDock runs on.',
+  noDesktopHere: 'DuckDock runs here without windows of the system (a test, an eval or a session with no screen), so nothing opens on the screen.',
   noWorkingCopy: 'This task has no working copy on this machine.',
   chooseProjectFolder: 'Project folder for DuckDock',
   notARepo: 'This is not a git repository, or it has no commits yet',

@@ -11,9 +11,10 @@ import { branchesOf, hasBranchNow } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { parseLinks } from './linked.js';
 import { mode } from '../people/people.ee.js';
+import { desktopBarred } from '../platform/opener.js';
 import { parseProperties } from '../fields/properties.js';
 import { homedir } from 'node:os';
-import { browse, dialogsBarred, pickFolder, picksNatively, recentRepos, workspaceKind } from './sources.js';
+import { browse, pickFolder, picksNatively, recentRepos, workspaceKind } from './sources.js';
 import { projectStatusesSet } from '../fields/statuses.js';
 import { repositoryFacts, startersOf } from './repository.js';
 import { carriedPath, MAX_CARRIED } from './carried.js';
@@ -77,7 +78,7 @@ export const sourcePick = define({
   input: z.object({ from: z.string().optional() }),
   run: ({ from }, actor) => {
     manage(actor);
-    if (!picksNatively() || mode() !== 'local') throw new CommandError('invalid', dialogsBarred() ? m().noDialogsHere : m().noFolderChooser);
+    if (!picksNatively() || mode() !== 'local') throw new CommandError('invalid', desktopBarred() ? m().noDialogsHere : m().noFolderChooser);
     return orRefuse(() => pickFolder(from, m().chooseProjectFolder));
   },
 });

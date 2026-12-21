@@ -76,7 +76,7 @@ These are set by the desktop app and its build; you need them only to run a pack
 | `JAVA_HOME` | Where DuckDock looks for Java first, for the [model check](../concepts/step-types.md#model). It needs Java 11 or newer. |
 | `DUCKDOCK_GITHUB_CLIENT_ID`, `DUCKDOCK_GITHUB_APP_SLUG`, `DUCKDOCK_GITLAB_CLIENT_ID` | For development of DuckDock only: a GitHub App or GitLab application of your own instead of DuckDock's. See [Code hosts and services](../using/code-hosts-and-services.md). |
 | `DUCKDOCK_GITHUB_API` | For development of DuckDock only: the address of the GitHub API, so tests can answer in its place. Unset, it is `https://api.github.com`. |
-| `DUCKDOCK_NO_DIALOGS` | `1` keeps the server from opening windows of the system, such as the folder chooser behind **Folder on this machine**; the folder is typed instead. The smoke run and the evals set it. A test run (`NODE_ENV=test`), `CI` and a session over SSH count the same. |
+| `DUCKDOCK_NO_DIALOGS` | `1` keeps DuckDock from opening anything on the screen: no folder chooser behind **Folder on this machine** (the folder is typed instead), no browser tab from **Open DuckDock** or `duckdock dashboard`, no file manager for a working copy. What would have opened is kept for tests to check. The smoke run, the evals and the programs task agents run set it. A test run (`NODE_ENV=test`), `CI` and a session over SSH count the same. |
 | `DUCKDOCK_PICK_ANSWER` | For tests only: with the windows of the system off, the folder the chooser answers with; empty answers as a cancelled choice. |
 
 ## Settings {#settings}

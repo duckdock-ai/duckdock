@@ -33,7 +33,7 @@ import { shellPieces } from '../platform/shellWords.js';
 const BUDGET_FAILURE: Failure = 'budget';
 
 export async function sandboxEnv(taskId: string, port: number): Promise<Record<string, string>> {
-  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
+  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), DUCKDOCK_NO_DIALOGS: '1', ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
 }
 
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;

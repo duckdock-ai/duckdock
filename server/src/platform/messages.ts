@@ -1246,6 +1246,7 @@ export interface Messages {
   endpointAddressRequired: string;
   endpointModelRequired: string;
   noFolderChooser: string;
+  noDesktopHere: string;
   noDialogsHere: string;
   noFolderOpener: string;
   noWorkingCopy: string;

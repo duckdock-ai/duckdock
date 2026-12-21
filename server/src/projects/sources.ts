@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join, normalize, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { DUCKDOCK_HOME } from '../platform/home.js';
+import { desktopBarred } from '../platform/opener.js';
 import { asDuckDock, gitWith } from '../platform/gitRun.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
@@ -17,13 +18,9 @@ const CLONE_TIMEOUT_MS = 600_000;
 const PICK_TIMEOUT_MS = 600_000;
 const PICK_CANCELLED = '(-128)';
 const PLACES = ['Desktop', 'Documents', 'Downloads', 'Projects', 'projects', 'localprojects', 'code', 'src', 'dev'];
-const TEST_RUN = 'test';
-const NO_DIALOGS = 'DUCKDOCK_NO_DIALOGS';
 const PICK_ANSWER = 'DUCKDOCK_PICK_ANSWER';
-const HEADLESS_MARKS = ['CI', 'SSH_CONNECTION', 'SSH_TTY'];
-export const dialogsBarred = () => process.env.NODE_ENV === TEST_RUN || Boolean(process.env[NO_DIALOGS]) || HEADLESS_MARKS.some((mark) => Boolean(process.env[mark]));
-const stubbedPick = () => (dialogsBarred() ? process.env[PICK_ANSWER] : undefined);
-export const picksNatively = () => stubbedPick() !== undefined || (process.platform === 'darwin' && !dialogsBarred());
+const stubbedPick = () => (desktopBarred() ? process.env[PICK_ANSWER] : undefined);
+export const picksNatively = () => stubbedPick() !== undefined || (process.platform === 'darwin' && !desktopBarred());
 
 const run = (cmd: string, args: string[], timeout = 20000, extra: Record<string, string> = {}) => new Promise<string>((ok, bad) =>
   execFile(cmd, args, { timeout, maxBuffer: MAX_OUTPUT_BYTES, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...extra } }, (err, stdout, stderr) => (err ? bad(new Error(stderr.trim().split('\n').at(-1) || err.message)) : ok(stdout))));

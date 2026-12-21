@@ -222,8 +222,10 @@ Rules:
   (`server/src/platform/http.ts`, `server/src/platform/home.ts`), the command line (`cli/src/lib/env.ts`)
   and the interface's dev server (`web/vite.config.ts`). Nothing else names them.
 - An agent or a test that needs a running DuckDock uses its own `DUCKDOCK_PORT`, `DUCKDOCK_WEB_PORT` and
-  `DUCKDOCK_HOME`. The engine gives every run a sandbox `DUCKDOCK_HOME` (`sandboxEnv` in
-  `server/src/flows/agentLimits.ts`). Never start anything on 4400/4401 or write to `~/.duckdock`.
+  `DUCKDOCK_HOME`, and `DUCKDOCK_NO_DIALOGS=1`, so it never opens a window, a browser tab or a folder on the
+  desktop (`desktopBarred` in `server/src/platform/opener.ts`; a test run is barred without it). The engine gives
+  every run a sandbox `DUCKDOCK_HOME` and the same flag (`sandboxEnv` in `server/src/flows/agentLimits.ts`).
+  Never start anything on 4400/4401 or write to `~/.duckdock`.
 - A test or a tool that starts DuckDock's server passes `DUCKDOCK_PORT=0` and reads the port from
   `listening.json` (`startInstance` in `server/test/instance.ts`); it never takes a free port, lets it go
   and binds it later, which another program can take in between.
