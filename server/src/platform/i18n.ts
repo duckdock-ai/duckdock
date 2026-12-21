@@ -100,6 +100,7 @@ const en: Messages = {
   decisionIsPersons: 'The decision on a task is a person\'s',
   acceptPending: 'The task is already being accepted: undo that or wait for it to be carried out',
   acceptNotPending: 'The acceptance of this task was already carried out or undone',
+  singleWhy: { waits: 'Waits for more than a plain acceptance', held: 'The decision is held or its criteria are not met', notGreen: (what) => `Not all green: ${what}`, evidence: (kind, state) => `${kind} ${state}`, unchecked: 'Its checks did not run', risky: (paths) => `Changes a risky path: ${paths}` },
   acceptTakenBack: (who) => `${who} took the acceptance back before it was carried out.`,
   acceptDropped: (why) => `The held acceptance was not carried out: ${why}`,
   roleNames: { owner: 'Owner', member: 'Member', viewer: 'Viewer' },
