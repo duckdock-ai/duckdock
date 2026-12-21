@@ -1,8 +1,8 @@
 import { Command } from 'commander';
 import { z } from 'zod';
 import { COMMAND, serverUrl } from './env.js';
-import { headers } from './http.js';
-import { Expected, printJson } from './output.js';
+import { TIMEOUT_MS, headers, reach } from './http.js';
+import { Expected, Transport, printJson } from './output.js';
 
 const property = z.object({ type: z.string().optional(), description: z.string().optional(), enum: z.array(z.string()).optional() }).loose();
 const tool = z.object({
@@ -19,8 +19,9 @@ const MCP_ACCEPT = 'application/json, text/event-stream';
 const OPERATOR_PATH = '/mcp/operator';
 
 let calls = 0;
-async function rpc(method: string, params: Record<string, unknown>) {
-  const res = await fetch(`${serverUrl()}${OPERATOR_PATH}`, { method: 'POST', headers: { ...headers(), 'content-type': 'application/json', accept: MCP_ACCEPT, 'x-duckdock-author': AUTHOR }, body: JSON.stringify({ jsonrpc: '2.0', id: ++calls, method, params }) });
+async function rpc(method: string, params: Record<string, unknown>, timeout?: number) {
+  const res = await reach(`${serverUrl()}${OPERATOR_PATH}`, { method: 'POST', headers: { ...headers(), 'content-type': 'application/json', accept: MCP_ACCEPT, 'x-duckdock-author': AUTHOR }, body: JSON.stringify({ jsonrpc: '2.0', id: ++calls, method, params }) }, timeout);
+  if (!(res instanceof Response)) throw new Transport(serverUrl(), res, []);
   const answer = reply.parse(await res.json());
   if (answer.error) throw new Expected(answer.error.message, [], 'server_refusal');
   return answer.result ?? {};
@@ -59,8 +60,10 @@ function describe(cmd: Command, t: Tool) {
   });
 }
 
+export const remoteTools = (timeout = TIMEOUT_MS) => rpc('tools/list', {}, timeout).then((r) => r.tools ?? [], () => null);
+
 export async function registerRemote(program: Command): Promise<boolean> {
-  const tools = await rpc('tools/list', {}).then((r) => r.tools ?? [], () => null);
+  const tools = await remoteTools();
   if (!tools) return false;
   for (const t of [...tools].sort((a, b) => a.name.length - b.name.length)) {
     const [head = '', ...rest] = t.name.split('_');

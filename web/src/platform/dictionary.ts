@@ -1142,6 +1142,7 @@ export interface Dict {
     mcp: string;
     bin: string;
     skipped: (parts: string) => string;
+    hookLine: (event: string, matcher: string, command: string) => string;
     runsCode: string;
     upload: string;
     uploadHint: string;
@@ -3294,6 +3295,8 @@ export interface Dict {
     upload: string;
     learningTitle: string;
     aboutTitle: string;
+    shadowed: string;
+    shadowedBy: (paths: string) => string;
     name: string;
     nameHint: string;
     description: string;

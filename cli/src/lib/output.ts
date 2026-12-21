@@ -4,8 +4,16 @@ export const EXIT = { ok: 0, failed: 1, incomplete: 2 } as const;
 export class Expected extends Error {
   constructor(message: string, readonly hints: string[] = [], readonly type = 'cli_error') { super(message); }
 }
+export type Unreached = { kind: 'timeout'; waitedMs: number } | { kind: 'refused' } | { kind: 'other'; reason: string };
+const SECOND_MS = 1000;
+const unreachedText = (url: string, why: Unreached) => {
+  if (why.kind === 'timeout') return `DuckDock at ${url} did not answer within ${why.waitedMs / SECOND_MS} s.`;
+  if (why.kind === 'refused') return `Couldn't connect to DuckDock at ${url}: the connection was refused, nothing listens there.`;
+  return `Couldn't connect to DuckDock at ${url}: ${why.reason}`;
+};
+const unreachedType = { timeout: 'server_timeout', refused: 'server_refused', other: 'server_transport_error' } as const;
 export class Transport extends Expected {
-  constructor(url: string, hints: string[]) { super(`Couldn't connect to DuckDock at ${url}.`, hints, 'server_transport_error'); }
+  constructor(url: string, why: Unreached, hints: string[]) { super(unreachedText(url, why), hints, unreachedType[why.kind]); }
 }
 
 export const colour = process.stdout.isTTY && !process.env.NO_COLOR && !process.argv.includes('--no-color');

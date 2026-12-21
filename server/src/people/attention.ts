@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, openTaskThread, taskThreadOf, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
+import { addChat, addNotice, closeNotices, closeSubject, decisionsOfTask, deleteNoticesOf, getConversation, getNotice, openTaskThread, taskThreadOf, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type DecisionKind, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
 import { authorOnly, waitingOf } from './waiting.js';
@@ -110,6 +110,9 @@ export function leadMailbox(projectId: string): Notice[] {
 }
 
 const movedByPerson = (task: Task): boolean => readMove(listEvents(task.id).findLast((e) => e.kind === STATUS_EVENT)?.detail)?.person === true;
+const PERSON_ACCEPTS: readonly DecisionKind[] = ['accepted', 'overridden'];
+const acceptedByPerson = (task: Task): boolean => { const last = decisionsOfTask(task.id)[0]; return last?.decider_kind === 'person' && PERSON_ACCEPTS.includes(last.kind); };
+const personsOwn = (task: Task, kind: TaskKind): boolean => movedByPerson(task) || (kind === 'merged' && acceptedByPerson(task));
 
 function kindOf(task: Task): TaskKind | null {
   if (task.status === 'review') return waitingOf(task)?.kind === 'question' ? 'question' : 'decision';
@@ -126,7 +129,7 @@ function onTask(task: Task) {
   if (before === at) return;
   for (const closed of closeNotices(task.id, kind)) noticed(closed);
   const project = getProject(task.project_id);
-  if (!kind || !project || before === undefined || movedByPerson(task)) return;
+  if (!kind || !project || before === undefined || personsOwn(task, kind)) return;
   const notice = addNotice({ project_id: project.id, task_id: task.id, subject: '', kind, title: task.title, text: reason(task), people: toWhom(task) });
   noticed(notice);
   if (rulesOf(project)[kind]?.lead) showWaiting(notice);

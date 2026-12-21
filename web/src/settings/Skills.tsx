@@ -101,6 +101,7 @@ function SkillFacts({ skill }: { skill: Skill }) {
       {!own && fact(t.skillsPage.change, t.skillsPage.readOnly)}
       {skill.installed && fact(t.skillInstall.installedFrom, `${skill.installed.source} · ${t.skillInstall.installedAt(skill.installed.commit.slice(0, COMMIT_SHOWN), moment(t, skill.installed.at))}${skill.installed.edited ? ` · ${t.skillInstall.editedSince}` : ''}`)}
       {skill.unmet.length > 0 && fact(t.skillInstall.needsTitle, unmetText(t, skill.unmet))}
+      {skill.shadowed.length > 0 && fact(t.skillsPage.shadowed, t.skillsPage.shadowedBy(skill.shadowed.join(', ')))}
       {(skill.archived || skill.stale) && <div className="set-free"><Text type="supporting">{skill.archived ? t.skillsPage.archivedHint : t.skillsPage.staleHint}</Text></div>}
     </SettingGroup>
   );
