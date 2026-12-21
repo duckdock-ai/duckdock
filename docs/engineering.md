@@ -144,7 +144,7 @@ another direct write.
 | `places` | Where a task's agents and DuckDock's own steps run: the kinds of execution places, the choice of the place for a task, and the prefix every launch goes through |
 | `models` | Model checking and the code graph |
 | `agents` | Agents, connections, runtimes and their adapters |
-| `local` | Models that run on this computer: what the machine offers, the catalog of models priced for it and the recommendation |
+| `local` | Models that run on this computer: what the machine offers, the catalog of models priced for it and the recommendation, the pinned engine and its install, model downloads and their jobs |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |
 | `evals` | Eval cases made from finished tasks, runs of them on the evals cells, and their verdicts |
 | `here` | A session where one agent works in a person's folder in place, from the terminal: approvals, the turn, handing work to a task |

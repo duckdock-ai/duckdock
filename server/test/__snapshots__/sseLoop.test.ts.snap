@@ -2,7 +2,7 @@
 
 exports[`the loop over anthropic server-sent events runs parallel calls, continues a cut answer and keeps the prompt prefix byte-stable 1`] = `
 {
-  "max_tokens": 16000,
+  "max_tokens": 8192,
   "messages": [
     {
       "content": [
@@ -96,7 +96,7 @@ exports[`the loop over responses server-sent events runs parallel calls, continu
 
 exports[`the loop over chat server-sent events runs parallel calls, continues a cut answer and keeps the prompt prefix byte-stable 1`] = `
 {
-  "max_tokens": 16000,
+  "max_tokens": 8192,
   "messages": [
     {
       "content": "You are a coding agent.",

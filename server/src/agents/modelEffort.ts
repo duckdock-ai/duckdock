@@ -3,7 +3,7 @@ import type { ReasoningEffort } from 'openai/resources/shared';
 import { EFFORT_LEVELS, type Effort } from '../platform/effort.shared.js';
 import type { ModelProfile } from './modelLimits.js';
 
-export type ModelShape = Pick<ModelProfile, 'provider' | 'reasoning'>;
+export type ModelShape = Pick<ModelProfile, 'provider' | 'reasoning'> & Partial<Pick<ModelProfile, 'tools' | 'images'>>;
 export const UNKNOWN_SHAPE: ModelShape = { provider: null, reasoning: undefined };
 
 export const THINKING_BUDGET_TOKENS: Record<Effort, number> = { low: 4_000, medium: 8_000, high: 16_000, xhigh: 32_000, max: 32_000 };

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e5ca82a2-6ce6-4014-9055-530d0a546840",
+  "id": "281d4161-7e1f-4507-bebd-919043bfddbd",
   "prevIds": [
-    "1673682f-77bb-49ee-add8-a64b95976514"
+    "e5ca82a2-6ce6-4014-9055-530d0a546840"
   ],
   "ddl": [
     {
@@ -803,6 +803,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "properties",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
       "generated": null,
       "entityType": "columns"
     },
