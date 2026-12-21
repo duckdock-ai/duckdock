@@ -43,7 +43,7 @@ export function chatRoutes(app: Hono<Env>): void {
     try { return c.json(await run(chatDecide, { ...(await body(c)), project_id: c.req.param('id') }, c.get('actor'))); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, e instanceof CommandError && e.code === 'conflict' ? HTTP.conflict : HTTP.invalid); }
   });
-  app.post('/api/projects/:id/chat/proposals/:mid/run', (c) => command(c, proposalRun, { project_id: c.req.param('id'), message_id: c.req.param('mid') }));
+  app.post('/api/projects/:id/chat/proposals/:mid/run', async (c) => command(c, proposalRun, { ...(await body(c)), project_id: c.req.param('id'), message_id: c.req.param('mid') }));
   app.post('/api/projects/:id/chat/unknown/:input', async (c) => command(c, chatResolveUnknown, { ...(await body(c)), project_id: c.req.param('id'), input_id: c.req.param('input') }));
   app.post('/api/projects/:id/chat/stop', (c) => command(c, chatStop, { project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat', (c) => command(c, chatClear, { project_id: c.req.param('id') }));

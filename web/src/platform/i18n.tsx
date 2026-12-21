@@ -1150,7 +1150,7 @@ const en: Dict = {
     removeImage: 'Remove image', removeFile: (name) => `Remove ${name}`,
     dictate: 'Dictate by voice',
     mode: 'How much the agent does on its own', modes: { read: { title: 'Discuss', hint: 'The agent reads and proposes. A proposal comes as a card with a Do it button.' }, ask: { title: 'Plan', hint: 'The agent makes drafts: you see the filled form and save it yourself.' }, auto: { title: 'Do', hint: 'The agent acts on its own and asks only before removing something and before your decisions.' } },
-    proposal: { title: (n: number) => (n === 1 ? 'Proposal' : `Proposal: ${n} ${pluralWord('en', n, { one: 'change', other: 'changes' })}`), run: 'Do it', done: 'Done', doneBy: (name: string) => `Done · ${name}`, refused: 'Not done' },
+    proposal: { title: (n: number) => (n === 1 ? 'Proposal' : `Proposal: ${n} ${pluralWord('en', n, { one: 'change', other: 'changes' })}`), run: 'Do it', runSome: (n: number) => `Do ${n} of them`, done: 'Done', doneBy: (name: string) => `Done · ${name}`, refused: 'Not done', keep: (title: string) => `Keep "${title}"`, leftOut: 'Left out' },
     decisionOutdated: 'No longer current', decisionOutdatedHint: 'The task has changed since and these options no longer fit it. Open the task to decide on what it is now.',
     waitingYou: (n: number) => (n === 1 ? 'A task waits for you:' : `${n} tasks wait for you:`),
     followUpPending: 'Will continue when this task is done:', followUpOff: 'Was to continue after', followUpCancel: 'Do not continue',
