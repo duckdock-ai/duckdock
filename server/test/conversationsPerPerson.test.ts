@@ -28,7 +28,7 @@ function leadTool(conversation: Conversation, sender: PersonRef | undefined, nam
   const tools = dockTools(project, { text: '', images: [], asked: true, ...(sender ? { sender } : {}) }, new AbortController().signal, conversation);
   return (args: Record<string, unknown>) => present(tools.find((one) => one.name === name), name).run(args);
 }
-const task = (title: string) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.' });
+const task = (title: string) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.', objective: 'Answer the person.', deliver: 'An answer.', check: 'The person reads it.' });
 const titled = (title: string) => listTasks().filter((one) => one.project_id === project.id && one.title === title);
 
 test('each person has their own conversation and sees only their own and the shared ones', () => {

@@ -45,7 +45,9 @@ duckdock
 duckdock chat [--project <name>]
 ```
 
-`duckdock` with no command, in a terminal, opens the conversation with the lead agent of the project whose
+`duckdock` with no command first makes sure DuckDock runs and is set up: while DuckDock does not answer or a
+required setup step is left, it runs [`setup`](#setup), which starts DuckDock and opens the interface in the
+browser, signed in. Once everything is set up it opens, in a terminal, the conversation with the lead agent of the project whose
 folder holds the current folder (`duckdock chat --project <name>` opens another): the same conversation as in the app. The answer
 is printed as it is written, each step with ✓ or ✗, and questions, confirmations and drafts are answered in place,
 by option number or in your own words. It talks to the server only over HTTP, so a remote DuckDock works the same.
@@ -99,6 +101,7 @@ letter: `y` once, `s` for this session, `p` for the project, `a` always for you,
 | `/new`, `/copy`, `/status`, `/help`, `/quit` | A new session in this folder; copy the last answer; folder, project, runtime and model; help; quit. |
 
 Any other `/command` goes to the agent as it is. Editors reach the same sessions with [`duckdock acp`](#acp).
+Without a terminal, `duckdock` on a set-up DuckDock opens the interface instead, as [`dashboard`](#dashboard) does.
 
 ## setup
 
@@ -118,9 +121,27 @@ shows what is left. Walked through in [Set up](../getting-started/setup.md).
 | `--no-check` | Do not send real requests to verify the steps. |
 | `--json` | Print one JSON document. |
 
+In a terminal, when you decline the service, `setup` runs DuckDock in that terminal until Ctrl+C.
+
+## service
+
+```sh
+duckdock service install [--port <port>] [--web-port <port>] [--host <address>] [--force] [--json]
+duckdock service status [--no-probe] [--json]
+duckdock service uninstall [--json]
+```
+
+Start DuckDock when you log in: a launchd agent on macOS, a systemd user unit on Linux, a Task Scheduler task
+of your user on Windows (a script in the Startup folder when Windows refuses the task). None needs
+administrator rights. `install` also starts DuckDock now; `uninstall` stops it and removes what starts it,
+and the data stays. The options of `install` are those of [`server install`](#options-of-server-run-and-server-install).
+*Settings → General → Start DuckDock when I log in* and the `startAtLogin.set` command do the same from the
+interface and for the lead agent.
+
 ## server
 
-Run DuckDock, and manage it as a service of this system: launchd on macOS, systemd on Linux.
+Run DuckDock, and manage it as a service of this system: launchd on macOS, systemd on Linux, Task Scheduler on
+Windows.
 
 | Command | What it does |
 |---|---|
@@ -343,7 +364,9 @@ duckdock update status [--json]
 ```
 
 Update DuckDock to the newest stable release, or along the git branch its checkout follows, then install
-dependencies, build the interface and restart the running service. On a release, only stable versions
+dependencies, build the interface and restart the running service. An installed copy downloads the release,
+checks it against the release's `SHA256SUMS`, installs it next to the running version and switches `current`
+to it; `DUCKDOCK_DOWNLOAD_URL` takes the release from another folder or server. On a release, only stable versions
 (`vX.Y.Z`) count: a release candidate (`vX.Y.Z-rc.N`) or a preview build (`vX.Y.Z-canary.<stamp>`) is never
 taken. Preview builds reach only the desktop app; see [Updates](../using/updates.md).
 
@@ -353,7 +376,7 @@ taken. Preview builds reach only the desktop app; see [Updates](../using/updates
 | `--no-restart` | Leave the running service as it is. |
 | `--json` | Print JSON. |
 
-`update` refuses when the checkout has changes of its own, or follows nothing to update from.
+In a clone, `update` refuses when the checkout has changes of its own, or follows nothing to update from.
 `update status` exits with `2` when there is something to update to.
 
 ## acp

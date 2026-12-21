@@ -58,9 +58,9 @@ export const operatorTools: McpTool<Outside>[] = [
       const log = listEvents(t.id).slice(-n).map((e) => `- ${new Date(e.ts).toISOString().slice(ISO_TIME_START, ISO_TIME_END)} [${e.kind}] ${e.actor}: ${e.text.length > EVENT_TEXT_CHARS ? `${e.text.slice(0, EVENT_TEXT_CHARS)}…` : e.text}`);
       return [taskLine(t), `branch: ${t.branch ?? '—'} · worktree: ${t.worktree ?? '—'} · turns: ${t.turns}`, `## Description\n${t.description || '—'}`, `## Latest events\n${log.join('\n') || '—'}`].join('\n\n');
     } },
-  { name: 'task_create', effect: 'write', description: 'Create a task in a project. It lands in the backlog; pass start: true to queue it for the dispatcher at once. The description must be self-contained: the agent that takes it knows only the project memory and this text. `pipeline` is a pipeline id or name; the project default is used when omitted.', inputSchema: obj({ project: S, title: S, description: S, pipeline: S, start: { type: 'boolean' } }, ['title', 'description']),
-    run: ({ project: ref, title, description, pipeline, start }, author) => {
-      const t = execute(taskCreate, { project_id: project(ref).id, title, description: str(description), pipeline: str(pipeline) || null, start: start === true }, author);
+  { name: 'task_create', effect: 'write', description: 'Create a task in a project. It lands in the backlog; pass start: true to queue it for the dispatcher at once. The brief (objective: why it exists; deliver: what it hands back; write_scope: where it may change things; check: how to check it) and the description together must be self-contained: the agent that takes it knows only the project memory and this text. `pipeline` is a pipeline id or name; the project default is used when omitted.', inputSchema: obj({ project: S, title: S, objective: S, deliver: S, write_scope: S, check: S, description: S, pipeline: S, start: { type: 'boolean' } }, ['title', 'description']),
+    run: ({ project: ref, title, description, pipeline, start, objective, deliver, write_scope, check }, author) => {
+      const t = execute(taskCreate, { project_id: project(ref).id, title, description: str(description), brief: { objective: str(objective), deliver: str(deliver), scope: str(write_scope), check: str(check) }, pipeline: str(pipeline) || null, start: start === true }, author);
       const pipe = getPipeline(t.pipeline_id);
       return `created ${t.id}${pipe ? ` on pipeline "${pipe.name}"` : ''}${t.status === 'ready' ? ', queued' : ', in backlog'}`;
     } },

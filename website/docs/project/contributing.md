@@ -137,7 +137,7 @@ in CI enforce both.
 | `pr-title` | A pull request is opened, edited or pushed | The title, the description and every commit follow Conventional Commits and carry no AI attribution. |
 | `cla` | A pull request is opened or pushed, a signing comment | Every author signed the contributor licence agreement. |
 | `desktop` | Pull requests that touch the app, the manifests or the lockfile; pushes to `main` or `release/*` | Packages the app on macOS, Windows and Linux, installs each package and checks that its server answers. |
-| `install` | Pull requests that touch `install.sh`, `cli/`, the manifest or the lockfile | Installs from the commit into an empty folder on Linux and macOS, and updates the newest stable version to the commit. |
+| `install` | Pull requests that touch `install.sh`, `install.ps1`, `cli/`, the start-at-login code, the manifest or the lockfile | On Linux and Windows (and macOS in a release): makes a release of the commit, installs it with the install script into an empty folder, checks that a tampered download is refused, updates the install to a newer release with `duckdock update`, and installs, stops, starts and removes the start-at-login service. |
 | `docs-site` | Pull requests and pushes that touch `website/`; a published release; by hand | Typechecks and builds these docs. A published stable release `vX.Y.Z` publishes them from its tag, so they describe the newest stable version; running it by hand on `main` publishes a docs-only fix. |
 
 Three checks are required to merge into `main` and `release/*`: **All checks pass**, **Commit messages**

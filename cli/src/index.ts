@@ -11,7 +11,8 @@ import { registerPlugins } from './commands/plugins.js';
 import { registerProcess } from './commands/process.js';
 import { registerLogs } from './commands/logs.js';
 import { registerServer } from './commands/server.js';
-import { registerSetup } from './commands/setup.js';
+import { registerService } from './commands/service.js';
+import { firstRun, registerSetup, setupDone } from './commands/setup.js';
 import { registerStatus } from './commands/status.js';
 import { registerUpdate } from './commands/update.js';
 import { registerUsers } from './commands/users.js';
@@ -24,11 +25,11 @@ import { EXIT, fail, theme } from './lib/output.js';
 import { registerRemote, remoteNote } from './lib/remote.js';
 
 const EXAMPLES: [string, string][] = [
-  ['', 'Talk to the lead agent of this project, here in the terminal'],
+  ['', 'Start DuckDock and open it in the browser; once it is set up, talk to the lead agent here in the terminal'],
   ['here', 'Work with one agent directly in this folder'],
   ['acp', 'Let an editor that speaks the Agent Client Protocol use an agent in a folder'],
   ['setup', 'First time here: check the machine, start DuckDock, verify the agent connection'],
-  ['server install', 'Run DuckDock in the background, from login on'],
+  ['service install', 'Start DuckDock when you log in'],
   ['status', 'What every project is doing'],
   ['doctor --fix', 'Find what is wrong on this machine and put it right'],
   ['logs --follow', "Watch DuckDock's log"],
@@ -38,12 +39,19 @@ const EXAMPLES: [string, string][] = [
   ['backup create --verify', 'An archive of the database and files'],
   ['process check', 'Check the process files of this repository, as CI does'],
 ];
-const LOCAL = [registerChat, registerHere, registerAcp, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion, registerProcess];
+const LOCAL = [registerChat, registerHere, registerAcp, registerSetup, registerServer, registerService, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion, registerProcess];
 
 
 const BANNER_ON = ['', 'setup', 'help'];
 
 let live = false;
+
+async function noArguments(program: Command) {
+  if (bannerFits([])) console.log(`${banner(version())}\n`);
+  if (live && await setupDone() && chatHere()) { await program.parseAsync(['chat'], { from: 'user' }); return; }
+  if (live && await setupDone()) { await program.parseAsync(['dashboard'], { from: 'user' }); return; }
+  await firstRun();
+}
 const bare = (argv: string[]) => argv.every((word, at) => word === '--no-color' || word === '--profile' || argv[at - 1] === '--profile');
 
 async function main(argv: string[]) {
@@ -56,7 +64,7 @@ async function main(argv: string[]) {
     .configureOutput({ writeErr: (text) => process.stderr.write(text.replace(/^error: /, '')) });
   for (const register of LOCAL) register(program);
   live = await registerRemote(program);
-  if (live && bare(argv) && chatHere()) { await program.parseAsync(['chat'], { from: 'user' }); return; }
+  if (bare(argv)) { await noArguments(program); return; }
   program.addHelpText('after', `\n${theme.heading('Examples:')}\n${EXAMPLES.map(([cmd, what]) => `  ${theme.command(say(cmd))}\n    ${theme.muted(what)}`).join('\n')}${live ? '' : `\n\n${remoteNote()}`}`);
   if (BANNER_ON.includes(argv.find((word) => !word.startsWith('-')) ?? '') && bannerFits(argv)) console.log(`${banner(version())}\n`);
   await program.parseAsync(argv, { from: 'user' });

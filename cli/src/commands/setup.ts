@@ -1,19 +1,25 @@
 import { createInterface } from 'node:readline/promises';
 import type { Command } from 'commander';
 import { z } from 'zod';
-import { interfaceUrl, say, serverUrl } from '../lib/env.js';
+import { interfaceUrl, place, say, serverUrl } from '../lib/env.js';
 import { answers, api } from '../lib/http.js';
 import { EXIT, hint, printJson, theme, wantsJson } from '../lib/output.js';
 import { manager } from '../lib/service.js';
 import { SINGLE_USE_NOTE, openInterface } from './dashboard.js';
 import { machineFindings } from './doctor.js';
-import { installService } from './server.js';
+import { installService, runHere, untilReady } from './server.js';
 
 const MACHINE_CHECKS = ['bun-runtime', 'tools', 'claude-cli', 'data-folder'];
 const CHECK_WAIT_MS = 120_000;
-const fix = z.union([z.object({ kind: z.literal('setting'), key: z.string(), value: z.string(), label: z.string() }), z.object({ kind: z.literal('command'), command: z.string(), label: z.string() })]);
+const STATUS_WAIT_MS = 60_000;
+const fix = z.union([z.object({ kind: z.literal('setting'), key: z.string(), value: z.string(), label: z.string() }), z.object({ kind: z.literal('command'), command: z.string(), label: z.string() }), z.object({ kind: z.literal('run'), name: z.string(), input: z.record(z.string(), z.unknown()), label: z.string() })]);
 const step = z.object({ id: z.string(), state: z.enum(['done', 'todo', 'optional']), title: z.string(), required: z.boolean(), value: z.string(), hint: z.string(), checkable: z.boolean(), fix: fix.nullish() });
-const fixLine = (f: z.infer<typeof fix> | null | undefined) => (!f ? '' : f.kind === 'command' ? `${f.label}: ${f.command}` : `${f.label} (duckdock config set ${f.key} ${f.value})`);
+function fixLine(f: z.infer<typeof fix> | null | undefined): string {
+  if (!f) return '';
+  if (f.kind === 'command') return `${f.label}: ${f.command}`;
+  if (f.kind === 'run') return `${f.label}: ${say(`run ${f.name} --input '${JSON.stringify(f.input)}'`)}`;
+  return `${f.label} (${say(`config set ${f.key} ${f.value}`)})`;
+}
 const status = z.object({ ready: z.boolean(), later: z.boolean(), steps: z.array(step) });
 const checked = z.object({ ok: z.boolean(), detail: z.string() });
 type Step = z.infer<typeof step>;
@@ -22,7 +28,7 @@ type Checked = z.infer<typeof checked>;
 interface Options { json?: boolean; nonInteractive?: boolean; service?: boolean; open: boolean; check: boolean }
 interface Report {
   machine: { title: string; findings: { checkId: string; severity: string; message: string; fixHint?: string }[] }[];
-  server: { url: string; answers: boolean; service: 'installed' | 'declined' | 'unavailable' | 'not-asked' };
+  server: { url: string; answers: boolean; service: 'installed' | 'declined' | 'unavailable' | 'not-asked'; here: boolean };
   steps: (Step & { checked?: Checked })[];
   ready: boolean;
   interface: string | null;
@@ -52,29 +58,35 @@ async function wantsService(opts: Options, asking: boolean): Promise<Report['ser
   if (opts.service === false) return 'declined';
   if (opts.service === true) return 'installed';
   if (!asking) return 'not-asked';
-  return await confirm('DuckDock does not run yet. Run it in the background, from login on?') ? 'installed' : 'declined';
+  return await confirm('DuckDock does not run yet. Start it now and whenever you log in, in the background?') ? 'installed' : 'declined';
 }
 
 async function server(opts: Options, asking: boolean): Promise<Report['server']> {
   const quiet = wantsJson(opts);
   heading(quiet, 'DuckDock');
-  if (await answers()) { if (!quiet) console.log(`${theme.success('ok  ')}  Runs at ${serverUrl()}`); return { url: serverUrl(), answers: true, service: 'not-asked' }; }
+  if (await answers()) { if (!quiet) console.log(`${theme.success('ok  ')}  Runs at ${serverUrl()}`); return { url: serverUrl(), answers: true, service: 'not-asked', here: false }; }
   const service = await wantsService(opts, asking);
   if (service === 'installed') await installService({ json: quiet });
+  const here = service !== 'installed' && asking;
+  if (here) {
+    console.log(`${theme.muted('Starting DuckDock in this terminal…')}`);
+    runHere(place(), 'ignore');
+    await untilReady();
+  }
   const live = await answers();
   if (!live && !quiet) {
     console.log(`${theme.error('todo')}  DuckDock does not answer at ${serverUrl()}: the rest of the setup needs it running.`);
     hint('Next', say(service === 'unavailable' ? 'server run' : 'setup --service'));
     if (service !== 'unavailable') hint('Next', `${say('server run')}   (in this terminal, without a service)`);
   }
-  return { url: serverUrl(), answers: live, service };
+  return { url: serverUrl(), answers: live, service, here };
 }
 
 async function steps(opts: Options): Promise<Report['steps']> {
   const quiet = wantsJson(opts);
   heading(quiet, 'Setup');
   const out: Report['steps'] = [];
-  for (const s of status.parse(await api('/setup')).steps) {
+  for (const s of status.parse(await api('/setup', 'GET', undefined, STATUS_WAIT_MS)).steps) {
     const told = s.hint || (s.state !== 'done' ? fixLine(s.fix) : '');
     if (!quiet) console.log(`${MARK[s.state]}  ${s.title}: ${s.value}${told ? `\n      ${theme.muted(told)}` : ''}`);
     if (!opts.check || !s.checkable) { out.push(s); continue; }
@@ -99,7 +111,7 @@ function summary(report: Report, singleUse: boolean) {
 async function setup(opts: Options) {
   const quiet = wantsJson(opts);
   const asking = process.stdin.isTTY === true && !opts.nonInteractive && !quiet;
-  const report: Report = { machine: await machine(quiet), server: { url: serverUrl(), answers: false, service: 'not-asked' }, steps: [], ready: false, interface: null };
+  const report: Report = { machine: await machine(quiet), server: { url: serverUrl(), answers: false, service: 'not-asked', here: false }, steps: [], ready: false, interface: null };
   const broken = report.machine.some((c) => c.findings.some((f) => f.severity === 'error'));
   if (!broken) report.server = await server(opts, asking);
   let singleUse = false;
@@ -114,8 +126,12 @@ async function setup(opts: Options) {
   if (quiet) { printJson({ ok: report.ready, ...report }); return; }
   if (broken) { console.log(`\n${theme.error('Fix what is marked FAIL above, then run this again.')}`); hint('Next', say('doctor --fix')); return; }
   if (report.server.answers) summary(report, singleUse);
+  if (report.server.here) console.log(`\n${theme.heading('DuckDock runs in this terminal.')} ${theme.muted(`Press Ctrl+C to stop it; ${say('service install')} starts it when you log in instead.`)}`);
   else console.log(`\n${theme.muted(`Nothing else was checked: start DuckDock, then run ${say('setup')} again. Interface: ${interfaceUrl()}`)}`);
 }
+
+export const setupDone = async () => status.parse(await api('/setup', 'GET', undefined, STATUS_WAIT_MS)).ready;
+export const firstRun = () => setup({ open: true, check: true });
 
 export function registerSetup(program: Command) {
   program.command('setup').description('First-time setup: checks this machine, starts DuckDock, verifies the agent connection with a real request and shows what is left')

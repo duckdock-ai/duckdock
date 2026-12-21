@@ -125,7 +125,8 @@ The `task.create` command takes:
 |---|---|
 | `project_id` | The project. Required. |
 | `title` | Required. |
-| `description` | The task statement. |
+| `brief` | The task brief: `objective`, `deliver`, `scope` and `check`. See The task brief. |
+| `description` | Free text beside the brief: context, constraints, what was tried. |
 | `pipeline` | A pipeline to follow, when you want to name it. |
 | `agent_id` | A worker to give it to, with no pipeline; with a pipeline, the agent of its steps set to the task's agent (see Who works a step). |
 | `route_reason` | Why this pipeline or agent. Kept in the task feed so a person sees the choice. See Agents and routes. |
@@ -139,6 +140,30 @@ The `task.create` command takes:
 | `props` | Values of the project's task properties. |
 | `inputs` | Values of the pipeline's start form. |
 | `follow_up` | Set by the lead agent only when you asked it to go on by itself: what it will do once you accept the result. |
+
+#### The task brief
+
+Four short fields say what a task is for, so that the worker, the reviewer and the last check read the same thing:
+
+| Field | What it says |
+|---|---|
+| `objective` | Why the task exists: the outcome it serves. |
+| `deliver` | What the task hands back: a change, an answer, a page, a decision. |
+| `scope` | Where it may change things: the folders or files, or nothing for work that only reads. |
+| `check` | How to check it is done: a command, a behaviour to see, the question the result answers. |
+
+The lead agent fills them whenever it creates a task, and asks again when one is missing. The worker and a review
+step get the brief first, before the description. A pipeline step reads the fields as `{{task.objective}}`,
+`{{task.deliver}}`, `{{task.scope}}` and `{{task.check}}`, so the last check of a pipeline can be given how to check
+it. The task's Overview opens with them, right under its state: four short lines, Objective, Deliver, Scope and
+Check, each changed in place with a click; an empty one waits behind a small + button with its name. The scope is told to the agent, not enforced: an
+agent that needs to change more says so in its report.
+
+From the command line:
+
+```sh
+duckdock run task.update id=<task id> 'brief={"check":"bun test cart passes"}'
+```
 
 #### Acceptance criteria
 

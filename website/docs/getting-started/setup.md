@@ -8,6 +8,7 @@ description: What duckdock setup checks, how DuckDock is started and where it ke
 
 For a [command-line install](./install.md#the-command-line). `duckdock setup` checks the machine, starts
 DuckDock, verifies the agent connection with a real request, opens the interface and tells you what is left.
+`duckdock` with no arguments runs the same steps until everything is set up.
 The interface then shows [the introduction](./introduction.md), where you connect a model and add a project.
 The desktop app does not need this page.
 
@@ -19,8 +20,8 @@ duckdock setup
 
 1. **This machine.** It checks Bun, git, the `claude` program and that the data folder can be written. An
    error here stops the setup; `duckdock doctor --fix` repairs what it can.
-2. **DuckDock.** If DuckDock does not run yet, it asks whether to install it as a background service of the
-   system, so that it starts at login. Without a service, run DuckDock in a terminal with `duckdock server run`.
+2. **DuckDock.** If DuckDock does not run yet, it asks whether to start it now and whenever you log in, as a
+   background service of the system. If you say no, it runs DuckDock in this terminal until you press Ctrl+C.
 3. **Setup steps.** It lists the steps the server knows (agent connection, project, search terms, vectors, and
    the programs some features need) with their state: done, to do, or optional. A step that can be checked is
    checked with a real request: the connection answers a short request.
@@ -53,17 +54,36 @@ Without a terminal there are no questions: `--service` and `--no-service` decide
 The interface opens at `http://127.0.0.1:4401`; `duckdock dashboard` opens it signed in. All of these are described in
 [Configuration](../reference/configuration.md).
 
-## The background service
+## Start at login
 
-The service is a launchd agent on macOS and a systemd user unit on Linux. It restarts DuckDock when it stops
-and writes its output to `logs/server.log` and `logs/server.err.log` in the data folder.
+DuckDock can start by itself when you log in, in the background, and start again when it stops. No
+administrator rights are needed on any system.
+
+| System | How |
+|---|---|
+| macOS | A launchd agent in `~/Library/LaunchAgents`. |
+| Linux | A systemd user unit in `~/.config/systemd/user`. On a machine nobody logs in to, `loginctl enable-linger` keeps it running. |
+| Windows | A Task Scheduler task of your user that runs at logon, hidden. When Windows refuses the task, a script in the Startup folder does the same. |
 
 ```sh
-duckdock server install     # install the service and start it
+duckdock service install     # start DuckDock at every login, and now
+duckdock service status      # whether it starts at login, and whether it runs
+duckdock service uninstall   # stop it and no longer start it at login; the data stays
+```
+
+*Settings → General → Start DuckDock when I log in* turns the same thing on and off from the interface, and the
+lead agent can do it too (the `startAtLogin.set` command). Turning it off there leaves the DuckDock that runs
+now as it is.
+
+The service writes its output to `logs/server.log` and `logs/server.err.log` in the data folder. The `server`
+commands manage it as well:
+
+```sh
+duckdock server install     # the same as service install
 duckdock server status      # the service, the ports and whether DuckDock answers
 duckdock server stop
 duckdock server restart
-duckdock server uninstall   # stop and remove the service; the data stays
+duckdock server uninstall   # the same as service uninstall
 ```
 
 ## If something is wrong

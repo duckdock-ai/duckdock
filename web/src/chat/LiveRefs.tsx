@@ -4,11 +4,16 @@ import type { PullRefs, PullShown } from '../../../server/src/shapes/pulls.share
 import { command, shownState, type Project, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { PullStateIcon } from '../platform/PullRow';
-import { showTask } from '../platform/route';
+import { showPage, showTask } from '../platform/route';
+import { showFile } from '../platform/FileRef';
+import { NavIcon } from '../platform/icons';
+import { madeAnything, useTaskOutputs } from './taskOutputs';
+import type { OutputPage, TaskOutputs } from '../../../server/src/chat/outputs.shared';
 import { ServiceMark } from '../platform/ServiceIcon';
 import { StatusMark } from '../platform/StatusMark';
 import { PULLS_CHANGED } from '../projects/PullRequests';
 import { liveRefOf, REF_PATTERN, type Known, type LiveRef } from '../../../server/src/hosting/liveRefs.shared';
+import { useMemoryList } from '../platform/memoryList';
 
 interface Refs { projectId: string; known: Known; byId: Map<string, Task> }
 const RefsContext = createContext<Refs | null>(null);
@@ -26,7 +31,8 @@ export function LiveRefsProvider({ project, tasks, children }: { project: Pick<P
     window.addEventListener(PULLS_CHANGED, load);
     return () => { alive = false; window.removeEventListener(PULLS_CHANGED, load); };
   }, [projectId]);
-  const value = useMemo<Refs>(() => ({ projectId, known: { ...refs, tasks }, byId: new Map(tasks.map((task) => [task.id, task])) }), [projectId, refs, tasks]);
+  const pages = useMemoryList(projectId);
+  const value = useMemo<Refs>(() => ({ projectId, known: { ...refs, tasks, pages: (pages ?? []).map(({ id, title, kind }) => ({ id, title, kind })) }, byId: new Map(tasks.map((task) => [task.id, task])) }), [projectId, refs, tasks, pages]);
   return <RefsContext.Provider value={value}>{children}</RefsContext.Provider>;
 }
 
@@ -76,9 +82,54 @@ export function TaskRefChip({ id }: { id: string }) {
   );
 }
 
-function RefChip({ found, text }: { found: LiveRef | null; text: string }) {
+const DIAGRAM = 'diagram';
+const fileName = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path;
+
+export function PageRefChip({ page, projectId }: { page: OutputPage; projectId: string }) {
+  return (
+    <button type="button" className="ref-chip page" title={page.title} onClick={() => showPage(projectId, page.id)}>
+      <NavIcon name={page.kind === DIAGRAM ? 'pipelines' : 'memory'} />
+      <span className="ref-label">{page.title}</span>
+    </button>
+  );
+}
+
+export function FileRefChip({ path, copy }: { path: string; copy: string }) {
+  return (
+    <button type="button" className="ref-chip file" title={path} onClick={() => showFile(path, copy)}>
+      <NavIcon name="file" />
+      <span className="ref-label">{fileName(path)}</span>
+    </button>
+  );
+}
+
+export function MadeChips({ made, projectId, copy }: { made: TaskOutputs; projectId: string; copy: string }) {
+  if (!madeAnything(made)) return null;
+  return (
+    <span className="made-chips">
+      {made.pages.map((page) => <PageRefChip key={page.id} page={page} projectId={projectId} />)}
+      {made.files.map((path) => <FileRefChip key={path} path={path} copy={copy} />)}
+    </span>
+  );
+}
+
+const notNamedIn = (made: TaskOutputs, said: string): TaskOutputs => ({ pages: made.pages.filter((page) => !said.includes(page.id)), files: made.files.filter((path) => !said.includes(path)) });
+
+export function TaskMade({ task, said = '' }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>; said?: string }) {
+  const made = useTaskOutputs([task])(task.id);
+  return <MadeChips made={notNamedIn(made, said)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />;
+}
+
+function TaskRefWithMade({ id, said }: { id: string; said: string }) {
+  const task = useContext(RefsContext)?.byId.get(id);
+  return <><TaskRefChip id={id} />{task && <TaskMade task={task} said={said} />}</>;
+}
+
+function RefChip({ found, text, said }: { found: LiveRef | null; text: string; said: string }) {
+  const projectId = useContext(RefsContext)?.projectId ?? '';
   if (!found) return <>{text}</>;
-  if (found.kind === 'task') return <TaskRefChip id={found.id} />;
+  if (found.kind === 'task') return <TaskRefWithMade id={found.id} said={said} />;
+  if (found.kind === 'page') return <PageRefChip page={found.page} projectId={projectId} />;
   return <HostRefChip found={found} />;
 }
 
@@ -86,6 +137,6 @@ export function useRefPlugins(): MarkdownInlinePlugin[] | undefined {
   const refs = useContext(RefsContext);
   return useMemo(() => (refs ? [{
     pattern: REF_PATTERN,
-    render: (match: RegExpMatchArray, key: string) => <RefChip key={key} found={liveRefOf(match, refs.known)} text={match[0]} />,
+    render: (match: RegExpMatchArray, key: string) => <RefChip key={key} found={liveRefOf(match, refs.known)} text={match[0]} said={match.input ?? ''} />,
   }] : undefined), [refs]);
 }

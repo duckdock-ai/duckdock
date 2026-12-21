@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 export const OPENER_FILE = 'open.html';
 const OWNER_ONLY = 0o600;
-const OPENERS: Partial<Record<NodeJS.Platform, string>> = { darwin: 'open', linux: 'xdg-open' };
+const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = { darwin: ['open'], linux: ['xdg-open'], win32: ['rundll32.exe', 'url.dll,FileProtocolHandler'] };
 
 const attribute = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const redirect = (url: string) => `<!DOCTYPE html>
@@ -23,9 +23,9 @@ export function openerPage(url: string, folder: string): string {
 const hasDesktop = () => process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 
 export function openInBrowser(page: string): boolean {
-  const opener = OPENERS[process.platform];
+  const [opener, ...words] = OPENERS[process.platform] ?? [];
   if (!opener || !hasDesktop()) return false;
-  const child = spawn(opener, [pathToFileURL(page).href], { stdio: 'ignore', detached: true });
+  const child = spawn(opener, [...words, pathToFileURL(page).href], { stdio: 'ignore', detached: true, windowsHide: true });
   child.once('error', () => undefined);
   child.unref();
   return true;
