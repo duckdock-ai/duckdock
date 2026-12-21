@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5715f735-195d-4db5-8329-d9f7d58b5022",
+  "id": "2203d06e-0ba7-4593-ab68-9d87d4005f4e",
   "prevIds": [
-    "4a36a284-d014-4b73-ba59-66635468ca07"
+    "5715f735-195d-4db5-8329-d9f7d58b5022"
   ],
   "ddl": [
     {
@@ -320,6 +320,10 @@
     },
     {
       "name": "map_node",
+      "entityType": "tables"
+    },
+    {
+      "name": "map_seen",
       "entityType": "tables"
     },
     {
@@ -9947,6 +9951,46 @@
       "entityType": "columns"
     },
     {
+      "table": "map_seen",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "person",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "head",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "map_state",
       "name": "project_id",
       "type": "text",
@@ -9959,6 +10003,16 @@
     {
       "table": "map_state",
       "name": "head",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_state",
+      "name": "first_head",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -12040,6 +12094,21 @@
       "entityType": "fks"
     },
     {
+      "table": "map_seen",
+      "name": "fk_map_seen_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "map_state",
       "name": "fk_map_state_project_id_projects_id_fk",
       "columns": [
@@ -12219,6 +12288,16 @@
       "columns": [
         "project_id",
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "map_seen",
+      "name": "map_seen_pk",
+      "columns": [
+        "project_id",
+        "person"
       ],
       "nameExplicit": false,
       "entityType": "pks"

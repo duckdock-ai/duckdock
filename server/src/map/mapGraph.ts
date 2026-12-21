@@ -35,7 +35,7 @@ export async function storedProjectGraph(projectId: string): Promise<ProjectGrap
 }
 
 const freshnessText = (fresh: MapFreshness): string => (fresh.status === 'stale' ? fresh.relation : fresh.status === 'unknown' ? `unknown: ${fresh.reason}` : fresh.status);
-const EMPTY_STATE: Omit<MapStateRow, 'project_id'> = { head: '', built_at: 0, status: MAP_STATUS.empty, pass: '', reason: '', stage: '', done: 0, of: 0, took_ms: 0, last_error: '', files: 0, unread: '[]', missing: '[]', schema_version: 0, grammar: '' };
+const EMPTY_STATE: Omit<MapStateRow, 'project_id'> = { head: '', first_head: '', built_at: 0, status: MAP_STATUS.empty, pass: '', reason: '', stage: '', done: 0, of: 0, took_ms: 0, last_error: '', files: 0, unread: '[]', missing: '[]', schema_version: 0, grammar: '' };
 
 async function stampNow(project: Project): Promise<MapStamp> {
   const state = mapStateOf(project.id) ?? EMPTY_STATE;

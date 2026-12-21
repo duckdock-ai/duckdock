@@ -194,7 +194,7 @@ export async function buildMap(project: Project, full: boolean): Promise<PassCla
     files, dropped: removed, reread: paths, nodes, edges,
     changes: pass.prior.size ? changeRows({ projectId: project.id, head: pass.tree.commit }, before, nodes.filter((node) => changedNow.has(node.file))) : [],
     state: {
-      head: pass.tree.commit, built_at: Date.now(), status: pass.partial ? MAP_STATUS.partial : MAP_STATUS.ready, pass: decision.action, reason: decision.reason, stage: '', done: 0, of: 0,
+      head: pass.tree.commit, ...(pass.prior.size ? {} : { first_head: pass.tree.commit }), built_at: Date.now(), status: pass.partial ? MAP_STATUS.partial : MAP_STATUS.ready, pass: decision.action, reason: decision.reason, stage: '', done: 0, of: 0,
       took_ms: Date.now() - started, last_error: '', files: pass.tree.blobs.size, unread: JSON.stringify(pass.unread), missing: JSON.stringify(pass.missing), schema_version: MAP_SCHEMA, grammar: SYNTAX_GRAMMAR_VERSION,
     },
   });
