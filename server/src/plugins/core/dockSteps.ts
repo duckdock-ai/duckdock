@@ -134,7 +134,7 @@ export async function syncStep(project: Project, task: Task, stage: Stage, at?: 
   if (!outlook.behind) return ends(PASS, { note: m().syncUpToDate(into) });
   if (outlook.conflicts.length) return conflictAt(task, into, outlook.conflicts);
   try { await syncWithBase(project, task, into); } catch (e) {
-    if (e instanceof MergeConflict) return conflictAt(task, into, outlook.conflicts);
+    if (e instanceof MergeConflict) return conflictAt(task, into, e.files);
     throw e;
   }
   const red = await redAfterBase(project, task, { stage, into, at });

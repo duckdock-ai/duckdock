@@ -7,7 +7,8 @@ import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { applyDefaultRules, seedRuleSets } from '../src/flows/ruleCommands.js';
 import { pipelineFromTemplate } from '../src/flows/templateCommands.js';
 import { syncStep } from '../src/plugins/core/dockSteps.js';
-import { ensureWorktree, commitWork } from '../src/platform/git.js';
+import { tasksLandedOn } from '../src/platform/merge.js';
+import { ensureWorktree, commitWork, MergeConflict, syncWithBase } from '../src/platform/git.js';
 import { announce } from '../src/platform/lifecycle.js';
 import { run } from '../src/platform/command.js';
 import { arrive, setWhereabouts } from '../src/people/people.ee.js';
@@ -80,6 +81,18 @@ test('a conflict with what landed goes back to the author with the files and the
   const input = said.kind === 'ends' ? said.input ?? '' : '';
   expect(input).toContain('cart.ts');
   expect(input).toContain('Add the tax line');
+});
+
+test('a merge of the base that fails names the files it stopped on', async () => {
+  const project = shop();
+  const tax = run(taskCreate, { project_id: project.id, title: 'Add the tax line' }, operator);
+  const totals = await inCopy(project, 'Round the totals', 'cart.ts', 'export const total = 2;\n');
+  landByMerge(project, tax, 'cart.ts', 'export const total = 1.2;\n');
+  const failed = await syncWithBase(project, totals).then(() => null, (error: unknown) => error);
+  expect(failed).toBeInstanceOf(MergeConflict);
+  expect(failed instanceof MergeConflict ? failed.files : []).toEqual(['cart.ts']);
+  expect(await tasksLandedOn(totals.worktree ?? '', 'main', ['cart.ts'])).toEqual([tax.id]);
+  expect(await tasksLandedOn(totals.worktree ?? '', 'main', [])).toEqual([]);
 });
 
 async function waitingBehind(person = false) {

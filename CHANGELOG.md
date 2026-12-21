@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A conflict found while bringing in the base names its files.** When the merge itself failed after the preview saw
+  no conflict, the task was told of a conflict in no file and blamed every task that had landed since it started. It
+  now names the files and only the tasks that changed them.
 - **A plugin or marketplace name can no longer reach outside its folder.** A marketplace named `..` removed every
   installed plugin, a plugin with the version `..` removed the others of its marketplace, and a skill name could write
   outside the run's folder. Such a name is now refused before anything is touched.
