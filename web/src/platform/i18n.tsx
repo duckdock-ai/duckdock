@@ -1399,6 +1399,7 @@ const en: Dict = {
     stationNotSelected: 'not selected',
     stationReview: 'review',
     stationDone: 'Done',
+    waitsOn: { slot: 'Waiting for a free slot of the project.', machine: 'Waiting: every agent place on this computer is busy.', memory: 'Waiting for free memory on this computer.', alone: 'Waiting: its step runs one task at a time.', needs: (title: string) => `Starts after «${title}» is done.`, overlap: (title: string) => `Starts after «${title}»: both change the same files.` },
     statusReady: (resumes) => `Waiting for a free slot${resumes ? ', will resume the previous session' : ''}.`,
     runAgain: 'Run again',
     stop: 'Stop',
@@ -2625,7 +2626,7 @@ const en: Dict = {
     codeFailed: (message) => `Could not parse JSON: ${message}`,
   },
   steps: {
-    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, word: { anyone: 'anyone', role: (name) => `the ${name} role`, onePerson: 'one person' } },
+    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, word: { anyone: 'anyone', role: (name) => `the ${name} role`, onePerson: 'one person', you: 'you', team: 'the team' } },
     modelTool: {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,

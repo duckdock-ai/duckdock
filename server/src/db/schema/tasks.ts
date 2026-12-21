@@ -78,6 +78,7 @@ export const tasks = sqliteTable('tasks', {
     placed_on: text(),
     start_commit: text().notNull().default(''),
     touched: text().notNull().default('{}'),
+    waits_on: text().notNull().default(''),
 });
 
 export const taskExt = sqliteTable('task_ext', {

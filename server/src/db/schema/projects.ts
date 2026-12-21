@@ -32,6 +32,7 @@ export const projects = sqliteTable('projects', {
     risk_paths: text().notNull().default('[]'),
     release: text().notNull().default(''),
     agents_start: text().notNull().default('off'),
+    queue_overlaps: text().notNull().default('apart'),
     repo_settings: text().notNull().default('off'),
     task_budget_tokens: integer().notNull().default(0),
     daily_budget_tokens: integer().notNull().default(0),
