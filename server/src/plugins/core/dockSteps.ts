@@ -14,6 +14,8 @@ import { modelStep } from '../../models/modelCommands.js';
 import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
 import { mergeInto, type MergePlan } from '../../platform/merge.js';
 import { mergeMethodOf } from '../../platform/merge.shared.js';
+import { announce } from '../../platform/lifecycle.js';
+import { BASE_MOVE } from '../../map/mapShapes.shared.js';
 import { withTask } from '../../flows/stepText.js';
 import { m } from '../../platform/i18n.js';
 import { conditionStep, switchStep } from '../../flows/conditionStep.js';
@@ -68,12 +70,14 @@ export function mergePlanOf(project: Project, task: Task, stage: Stage): MergePl
 async function deliver(project: Project, task: Task, stage: Stage, at: RunsAt | undefined): Promise<Exclude<StepResult, Waiting>> {
   const plan = mergePlanOf(project, task, stage);
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
+  if (moved && plan.into === project.base_branch) announce('baseMoved', { projectId: project.id, by: BASE_MOVE.sync });
   if (moved && project.check_command && task.worktree) {
     const check = await checked(project, getTask(task.id) ?? task, { worktree: task.worktree, step: stage.name, timeoutMs: CHECK_TIMEOUT_MS, at });
     if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
   }
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
   setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
+  if (delivered.after !== delivered.before && plan.into === project.base_branch) announce('baseMoved', { projectId: project.id, by: BASE_MOVE.merge });
   const note = delivered.after === delivered.before ? m().nothingToMerge(plan.into) : m().mergedSummary(plan.into, plan.method, delivered.after.slice(0, SHORT_SHA), delivered.files.length);
   const line = delivered.after === delivered.before ? m().decidedNothingApplied(task.title, plan.into) : m().decidedApplied(task.title, plan.into, delivered.files.length);
   noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: line } });

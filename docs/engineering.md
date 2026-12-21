@@ -143,6 +143,7 @@ another direct write.
 | `processes` | Long-running processes agents start |
 | `places` | Where a task's agents and DuckDock's own steps run: the kinds of execution places, the choice of the place for a task, and the prefix every launch goes through |
 | `models` | Model checking and the code graph |
+| `map` | The project map: the code of the base branch read without a model into stored files, declarations and links, kept fresh by events, and the commands agents ask it with |
 | `agents` | Agents, connections, runtimes and their adapters |
 | `local` | Models that run on this computer: what the machine offers, the catalog of models priced for it and the recommendation, the pinned engine and its install, model downloads and their jobs |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |

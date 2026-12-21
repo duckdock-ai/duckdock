@@ -1,0 +1,72 @@
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import './core.js';
+import { orm } from './connection.js';
+import { mapChanges, mapEdges, mapFiles, mapNodes, mapState, type MapChangeRow, type MapEdgeRow, type MapFileRow, type MapNodeRow, type MapStateRow } from './schema/index.js';
+
+export type { MapChangeRow, MapEdgeRow, MapFileRow, MapNodeRow, MapStateRow } from './schema/index.js';
+
+const ROWS_PER_INSERT = 400;
+const KEPT_HEADS = 500;
+
+export const mapStateOf = (projectId: string): MapStateRow | undefined => orm.select().from(mapState).where(eq(mapState.project_id, projectId)).get();
+
+export function setMapState(projectId: string, fields: Partial<Omit<MapStateRow, 'project_id'>>): void {
+  orm.insert(mapState).values({ project_id: projectId, ...fields }).onConflictDoUpdate({ target: mapState.project_id, set: fields }).run();
+}
+
+export const mapFilesOf = (projectId: string): MapFileRow[] => orm.select().from(mapFiles).where(eq(mapFiles.project_id, projectId)).all();
+export const mapNodesOf = (projectId: string): MapNodeRow[] => orm.select().from(mapNodes).where(eq(mapNodes.project_id, projectId)).all();
+export const mapEdgesOf = (projectId: string): MapEdgeRow[] => orm.select().from(mapEdges).where(eq(mapEdges.project_id, projectId)).all();
+
+function inParts<T>(rows: T[], each: (part: T[]) => void): void {
+  for (let at = 0; at < rows.length; at += ROWS_PER_INSERT) each(rows.slice(at, at + ROWS_PER_INSERT));
+}
+
+export function nodesIn(projectId: string, files: string[]): MapNodeRow[] {
+  const found: MapNodeRow[] = [];
+  inParts(files, (part) => { found.push(...orm.select().from(mapNodes).where(and(eq(mapNodes.project_id, projectId), inArray(mapNodes.file, part))).all()); });
+  return found;
+}
+
+export function filesUsing(projectId: string, files: string[]): string[] {
+  const found = new Set<string>();
+  inParts(files, (part) => {
+    const rows = orm.selectDistinct({ file: mapEdges.file }).from(mapEdges).innerJoin(mapNodes, and(eq(mapNodes.project_id, mapEdges.project_id), eq(mapNodes.id, mapEdges.to_id))).where(and(eq(mapEdges.project_id, projectId), inArray(mapNodes.file, part))).all();
+    for (const row of rows) found.add(row.file);
+  });
+  return [...found];
+}
+
+export interface MapWrite {
+  files: MapFileRow[];
+  dropped: string[];
+  reread: string[];
+  nodes: MapNodeRow[];
+  edges: MapEdgeRow[];
+  changes: MapChangeRow[];
+  state: Partial<Omit<MapStateRow, 'project_id'>>;
+}
+
+function pruneChanges(projectId: string): void {
+  orm.run(sql`DELETE FROM map_change WHERE project_id = ${projectId} AND head NOT IN (SELECT head FROM map_change WHERE project_id = ${projectId} GROUP BY head ORDER BY MAX(at) DESC LIMIT ${KEPT_HEADS})`);
+}
+
+export function writeMap(projectId: string, write: MapWrite): void {
+  orm.transaction((tx) => {
+    const gone = [...write.dropped, ...write.reread];
+    inParts(gone, (part) => {
+      tx.delete(mapNodes).where(and(eq(mapNodes.project_id, projectId), inArray(mapNodes.file, part))).run();
+      tx.delete(mapEdges).where(and(eq(mapEdges.project_id, projectId), inArray(mapEdges.file, part))).run();
+    });
+    inParts(write.dropped, (part) => { tx.delete(mapFiles).where(and(eq(mapFiles.project_id, projectId), inArray(mapFiles.path, part))).run(); });
+    inParts(write.files, (part) => {
+      tx.insert(mapFiles).values(part).onConflictDoUpdate({ target: [mapFiles.project_id, mapFiles.path], set: { blob: sql`excluded.blob`, print: sql`excluded.print`, lang: sql`excluded.lang`, tier: sql`excluded.tier`, area: sql`excluded.area` } }).run();
+    });
+    inParts(write.nodes, (part) => { tx.insert(mapNodes).values(part).onConflictDoNothing().run(); });
+    inParts(write.edges, (part) => { tx.insert(mapEdges).values(part).onConflictDoNothing().run(); });
+    tx.run(sql`DELETE FROM map_edge WHERE project_id = ${projectId} AND (to_id NOT IN (SELECT id FROM map_node WHERE project_id = ${projectId}) OR from_id NOT IN (SELECT id FROM map_node WHERE project_id = ${projectId}))`);
+    inParts(write.changes, (part) => { tx.insert(mapChanges).values(part).run(); });
+    tx.insert(mapState).values({ project_id: projectId, ...write.state }).onConflictDoUpdate({ target: mapState.project_id, set: write.state }).run();
+  });
+  pruneChanges(projectId);
+}

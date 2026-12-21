@@ -43,3 +43,10 @@ export function inTurn<T>(place: string, work: () => Promise<T>): Promise<T> {
   void settled.then(() => { if (turns.get(place) === settled) turns.delete(place); });
   return next;
 }
+
+export async function gitBytes(cwd: string, args: string[], input?: string): Promise<Uint8Array> {
+  const child = Bun.spawn(['git', ...args], { cwd, env: gitEnv(cwd), stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe' });
+  const [out, err, code] = await Promise.all([new Response(child.stdout).arrayBuffer(), new Response(child.stderr).text(), child.exited]);
+  if (code !== 0) throw new Error(err.trim() || `git ${args.join(' ')} failed`);
+  return new Uint8Array(out);
+}
