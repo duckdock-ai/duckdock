@@ -1,14 +1,13 @@
 ---
 title: The introduction
 sidebar_label: The introduction
-description: The first run of DuckDock shows what it does, asks for a model and a project, offers a first task drawn from the repository and ends in the main chat.
+description: The first run of DuckDock shows what it does, asks for a model and a project, and ends in the project's chat, where the lead agent greets you.
 ---
 
 # The introduction
 
-The first time DuckDock opens, with no project yet, it takes the whole window for four short steps. The
-row at the top shows them, <Label>Welcome</Label>, <Label>Model</Label>, <Label>Project</Label> and
-<Label>First task</Label>; a step you have passed can be opened again from there, and <Label>Skip</Label> puts the
+The first time DuckDock opens, with no project yet, it takes the whole window for three short steps. The
+row at the top shows them, <Label>Welcome</Label>, <Label>Model</Label> and <Label>Project</Label>; a step you have passed can be opened again from there, and <Label>Skip</Label> puts the
 introduction away. Only a model and a project are needed for work; everything else has a safe default and is set
 up later, when the work needs it.
 
@@ -48,27 +47,16 @@ in its key or address and press <Label>Connect and check</Label>. What each prov
 <Label>Connect a model later</Label> goes on without one; agents then wait until a model is connected under
 <Label>Settings › Models</Label>.
 
-## Pick a project
+## Start a project
 
-<Label>Recent repositories</Label> lists the git repositories that changed last, from your home folder and the usual
-places for code (`Projects`, `code`, `src`, `dev` and the like). One click on a repository makes it the project.
-<Label>Start empty</Label> makes a folder DuckDock keeps for you, for something new. <Label>Another folder…</Label>
-opens the other sources: any folder on this machine, a clone from GitHub, a clone by address, or a project without a
-folder. What each source becomes is described in [First project](./first-project.md).
+<Label>What do you want to work on?</Label> shows the same form as <Label>+ Project</Label> on the rail opens, described
+in [First project](./first-project.md): a name, what you want to work on, and, if you have them, a folder, a GitHub
+repository or files. One click on a recent repository fills it in. When DuckDock already has a project,
+a row above the form continues with it and opens its chat.
 
-When the repository holds `.duckdock/process.yaml` on its main branch, DuckDock tries it without changing anything
-first. A file that only adds pipelines, agents, statuses and settings comes in quietly. A file that widens what
-agents may do, removes something, or changes another project stops here: <Label>The process file asks for more
-rights</Label> lists what it would change, and nothing changes until you choose <Label>Allow and open</Label>.
-<Label>Open without the file</Label> opens the project as it is; the file can be taken later in the project settings.
-See [The process file](../reference/process-file.md).
-
-Beside each of these steps a panel says what the step is for and shows two of the examples from the welcome.
-
-## A first task
-
-<Label>What should the ducks do first?</Label> offers up to four first asks built from what is in the repository,
-each with what it will do: make a task that waits in the backlog, or answer in the chat and change nothing.
+<Label>Create project</Label> ends the introduction in the project's chat. The lead agent greets you, takes what you
+said you want to work on, and proposes two or three first steps; nothing starts until you choose. Under its answer,
+until the project has its first task, the chat offers first asks built from the repository:
 
 | Ask | Offered when |
 |---|---|
@@ -80,15 +68,20 @@ each with what it will do: make a task that waits in the backlog, or answer in t
 | <Label>Write a README for newcomers</Label> | it has no README |
 | <Label>Plan the first version</Label> | the folder is empty |
 
-Picking one sends it to the lead agent and opens the board with the main chat beside it, where the answer arrives.
-<Label>Write my own in the chat</Label> opens the chat with nothing sent. The same asks stay in the empty chat until
-the project has its first task.
-
-Under them, two quiet lines in the chat show what happened on the way:
+Two quiet lines in the chat show what happened on the way:
 
 - the documents of the repository (the README and `docs/`) are read for knowledge in the background, with the count
   when they are ready and <Label>Open</Label> to see them;
-- when the process file came in, <Label>See the plan</Label> shows what it changed.
+- when the repository's process file came in, <Label>See the plan</Label> shows what it changed.
+
+When the repository holds `.duckdock/process.yaml` on its main branch, DuckDock tries it without changing anything
+first. A file that only adds pipelines, agents, statuses and settings comes in quietly. A file that widens what
+agents may do, removes something, or changes another project stops before the chat: <Label>The process file asks for
+more rights</Label> lists what it would change, and nothing changes until you choose <Label>Allow and open</Label>.
+<Label>Open without the file</Label> opens the project as it is; the file can be taken later in the project settings.
+See [The process file](../reference/process-file.md).
+
+Beside each step a panel says what the step is for and shows two of the examples from the welcome.
 
 ## Later, when it is needed
 
