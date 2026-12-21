@@ -23,5 +23,5 @@ export interface Builtins { tools: LoopTool[]; close(): void }
 
 export function builtinTools(place: ShellPlace, model: string, search: Search | null = null): Builtins {
   const shell = shellTools(place);
-  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool(), ...(search ? [webSearchTool(search)] : []), planTool()], close: shell.close };
+  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool(place.pages ?? null), ...(search ? [webSearchTool(search)] : []), planTool()], close: shell.close };
 }

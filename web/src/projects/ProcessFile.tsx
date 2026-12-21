@@ -55,13 +55,13 @@ export function PlanBody({ plan }: { plan: Plan }) {
 interface ByWhom { name: string; at: number }
 interface FileStatus { kept: boolean; path: string; same: boolean; file_changed: boolean; settings_changed: boolean; file_by: ByWhom | null; settings_by: (ByWhom & { command: string }) | null }
 
-function statusText(t: Dict, status: FileStatus, now: number): string {
-  if (!status.kept) return t.processFile.notKept(status.path);
-  if (status.same) return t.processFile.inStep(status.path);
-  const file = status.file_changed ? t.processFile.fileSide(status.file_by ? `${status.file_by.name}, ${agoText(status.file_by.at, now, t)}` : t.processFile.notCommitted) : '';
-  const settings = status.settings_changed && status.settings_by ? t.processFile.settingsSide(`${status.settings_by.name}, ${agoText(status.settings_by.at, now, t)}`) : '';
-  return [t.processFile.differ(status.path), file, settings].filter(Boolean).join(' ');
+function statusFacts(t: Dict, status: FileStatus, now: number): string[] {
+  if (!status.kept || status.same) return [status.kept ? t.processFile.sameHint : t.processFile.missingHint];
+  const file = status.file_changed ? [t.processFile.fileFact(status.file_by ? t.processFile.by(status.file_by.name, agoText(status.file_by.at, now, t)) : t.processFile.notCommitted)] : [];
+  const settings = status.settings_changed && status.settings_by ? [t.processFile.settingsFact(t.processFile.by(status.settings_by.name, agoText(status.settings_by.at, now, t)))] : [];
+  return [...file, ...settings];
 }
+const headlineOf = (t: Dict, status: FileStatus): string => (!status.kept ? t.processFile.statusMissing(status.path) : status.same ? t.processFile.statusSame(status.path) : t.processFile.statusDiffer);
 
 function useFileStatus(project: Project): [FileStatus | null, () => void] {
   const [status, setStatus] = useState<FileStatus | null>(null);
@@ -79,12 +79,16 @@ function FileStatusRow({ project, notify }: { project: Project; notify: (m: stri
   const write = () => command('process_file.write', { project_id: project.id }).then(() => { notify(t.processFile.written(1)); reload(); }).catch((e: Error) => notify(e.message));
   const differ = status.kept && !status.same;
   return (
-    <SettingRow label={t.processFile.statusLabel} hint={statusText(t, status, now)}>
-      <span className="perm-rule-end">
-        {differ && <Button variant="secondary" size="sm" label={t.processFile.takeFile} onClick={() => { void take(); }} />}
-        {(differ || !status.kept) && <Button variant={differ ? 'ghost' : 'secondary'} size="sm" label={status.kept ? t.processFile.writeSettings : t.processFile.write} onClick={() => { void write(); }} />}
-      </span>
-    </SettingRow>
+    <div className="set-free process-status">
+      <Text weight="medium">{headlineOf(t, status)}</Text>
+      {statusFacts(t, status, now).map((fact) => <Text key={fact} type="supporting" color="secondary">{fact}</Text>)}
+      {(differ || !status.kept) && (
+        <span className="process-status-actions">
+          {differ && <Button variant="secondary" size="sm" label={t.processFile.takeFile} onClick={() => { void take(); }} />}
+          <Button variant={differ ? 'ghost' : 'secondary'} size="sm" label={status.kept ? t.processFile.writeSettings : t.processFile.write} onClick={() => { void write(); }} />
+        </span>
+      )}
+    </div>
   );
 }
 

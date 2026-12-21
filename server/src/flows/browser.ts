@@ -1,7 +1,6 @@
-import { blockedOrigins, browserOrigins, hostParts } from './policy.js';
-import { isPrivateName } from '../platform/net.js';
-import { startProxy, type HostCheck } from '../agents/adapters/duckdock/proxy.js';
-import { NETWORK_ASK, type RunSpec } from '../agents/adapters/types.js';
+import { blockedOrigins, browserOrigins } from './policy.js';
+import { privateReach, startProxy } from '../agents/adapters/duckdock/proxy.js';
+import type { RunSpec } from '../agents/adapters/types.js';
 import type { AgentRun } from './agentRun.js';
 import { hostsFor, readsPages } from './agentLimits.js';
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -46,12 +45,10 @@ export function browserServer(taskId: string, hosts: string[] | null, port: numb
   };
 }
 
-export const privateReach = (guard: RunSpec['guard']): HostCheck => async (target) => (isPrivateName(hostParts(target).name) ? guard(NETWORK_ASK, { host: target }, false) : { allow: true });
-
 export async function browserFor(run: AgentRun, port: number, guard: RunSpec['guard']): Promise<ReturnType<typeof browserServer> | null> {
   if (!port) return null;
   if (!readsPages(run)) return browserServer(run.task.id, hostsFor(run), port);
-  const proxy = await startProxy(privateReach(guard), undefined, true);
+  const proxy = await startProxy(privateReach(guard), undefined, { privates: true });
   const before = run.closeBridge;
   run.closeBridge = () => { before(); proxy.close(); };
   return browserServer(run.task.id, hostsFor(run), port, proxy.url);
