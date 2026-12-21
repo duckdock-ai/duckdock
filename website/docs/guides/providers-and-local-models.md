@@ -65,10 +65,7 @@ serves. The first model in the list is the default.
 | ChatGPT · OpenAI | Codex | The Codex sign-in on this machine, or an API key. |
 | OpenRouter | Claude Code | Address and key (Anthropic-compatible API). |
 | DeepSeek, Z.ai · GLM, Moonshot · Kimi | Claude Code | Address and key (Anthropic-compatible API). |
-| <Label>Own address</Label> | Found from the address | Any server: DuckDock asks it what it is (Ollama, LM Studio, llama.cpp, an OpenAI- or Anthropic-compatible API) and picks the runtime. |
-| OpenAI API · compatible | DuckDock | Any server with an OpenAI-compatible API. |
-| Ollama, LM Studio | DuckDock | The server on this machine, through its OpenAI-compatible API (`/v1`). |
-| vLLM | DuckDock | Address of your vLLM server, `http://localhost:8000/v1` by default. |
+| <Label>Own address</Label> | Found from the address | Any server: DuckDock asks it what it is (Ollama, LM Studio, vLLM, llama.cpp, an OpenAI- or Anthropic-compatible API) and picks the runtime. Embedding models it lists are left out: they do not chat. |
 | Groq, Mistral, Gemini · Google | DuckDock | The provider's OpenAI-compatible address and your key. |
 | Azure OpenAI | DuckDock | The OpenAI-compatible address of your Azure resource and its key. |
 

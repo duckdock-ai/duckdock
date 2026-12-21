@@ -3956,6 +3956,7 @@ export interface Dict {
       addedV1: string;
       missing: { nothing: { label: string; fix: string }; key: { label: string; fix: string }; no_models: { label: string; fix: string } };
       modelsHint: string;
+      embeddingLeft: (models: string) => string;
       checkFailed: string;
       checkAgain: string;
       foundTitle: (name: string) => string;
@@ -4109,6 +4110,10 @@ export interface Dict {
         fix: string;
       };
       model: {
+        label: string;
+        fix: string;
+      };
+      embedding: {
         label: string;
         fix: string;
       };

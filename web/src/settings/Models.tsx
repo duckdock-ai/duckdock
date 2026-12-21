@@ -14,7 +14,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { AdminKeyField, BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
-import { CUSTOM_PROVIDER, DUCKDOCK_RUNTIME, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
+import { CUSTOM_PROVIDER, DUCKDOCK_RUNTIME, OPENAI_COMPATIBLE, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
 import { api, type Agent, type Connection, type Runtime } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
@@ -266,6 +266,8 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
   );
 }
 
+const throughCatalog = (p: Offered) => !p.onThisMachine && p.id !== OPENAI_COMPATIBLE;
+
 function useThisComputer(connections: Connection[], notify: Notify) {
   const [server] = useLocalServer(notify);
   const [catalog] = useLocalCatalog(notify);
@@ -292,7 +294,7 @@ export function ModelsPanel({ connections, agents, runtimes, notify }: { connect
       {connections.filter((c) => c !== here).map((c) => <ConnectionRow key={c.id} current={c} offered={offered?.find((p) => p.id === c.provider)} agents={agents} onAccount={reload} notify={notify} />)}
       <LocalModels catalog={catalog} runningModel={here ? serving : null} connections={connections} notify={notify} />
       {!offered && <Text color="secondary">{t.common.loading}</Text>}
-      <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
+      <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).filter(throughCatalog).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
       <ServiceModels connections={connections} runtimes={runtimes} notify={notify} />
       {target && ownAddress && <OwnAddressDialog key={target.id} start={target.baseUrl ?? ''} onClose={() => setAdding(null)} notify={notify} />}
       {target && !ownAddress && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}

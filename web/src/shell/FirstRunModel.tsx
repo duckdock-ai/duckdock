@@ -14,6 +14,7 @@ import { onePerVendor, quickWayOf } from './firstRunScreens';
 import { IntroRow, type RowState } from './IntroRow';
 import { runLocal, setupJob, useLocalCatalog, useLocalJobs } from '../settings/localHooks';
 import { jobLine, sizeOf } from '../settings/LocalModels';
+import { findAt } from '../settings/OwnAddress';
 
 const COMPUTER_ICON = 'computer';
 
@@ -41,8 +42,8 @@ const firstWay = (p: Offered): Way => (p.account?.signedIn && p.ways.includes('l
 async function quickDraft(t: Dict, offered: Offered, way: Way): Promise<Draft> {
   const draft = { ...draftFor(t, offered, way), from_env: way === 'api_key' };
   if (way !== 'endpoint') return draft;
-  const ids = await api<string[]>('/model-endpoints/models', 'POST', { base_url: draft.base_url, secret: '' });
-  return { ...draft, models: ids.join(', ') };
+  const found = await findAt(draft.base_url);
+  return found.found ? { ...draft, base_url: found.base_url, models: found.models.join(', ') } : draft;
 }
 
 function ProviderRow({ offered, line, state, onPick }: { offered: Offered; line: string; state: RowState; onPick: () => void }) {

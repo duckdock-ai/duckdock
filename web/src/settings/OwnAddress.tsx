@@ -5,7 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import type { Found, ServerKind } from '../../../server/src/agents/serverKinds.shared';
-import { CUSTOM_PROVIDER } from '../../../server/src/agents/providers.shared';
+import { CUSTOM_PROVIDER, OPENAI_COMPATIBLE } from '../../../server/src/agents/providers.shared';
 import { api, type Connection } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
@@ -15,7 +15,7 @@ import { ModelPropertiesBlock } from './ModelProperties';
 
 type Notify = (m: string) => void;
 type Missing = Extract<Found, { found: false }>['reason'];
-const PROVIDER_OF: Record<ServerKind, string> = { ollama: 'ollama', lmstudio: 'lmstudio', llamacpp: 'openai-compatible', openai: 'openai-compatible', anthropic: CUSTOM_PROVIDER };
+const PROVIDER_OF: Record<ServerKind, string> = { ollama: 'ollama', lmstudio: 'lmstudio', llamacpp: OPENAI_COMPATIBLE, openai: OPENAI_COMPATIBLE, anthropic: CUSTOM_PROVIDER };
 const DIALOG_WIDTH = 600;
 
 const hostOf = (address: string) => URL.parse(address)?.host ?? address;
@@ -57,7 +57,7 @@ function CheckResult({ done, models, notify, onClose, onChecked }: { done: Done;
   );
 }
 
-function ModelPicks({ models, picked, onPick }: { models: string[]; picked: string[]; onPick: (ids: string[]) => void }) {
+function ModelPicks({ models, embedding, picked, onPick }: { models: string[]; embedding: string[]; picked: string[]; onPick: (ids: string[]) => void }) {
   const t = useT();
   const left = models.filter((id) => !picked.includes(id));
   return (
@@ -66,6 +66,7 @@ function ModelPicks({ models, picked, onPick }: { models: string[]; picked: stri
       <Text type="supporting" color="secondary">{t.models.own.modelsHint}</Text>
       <span className="own-tokens">{picked.map((id) => <Token key={id} label={id} onRemove={() => onPick(picked.filter((one) => one !== id))} />)}</span>
       {left.length > 0 && <span className="own-tokens">{left.map((id) => <Token key={id} label={id} color="gray" onClick={() => onPick([...picked, id])} />)}</span>}
+      {embedding.length > 0 && <Text type="supporting" color="secondary" wordBreak="break-word">{t.models.own.embeddingLeft(embedding.join(', '))}</Text>}
     </div>
   );
 }
@@ -102,7 +103,7 @@ export function OwnAddressDialog({ start, onClose, notify }: { start: string; on
             <span className="row own-address"><span className="grow"><TextInput label={t.models.address} value={address} onChange={(next) => { setAddress(next); setFound(null); }} placeholder="http://localhost:8000" /></span><Button label={words.find} isLoading={finding} isDisabled={finding || !address.trim()} onClick={find} /></span>
             <TextInput label={words.key} description={t.models.keyOptional} type="password" value={secret} onChange={setSecret} placeholder={words.keyPlaceholder} />
             <FoundLine found={found} missing={found && !found.found ? found.reason : null} />
-            {reachable && <ModelPicks models={reachable.models} picked={picked} onPick={setPicked} />}
+            {reachable && <ModelPicks models={reachable.models} embedding={reachable.embedding} picked={picked} onPick={setPicked} />}
             {reachable && <TextInput label={t.models.nameLabel} description={t.models.nameHint} value={name} onChange={setName} />}
             <div className="row end">
               <Text type="supporting" color="secondary">{checking ? t.models.testing : t.models.testNote}</Text>
