@@ -18,7 +18,7 @@ board, <kbd>G</kbd> <kbd>,</kbd> Settings). <kbd>?</kbd> lists them all.
 
 Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat. The page heading,
 that line and the number on the rail count the same: every task, question, pull request, knowledge page, problem
-report and harness proposal on the page. The line is hidden when nothing waits; a section with nothing in it is
+report and harness proposal on the page. The line in the header across all projects adds up the same count for every project. The line is hidden when nothing waits; a section with nothing in it is
 not shown. The same cards also sit at the end of each task's thread, on its
 <Label>Chat and events</Label> tab. From top to bottom:
 

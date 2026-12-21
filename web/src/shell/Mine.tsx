@@ -124,10 +124,16 @@ function Needs({ needs, waits, hint, empty, state, me, projectId, openTask, onOp
 
 const acrossHeading = (t: Dict, waits: number) => (waits ? t.across.mineHeading(waits) : t.across.mineClear);
 
-function useWaitCounts(): [number, (project: string, waits: number) => void] {
+export function useWaitCounts(): [number, (project: string, waits: number) => void, Record<string, number>] {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [onCount] = useState(() => (project: string, waits: number) => setCounts((now) => (now[project] === waits ? now : { ...now, [project]: waits })));
-  return [Object.values(counts).reduce((sum, n) => sum + n, 0), onCount];
+  return [Object.values(counts).reduce((sum, n) => sum + n, 0), onCount, counts];
+}
+
+export function WaitCount({ tasks, me, projectId, onCount, notify }: { tasks: Task[]; me: string | null; projectId: string; onCount: (project: string, waits: number) => void; notify: (m: string) => void }) {
+  const { waits } = useForMe(tasks, me, projectId, notify);
+  useEffect(() => onCount(projectId, waits), [onCount, projectId, waits]);
+  return null;
 }
 
 function AllWaits({ state, me, scope, projectId, openTask, onOpen, onCount, notify }: Omit<Waits, 'project' | 'tasks'> & { projectId: string }) {
