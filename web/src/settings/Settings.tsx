@@ -9,6 +9,7 @@ import { SaveBar, SettingDisclosure, SettingGroup, SettingRow } from '../platfor
 import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from '../platform/SettingsFrame';
 import { APP_GROUPS, PART_ICONS, PROJECT_GROUPS, PROJECT_PARTS, PROJECTS_ROWS, SECTION_ICONS, SETTING_MARKS, partOf, sectionTitle, type ProjectPart } from './settingsPlaces';
 import { IntroductionSettings } from './Introduction';
+import { StartAtLoginSettings } from './StartAtLogin';
 import { showView, showProjectSettings, showSection, showSettingsHome, showSettingsPlace, SETTINGS_HOME, type Place } from '../platform/route';
 import { useBranches } from '../platform/useBranches';
 import { PageIcon } from '../knowledge/PageIcon';
@@ -170,6 +171,7 @@ function GeneralSettings({ theme, updates, places, notify }: { theme: ReturnType
         <SettingRow mark="draft_pace" label={t.drafts.pace} hint={t.drafts.paceHint}><DraftPaceChoice /></SettingRow>
         <SettingRow mark="theme" label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
       </SettingGroup>
+      <StartAtLoginSettings notify={notify} />
       <UpdateSettings preferences={updates} notify={notify} />
       <PlacesSettings places={places} notify={notify} />
       <SettingGroup title={t.settings.leadTitle} mark="about_you">

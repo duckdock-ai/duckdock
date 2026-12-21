@@ -17,6 +17,7 @@ import { shownTrigger, watchTriggers } from './tasks/triggers.js';
 import './hosting/pullCommands.js';
 import './hosting/catchUp.js';
 import './notify/snoozeCommands.js';
+import './admin/startAtLoginCommands.js';
 import './hosting/watchCommands.js';
 import { startWatching } from './hosting/watch.js';
 import { startPullSync } from './hosting/sync.js';

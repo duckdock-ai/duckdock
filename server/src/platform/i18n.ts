@@ -121,6 +121,7 @@ const en: Messages = {
     notCheckable: (step) => `The step "${step}" is judged from state; it cannot be verified with a request.`,
   },
   needManage: 'Only someone whose role may manage DuckDock can do this',
+  startAtLoginUnavailable: 'This installation of DuckDock cannot start itself at login: the desktop app has its own setting, and a DuckDock run some other way is started by whoever runs it',
   teamsUnlicensed: 'Several people working in one DuckDock is part of the license for teams. Without it DuckDock works for one person on this machine, with no limits.',
   seatsTaken: (limit) => `The license covers ${counted('en', limit, enWords.people)}, and every seat is taken.`,
   licenseBad: 'This is not a DuckDock license: the signature does not match. Paste the whole certificate as it was issued.',

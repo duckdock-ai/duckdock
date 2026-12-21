@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { installRootOf, launchRootOf } from '../../../server/src/admin/startAtLogin.js';
 
 const DEFAULT_PORT = 4400;
 const DEFAULT_WEB_PORT = 4401;
@@ -17,6 +18,8 @@ export function useProfile(name: string) {
 export const profile = () => process.env.DUCKDOCK_PROFILE ?? '';
 export const home = () => process.env.DUCKDOCK_HOME ?? join(homedir(), '.duckdock');
 export const root = fileURLToPath(new URL('../../..', import.meta.url));
+export const installRoot = () => installRootOf(root);
+export const launchRoot = () => launchRootOf(root);
 
 const placed = z.object({ port: z.number().int(), web_port: z.number().int(), host: z.string(), allowed_hosts: z.string() });
 export type Placed = z.infer<typeof placed>;
