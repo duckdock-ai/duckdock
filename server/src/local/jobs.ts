@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
+import { CommandError } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { UnpackFailed } from './archive.js';
@@ -131,10 +132,26 @@ export async function listJobs(): Promise<LocalJob[]> {
   return [...jobs.values()].sort((a, b) => b.started_at - a.started_at);
 }
 
+const ENGINE_LANE = 'engine';
+type Wanted = Pick<LocalJob, 'kind' | 'target'>;
+const holdsOf = (job: Wanted): string[] => (job.kind === 'engine' ? [ENGINE_LANE] : job.kind === 'model' ? [`model:${job.target}`] : [`model:${job.target}`, ENGINE_LANE]);
+const isLive = (job: LocalJob) => job.status === 'running' || running.has(job.id);
+
+function holderOf(wanted: Wanted, except = ''): LocalJob | undefined {
+  const held = holdsOf(wanted);
+  return [...jobs.values()].find((job) => job.id !== except && isLive(job) && holdsOf(job).some((hold) => held.includes(hold)));
+}
+
+function refuseWhileHeld(wanted: Wanted, except = ''): void {
+  const holder = holderOf(wanted, except);
+  if (holder) throw new CommandError('conflict', m().localJobBusy(holder.kind, holder.target));
+}
+
 export async function startJob(kind: JobKind, target: string): Promise<LocalJob> {
   await ready();
   const open = [...jobs.values()].find((job) => job.kind === kind && job.target === target && (job.status === 'running' || job.status === 'paused'));
-  if (open?.status === 'running') return open;
+  if (open && isLive(open)) return open;
+  refuseWhileHeld({ kind, target }, open?.id);
   const now = Date.now();
   const job: LocalJob = open ?? { id: randomUUID(), kind, target, status: 'running', phase: 'waiting', done_bytes: 0, total_bytes: 0, bytes_per_second: null, seconds_left: null, error: '', started_at: now, updated_at: now };
   jobs.set(job.id, job);
@@ -153,7 +170,8 @@ export async function resumeJob(id: string): Promise<LocalJob | 'not_paused' | n
   await ready();
   const job = jobs.get(id);
   if (!job) return null;
-  if (job.status !== 'paused' && job.status !== 'failed') return 'not_paused';
+  if ((job.status !== 'paused' && job.status !== 'failed') || running.has(id)) return 'not_paused';
+  refuseWhileHeld(job, id);
   launch(job);
   await save();
   return jobs.get(id) ?? job;
@@ -173,5 +191,5 @@ export async function removeJob(id: string): Promise<LocalJob | null> {
 
 export async function activeJob(kind: JobKind, target: string): Promise<LocalJob | null> {
   await ready();
-  return [...jobs.values()].find((job) => job.kind === kind && job.target === target && job.status === 'running') ?? null;
+  return holderOf({ kind, target }) ?? null;
 }

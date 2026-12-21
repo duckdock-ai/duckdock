@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
+  outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
+  and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
@@ -25,6 +28,10 @@ version is cut is in `RELEASING.md`.
 - **A finished task's copy is never removed by mistake.** The daily clean-up of finished copies could remove the copy of
   a task reopened while it ran, and took a copy whose state git could not read for one without changes. It now
   checks the task again just before removing, and keeps a copy git cannot read.
+- **Local models download whole, and one job at a time.** A model or engine file that took longer than 20 seconds to
+  arrive failed or kept restarting. A download, a one-go setup and an engine install of the same files no longer run
+  together; the second says which job holds them. A crashed engine no longer comes back as a second copy after you
+  restart it, and one killed while starting is reported at once.
 - **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
