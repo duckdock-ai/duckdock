@@ -325,6 +325,7 @@ export interface PermissionRule {
   origin: 'set' | 'answer' | 'template'; template: string; category: string; risk: string; remember: number; once: number; note: string; by: string; ask_id: string | null;
   at: number; last_used: number | null; revoked_at: number | null; revoked_by: string;
 }
-export interface PermissionList { open: AskShown[]; answered: AskShown[]; rules: PermissionRule[]; template: string }
+export interface UnaskedShown extends AskShown { seen: Record<string, unknown> }
+export interface PermissionList { open: AskShown[]; answered: AskShown[]; unasked: UnaskedShown[]; rules: PermissionRule[]; template: string }
 export const ASKS_CHANGED = 'duckdock-asks';
 export const command = <T,>(name: string, input: object = {}) => api<{ output: T }>(`/commands/${name}`, 'POST', input).then((r) => r.output);

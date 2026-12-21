@@ -54,6 +54,18 @@ export function openAsk(f: AskFor): Ask {
   return ask;
 }
 
+export function noteUnasked(f: AskFor, rule: PermissionRule): Ask {
+  const ask = createAsk({
+    kind: f.kind, asker: f.asker, subject: f.subject, tool: f.tool ?? '', input: JSON.stringify(f.input ?? {}), patterns: '[]', options: '[]', risk: f.risk, why: '', place: f.place, project_id: f.project_id,
+    task_id: f.task_id ?? null, run_id: f.run_id ?? null, session_id: f.session_id ?? null, conversation_id: f.conversation_id ?? null, agent: f.agent, person: f.person ?? null, cause_rule_id: rule.id,
+  });
+  setAsk(ask.id, { status: 'unasked', answered_at: ask.asked_at, rule_id: rule.id });
+  if (f.task_id) addEvent(f.task_id, 'system', 'dock', m().ask.ranUnasked(f.kind, seenOf(f.input ?? {}, f.subject), m().ask.because.sets[rule.template] ?? (rule.template || rule.by)), { runId: f.run_id ?? null, detail: JSON.stringify({ unasked: ask.id }) });
+  announce({ type: 'asks', project_id: ask.project_id });
+  return getAsk(ask.id) ?? ask;
+}
+const seenOf = (input: Record<string, unknown>, subject: string): string => { const said = input.url ?? input.query; return typeof said === 'string' && said ? said : subject; };
+
 export const optionsOf = (ask: Ask): string[] => readJson(ask.options, choiceList, []);
 export const patternsOf = (ask: Ask): string[] => readJson(ask.patterns, patternList, []);
 

@@ -45,18 +45,34 @@ You answer with one of:
   variable).
 - A rule made by an answer never lifts a rule that denies.
 
-### Rule sets
+### Presets
 
-A project starts from a rule set, which you can apply again in **Settings › Permissions** and change rule by
-rule. Your own rules stay when you apply another set.
+A preset is a ready set of rules. A project always has one; you pick it in **Settings › Permissions** and can
+change it rule by rule. Your own rules stay when you pick another preset.
 
-| Set | In short |
+| Preset | What an agent may do without asking |
 |---|---|
-| **Strict** | Asks before any command that is not a read-only one; addresses outside the project's list stay closed. A project in a plain folder, not a git repository, starts here. |
-| **Normal** | The default. Work inside the sandbox goes through; dangerous commands are asked about; a new address is asked about. |
-| **Trusted** | Asks only about publishing, cloud and database commands; the package registries are open. |
+| **Read only** | Read the project, read web pages and search the web, and report. It changes no file: the sandbox closes writing too. Every command but reading asks. |
+| **Ask** | Read the project and run read-only commands. Any other command, a web page or a search of a site that is not listed, and an address the shell reaches, ask first. A project in a plain folder, not a git repository, starts here. |
+| **Auto** | The default. Work inside the sandbox: edit its working copy, run the project's checks and commands, read web pages and search the web. Still asked: the shell reaching an address that is not listed, publishing, cloud and database commands, rewriting history outside the sandbox. Pushes stay refused. |
+| **Full access** | Fewer questions: only publishing, cloud and database commands ask, and the shell reaches any address. The sandbox and the hard floor still hold. |
 
-The hard floor holds under every set.
+Reading a web page here means DuckDock's own page tool fetching it, or the agent's browser opening it. The shell,
+`git` and the package managers keep to the project's list of addresses: under **Auto** they still ask about a new
+one.
+
+A task or an agent can have its own preset: pick it under **What agents may do** in the task panel. The task's
+preset wins over its agent's, and the agent's over the project's. Picking one needs the right to manage the
+project, the same as changing its rules.
+
+#### Ran without asking
+
+Whenever a rule lets something through that would otherwise be a question (a web page, a search, an address, a
+DuckDock action), DuckDock writes it down: the page or the search with its address or words, the agent, and the
+rule that allowed it. The task history has a line for it, and **Settings › Permissions › Ran without asking**
+lists them. **Ask next time** turns any of them back into a question.
+
+The hard floor holds under every preset.
 
 ### Rules
 
@@ -148,8 +164,8 @@ move the base branch or the branch of another task.
 #### When an agent needs a host that isn't listed
 
 The agent doesn't have to guess. When it reaches for a host the project doesn't list (with `git clone`,
-`curl` or a web page), DuckDock asks the project's permission rules about it. With the
-**Normal** set the call is refused, the agent's turn ends, and the task waits for you with the host under
+`curl` or a package manager), DuckDock asks the project's permission rules about it. Under the
+**Auto** and **Ask** presets the call is refused, the agent's turn ends, and the task waits for you with the host under
 *Reach an address*. You answer:
 
 - *For this task*: the host opens for this task only.
@@ -158,9 +174,9 @@ The agent doesn't have to guess. When it reaches for a host the project doesn't 
 - *Refuse*: the host stays closed for this task. A note you add goes to the agent.
 
 When you've answered every host it asked for, the agent continues in the same session with the answer. It is
-told not to look for the same content another way. With the **Strict** set a host that is not listed is
-refused without a question; with **Trusted** the common package registries are open as well. The answer is the
-command `ask.answer`.
+told not to look for the same content another way. Under **Full access** the shell reaches any address. Web pages (DuckDock's page tool and the browser) and web searches are
+not the shell: under **Auto**, **Read only** and **Full access** they run without asking and are listed under
+**Ran without asking** (see Permissions). The answer is the command `ask.answer`.
 
 An agent whose *Internet* is off, or a step limited to this machine, is never asked about: it
 reaches only this machine.

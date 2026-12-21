@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  answeredAsks, createPermissionRule, getAsk, getPermissionRule, getProject, livePermissionRules, openAsks, revokePermissionRule, setPermissionRule,
+  answeredAsks, createPermissionRule, getAgent, getAsk, getPermissionRule, getProject, getTask, livePermissionRules, openAsks, revokePermissionRule, setPermissionRule, templateRulesOf, unaskedAsks,
   ASK_CHOICES, RULE_EFFECTS, RULE_PLACES, RULE_SCOPES, type Ask, type PermissionRule,
 } from '../db.js';
 import { announce } from '../platform/bus.js';
@@ -9,12 +9,14 @@ import { m } from '../platform/i18n.js';
 import { askKindIds, ruleMatchShape } from './askKinds.js';
 import { answerAsk, optionsOf, patternsOf, personKey } from './asks.js';
 import { reasonOf, type AskReason } from './askReason.js';
-import { applyTemplate, templateRules } from './permissionTemplates.js';
-import { PERMISSION_TEMPLATES } from '../shapes/permissionTemplates.shared.js';
+import { applyTemplate, replaceTemplateRules, templateRules } from './permissionTemplates.js';
+import { isPreset, PERMISSION_TEMPLATES } from '../shapes/permissionTemplates.shared.js';
+import { readJson } from '../platform/stored.js';
 
 const MAX_NOTE_CHARS = 4_000;
 const MAX_PATTERN_CHARS = 1_000;
 const MAX_RISK_CHARS = 300;
+const seenShape = z.record(z.string(), z.unknown());
 
 export interface AskShown extends Omit<Ask, 'options' | 'patterns' | 'input'> { options: string[]; patterns: string[]; reason: AskReason }
 export const askShown = (ask: Ask): AskShown => {
@@ -71,6 +73,7 @@ export const permissionList = define({
   run: (input) => ({
     open: openAsks().filter((ask) => !input.project_id || ask.project_id === input.project_id).map(askShown),
     answered: answeredAsks().filter((ask) => !input.project_id || ask.project_id === input.project_id).map(askShown),
+    unasked: unaskedAsks().filter((ask) => !input.project_id || ask.project_id === input.project_id).map((ask) => ({ ...askShown(ask), seen: readJson(ask.input, seenShape, {}) })),
     rules: livePermissionRules().filter(ofProject(input.project_id)),
     template: input.project_id ? getProject(input.project_id)?.permission_template ?? '' : '',
   }),
@@ -79,23 +82,52 @@ export const permissionList = define({
 export const permissionTemplates = define({
   name: 'permission.templates',
   effect: 'read',
-  description: 'The shipped rule sets a project can start from (strict, normal, trusted), each with every rule it holds, to look at or copy.',
+  description: 'The shipped rule sets (presets) a project, an agent or a task can use: read (agents only read; pages and web search open), ask (every command but reading goes through a person), auto (work inside the sandbox, pages and web search run without asking; pushes, secrets, publishing, leaving the working copy and the shell reaching unlisted hosts still ask) and full (fewer questions, any host). Each with every rule it holds, to look at or copy.',
   input: z.object({}),
   run: () => PERMISSION_TEMPLATES.map((id) => ({ id, rules: templateRules(id).map((rule) => ({ ...rule, risk: rule.risk ? m()[rule.risk] : '' })) })),
 });
+
+const presetTarget = z.object({ project_id: z.string(), agent_id: z.string().optional(), task_id: z.string().optional() });
+type PresetTarget = z.infer<typeof presetTarget>;
+function ownerOf(input: PresetTarget): { scope: 'project' | 'agent' | 'task'; id: string } {
+  if (!getProject(input.project_id)) throw new CommandError('not_found', m().projectMissing);
+  if (input.task_id) {
+    if (getTask(input.task_id)?.project_id !== input.project_id) throw new CommandError('not_found', m().taskNotFound);
+    return { scope: 'task', id: input.task_id };
+  }
+  if (input.agent_id) {
+    if (!getAgent(input.agent_id)) throw new CommandError('not_found', m().agentMissing);
+    return { scope: 'agent', id: input.agent_id };
+  }
+  return { scope: 'project', id: input.project_id };
+}
+const presetAt = (scope: 'project' | 'agent' | 'task', id: string): string => templateRulesOf(scope, id).find((rule) => isPreset(rule.template))?.template ?? '';
 
 export const permissionTemplateApply = define({
   name: 'permission.template_apply',
   effect: 'write',
   lead: 'draft',
-  description: 'Give a project the rules of a shipped template (strict, normal or trusted): the rules an earlier template gave it are replaced, the rules people added stay. The hard floor applies whatever the template.',
-  input: z.object({ project_id: z.string(), template: z.enum(PERMISSION_TEMPLATES) }),
+  description: 'Give a project, an agent (agent_id) or one task (task_id) the rules of a shipped preset: read, ask, auto or full (see permission.templates). The rules an earlier preset gave the same owner are replaced; the rules people added stay. The preset of a task wins over its agent\'s, which wins over the project\'s. An empty template takes an agent or a task back to the preset above it. Changing it needs the right to manage the project. The hard floor applies whatever the preset.',
+  input: presetTarget.extend({ template: z.enum(['', ...PERMISSION_TEMPLATES]) }),
   run: (input, actor) => {
-    if (!getProject(input.project_id)) throw new CommandError('not_found', m().projectMissing);
+    const owner = ownerOf(input);
     mayChange({ scope: 'project', scope_id: input.project_id }, actor);
-    const rules = applyTemplate(input.project_id, input.template, personOf(actor)?.name ?? m().operator);
+    const by = personOf(actor)?.name ?? m().operator;
+    if (owner.scope === 'project' && !input.template) throw new CommandError('invalid', m().presetNeeded);
+    const rules = owner.scope === 'project' && input.template ? applyTemplate(owner.id, input.template, by) : replaceTemplateRules(owner, input.template || '', input.template ? templateRules(input.template) : [], by);
     changed(input.project_id);
     return { template: input.template, rules };
+  },
+});
+
+export const permissionPresets = define({
+  name: 'permission.presets',
+  effect: 'read',
+  description: 'Which preset holds for a project, one of its agents and one of its tasks: the preset each of them was given, empty when it follows the one above. The narrowest given one is what a run of that task uses.',
+  input: presetTarget,
+  run: (input) => {
+    ownerOf(input);
+    return { project: presetAt('project', input.project_id), agent: input.agent_id ? presetAt('agent', input.agent_id) : '', task: input.task_id ? presetAt('task', input.task_id) : '' };
   },
 });
 

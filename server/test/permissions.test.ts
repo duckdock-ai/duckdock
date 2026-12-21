@@ -21,7 +21,7 @@ afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
 const stage: Stage = { id: 's1', name: 'Coder', agent_id: '', kind: 'work' };
 
-function projectWith(template: 'strict' | 'normal' | 'trusted', isolation = 'on') {
+function projectWith(template: 'read' | 'ask' | 'auto' | 'full', isolation = 'on') {
   const project = createProject({ name: `P ${template}`, repo_path: copy, base_branch: 'main', slots: 1 });
   updateProject(project.id, { isolation });
   applyTemplate(project.id, template, 'test');
@@ -38,7 +38,7 @@ const scoped = (project: string, more: Partial<Scoped> = {}): Scoped => ({ proje
 const where = { folder: copy, boxed: true };
 
 test('a normal project lets ordinary work through and asks about a publish, which can never be remembered', async () => {
-  const project = projectWith('normal');
+  const project = projectWith('auto');
   const task = createTask({ project_id: project.id, title: 'Release' });
   const agentRun = runOf(task);
   expect(await bash(agentRun, 'bun test && git reset --hard')).toMatchObject({ allow: true });
@@ -50,29 +50,28 @@ test('a normal project lets ordinary work through and asks about a publish, whic
 });
 
 test('outside the box the same project asks about history it would let a boxed run rewrite', async () => {
-  const project = projectWith('normal', 'off');
+  const project = projectWith('auto', 'off');
   const agentRun = runOf(createTask({ project_id: project.id, title: 'Clean up' }));
   expect(await bash(agentRun, 'git reset --hard HEAD~1')).toMatchObject({ allow: false });
   expect(openAsksOfTask(agentRun.task.id)[0]?.subject).toBe('git reset --hard HEAD~1');
 });
 
-test('a strict project asks before anything but reading, and closes hosts that are not listed', async () => {
-  const project = projectWith('strict');
-  expect(decide({ kind: 'command', subject: 'ls -la && git log', where, scoped: scoped(project.id) })).toEqual({ effect: 'allow' });
+test('an ask project asks before anything but reading, and asks about hosts that are not listed', async () => {
+  const project = projectWith('ask');
+  expect(decide({ kind: 'command', subject: 'ls -la && git log', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'allow' });
   expect(decide({ kind: 'command', subject: 'touch notes.md', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask', risk: m().riskStrictCommand });
-  expect(decide({ kind: 'host', subject: 'example.com', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'deny' });
-  const trusted = projectWith('trusted');
-  expect(decide({ kind: 'host', subject: 'registry.npmjs.org', where, scoped: scoped(trusted.id) })).toEqual({ effect: 'allow' });
-  expect(decide({ kind: 'host', subject: 'example.com', where, scoped: scoped(trusted.id) })).toMatchObject({ effect: 'ask' });
+  expect(decide({ kind: 'host', subject: 'example.com', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
+  const trusted = projectWith('full');
+  expect(decide({ kind: 'host', subject: 'example.com', where, scoped: scoped(trusted.id) })).toMatchObject({ effect: 'allow' });
   expect(decide({ kind: 'command', subject: 'kubectl delete pod x', where, scoped: scoped(trusted.id) })).toMatchObject({ effect: 'ask' });
 });
 
 test('deny anywhere wins, an ask beats an allow, and an answer never overrides a deny', () => {
-  const project = projectWith('normal');
+  const project = projectWith('auto');
   const by = (kind: string, pattern: string, effect: 'allow' | 'ask' | 'deny', scope: 'project' | 'workspace' = 'project') =>
     run(permissionRuleSet, { kind, pattern, effect, scope, scope_id: scope === 'project' ? project.id : '' }, operator);
   by('command', 'make *', 'allow');
-  expect(decide({ kind: 'command', subject: 'make build', where, scoped: scoped(project.id) })).toEqual({ effect: 'allow' });
+  expect(decide({ kind: 'command', subject: 'make build', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'allow' });
   by('command', 'make deploy *', 'ask');
   expect(decide({ kind: 'command', subject: 'make deploy prod', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
   const denied = by('command', 'make deploy prod', 'deny', 'workspace');
@@ -83,7 +82,7 @@ test('deny anywhere wins, an ask beats an allow, and an answer never overrides a
 });
 
 test('an answer for the project stores the pattern DuckDock worked out and settles the same question in other tasks', async () => {
-  const project = projectWith('strict');
+  const project = projectWith('ask');
   const first = createTask({ project_id: project.id, title: 'One' });
   const second = createTask({ project_id: project.id, title: 'Two' });
   await bash(runOf(first), 'bun run build --watch');
@@ -92,7 +91,7 @@ test('an answer for the project stores the pattern DuckDock worked out and settl
   expect(JSON.parse(ask?.patterns ?? '[]')).toEqual(['bun run build *']);
   run(askAnswer, { id: ask?.id ?? '', choice: 'project' }, operator);
   expect(openAsksOfTask(second.id)).toEqual([]);
-  expect(decide({ kind: 'command', subject: 'bun run build --prod', where, scoped: scoped(project.id) })).toEqual({ effect: 'allow' });
+  expect(decide({ kind: 'command', subject: 'bun run build --prod', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'allow' });
   expect(decide({ kind: 'command', subject: 'bun run deploy', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
   const listed = run(permissionList, { project_id: project.id }, operator);
   expect(listed.answered.some((one) => one.id === ask?.id && one.choice === 'project')).toBe(true);
@@ -100,7 +99,7 @@ test('an answer for the project stores the pattern DuckDock worked out and settl
 });
 
 test('only a person answers, a project answer needs manage rights in shared mode, and a refusal note reaches the agent', async () => {
-  const project = projectWith('strict');
+  const project = projectWith('ask');
   const task = createTask({ project_id: project.id, title: 'Shared' });
   await bash(runOf(task), 'touch a');
   const id = openAsksOfTask(task.id)[0]?.id ?? '';
@@ -117,17 +116,17 @@ test('only a person answers, a project answer needs manage rights in shared mode
 });
 
 test('a template can be applied again and replaces only what a template gave', () => {
-  const project = projectWith('normal');
+  const project = projectWith('auto');
   const own = run(permissionRuleSet, { kind: 'command', pattern: 'make *', effect: 'allow', scope: 'project', scope_id: project.id }, operator);
-  run(permissionTemplateApply, { project_id: project.id, template: 'strict' }, operator);
+  run(permissionTemplateApply, { project_id: project.id, template: 'ask' }, operator);
   const rules = livePermissionRules().filter((rule) => rule.scope === 'project' && rule.scope_id === project.id);
   expect(rules.some((rule) => rule.id === own.id)).toBe(true);
-  expect(new Set(rules.filter((rule) => rule.origin === 'template').map((rule) => rule.template))).toEqual(new Set(['strict']));
-  expect(getProject(project.id)?.permission_template).toBe('strict');
+  expect(new Set(rules.filter((rule) => rule.origin === 'template').map((rule) => rule.template))).toEqual(new Set(['ask']));
+  expect(getProject(project.id)?.permission_template).toBe('ask');
 });
 
 test('the lead agent with nobody at the screen leaves its question open instead of refusing it for good', async () => {
-  const project = projectWith('normal');
+  const project = projectWith('auto');
   const place = { project, asked: false, signal: new AbortController().signal, conversationId: 'c1' };
   expect(leadAllowed(place, 'task.delete')).toBe(false);
   expect(await leadConsent(place, { command: 'task.delete', shown: 'id: x', about: '', lasting: true })).toBe(m().ask.nobodyHere);
@@ -137,7 +136,7 @@ test('the lead agent with nobody at the screen leaves its question open instead 
 });
 
 test('an automation rule can neither answer a question nor change a permission rule', async () => {
-  const project = projectWith('strict');
+  const project = projectWith('ask');
   const task = createTask({ project_id: project.id, title: 'By rule' });
   await bash(runOf(task), 'touch made-by-rule');
   const id = openAsksOfTask(task.id)[0]?.id ?? '';
@@ -149,19 +148,19 @@ test('an automation rule can neither answer a question nor change a permission r
 });
 
 test('a question says which rule asked it and links to that rule only when Settings shows it', async () => {
-  const normal = projectWith('normal');
+  const normal = projectWith('auto');
   const release = createTask({ project_id: normal.id, title: 'Publish' });
   await bash(runOf(release), 'npm publish');
   const publish = run(permissionList, { project_id: normal.id }, operator).open.find((one) => one.task_id === release.id);
   const rule = livePermissionRules().find((one) => one.id === publish?.reason.rule_id);
   expect(rule).toMatchObject({ scope: 'project', scope_id: normal.id, category: 'publish', effect: 'ask' });
-  expect(publish?.reason.text).toBe(m().ask.because.fromSet(rule?.pattern ?? '', m().ask.because.sets.normal ?? '', ''));
+  expect(publish?.reason.text).toBe(m().ask.because.fromSet(rule?.pattern ?? '', m().ask.because.sets.auto ?? '', ''));
 
-  const strict = projectWith('strict');
+  const strict = projectWith('ask');
   const touch = createTask({ project_id: strict.id, title: 'Touch' });
   await bash(runOf(touch), 'touch notes.md');
   const fallback = run(permissionList, { project_id: strict.id }, operator).open.find((one) => one.task_id === touch.id);
-  expect(fallback?.reason.text).toBe(m().ask.because.setDefault(m().ask.because.sets.strict ?? '', ''));
+  expect(fallback?.reason.text).toBe(m().ask.because.setDefault(m().ask.because.sets.ask ?? '', ''));
   expect(fallback?.reason.rule_id).toBeTruthy();
 
   const own = run(permissionRuleSet, { kind: 'command', pattern: 'make deploy *', effect: 'ask', scope: 'project', scope_id: normal.id }, operator);
@@ -172,7 +171,7 @@ test('a question says which rule asked it and links to that rule only when Setti
 });
 
 test('the lead agent question on screen carries the reason it was asked', async () => {
-  const project = projectWith('normal');
+  const project = projectWith('auto');
   const place = { project, asked: false, signal: new AbortController().signal, conversationId: 'c-why' };
   await leadConsent(place, { command: 'task.delete', shown: '', about: '', lasting: true });
   const [ask] = openAsksOfConversation('c-why');

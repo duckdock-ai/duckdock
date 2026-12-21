@@ -31,10 +31,10 @@ export async function collectScreenshots(taskId: string, worktree: string) {
   }
 }
 
-export function browserServer(taskId: string, hosts: string[] | null, port: number) {
+export function browserServer(taskId: string, hosts: string[] | null, port: number, pagesOpen = false) {
   return {
     command: process.execPath,
     env: RUN_AS_BUN,
-    args: [join(packageFolder('@playwright/mcp'), 'cli.js'), '--headless', '--isolated', '--viewport-size', '1440x900', '--output-dir', artifactsDir(taskId), '--blocked-origins', blockedOrigins().join(';'), ...(hosts ? ['--allowed-origins', browserOrigins(hosts, port ? [port] : []).join(';')] : [])],
+    args: [join(packageFolder('@playwright/mcp'), 'cli.js'), '--headless', '--isolated', '--viewport-size', '1440x900', '--output-dir', artifactsDir(taskId), '--blocked-origins', blockedOrigins().join(';'), ...(hosts && !pagesOpen ? ['--allowed-origins', browserOrigins(hosts, port ? [port] : []).join(';')] : [])],
   };
 }

@@ -1,0 +1,135 @@
+import { afterAll, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import '../src/flows/dispatcher.js';
+import { emptyOutcome } from '../src/flows/runtools.js';
+import { guardOf, isolationFor, readsOnly, readsPages } from '../src/flows/agentLimits.js';
+import type { AgentRun } from '../src/flows/agentRun.js';
+import { run } from '../src/platform/command.js';
+import { NETWORK_ASK } from '../src/agents/adapters/types.js';
+import { permissionList, permissionPresets, permissionTemplateApply } from '../src/flows/permissionCommands.js';
+import { applyTemplate } from '../src/flows/permissionTemplates.js';
+import { browserServer } from '../src/flows/browser.js';
+import { createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
+import { runSpend } from '../src/agents/runSpend.js';
+import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
+
+const root = mkdtempSync(join(tmpdir(), 'duckdock-auto-'));
+const copy = join(root, 'copy');
+mkdirSync(copy);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const operator = { kind: 'operator' } as const;
+const stage: Stage = { id: 's1', name: 'Researcher', agent_id: '', kind: 'work' };
+
+function projectWith(template: PermissionTemplate) {
+  const project = createProject({ name: `P ${template}`, repo_path: copy, base_branch: 'main', slots: 1 });
+  updateProject(project.id, { isolation: 'on' });
+  applyTemplate(project.id, template, 'test');
+  return getProject(project.id) ?? project;
+}
+function runOf(task: Task, guardOnly = false): AgentRun {
+  const project = getProject(task.project_id);
+  if (!project) throw new Error('no project');
+  const at = { project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
+  return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0, guardOnly };
+}
+const taskIn = (template: PermissionTemplate, title = 'Research') => createTask({ project_id: projectWith(template).id, title });
+const call = (task: Task, tool: string, input: Record<string, unknown>) => guardOf(runOf(task))(tool, input, true);
+const bash = (task: Task, command: string) => call(task, 'Bash', { command });
+function boxOf(task: Task) {
+  const isolation = isolationFor(runOf(task), join(root, 'data'), []).isolation;
+  if (!isolation) throw new Error('an auto run must be isolated');
+  return isolation;
+}
+
+test('in auto a research run reads pages and searches the web without a question, and each one is written down with where it went', async () => {
+  const task = taskIn('auto');
+  expect(await call(task, 'WebFetch', { url: 'https://docs.example.com/api/retries?lang=en', prompt: 'Summarise' })).toMatchObject({ allow: true });
+  expect(await call(task, 'WebSearch', { query: 'idempotent payment retries' })).toMatchObject({ allow: true });
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  const unasked = run(permissionList, { project_id: task.project_id }, operator).unasked.filter((one) => one.task_id === task.id);
+  expect(unasked.map((one) => [one.kind, one.subject, one.seen])).toEqual(expect.arrayContaining([
+    ['page', 'docs.example.com', { url: 'https://docs.example.com/api/retries?lang=en' }],
+    ['search', 'idempotent payment retries', { query: 'idempotent payment retries' }],
+  ]));
+  expect(unasked.every((one) => one.status === 'unasked' && !!one.rule_id && !!one.reason.text)).toBe(true);
+});
+
+test('in auto the shell reaching a host that is not listed still asks', async () => {
+  const task = taskIn('auto');
+  expect(await call(task, NETWORK_ASK, { host: 'example.com', port: 443 })).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['host', 'example.com']]);
+});
+
+test('in auto a push is never let through', async () => {
+  expect(await bash(taskIn('auto'), 'git push origin HEAD')).toMatchObject({ allow: false });
+  expect(await bash(taskIn('auto'), 'git push --force origin main')).toMatchObject({ allow: false });
+});
+
+test('in auto the shell runs boxed: it writes only into its working copy and its own temporary folder, and the home folder stays closed', () => {
+  const scratch = join(root, 'data');
+  const isolation = boxOf(taskIn('auto'));
+  expect(isolation.write.every((place) => place === copy || place === scratch)).toBe(true);
+  expect(isolation.shut?.folders).toEqual(expect.arrayContaining([homedir()]));
+});
+
+test('in auto reading a secret or writing outside the working copy with the file tools is never let through', async () => {
+  const task = taskIn('auto');
+  const boxed = guardOf(runOf(task), boxOf(task));
+  expect(await boxed('Read', { file_path: join(homedir(), '.ssh', 'id_ed25519') }, true)).toMatchObject({ allow: false });
+  expect(await boxed('Write', { file_path: join(root, 'outside.md'), content: 'x' }, true)).toMatchObject({ allow: false });
+});
+
+test('in auto publishing still asks', async () => {
+  const task = taskIn('auto');
+  expect(await bash(task, 'npm publish')).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id)[0]?.subject).toBe('npm publish');
+});
+
+test('in ask a page of a site that is not listed asks, and nothing ran without asking', async () => {
+  const task = taskIn('ask');
+  expect(await call(task, 'WebFetch', { url: 'https://docs.example.com/x', prompt: 'Read' })).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['page', 'docs.example.com']]);
+  expect(run(permissionList, { project_id: task.project_id }, operator).unasked.filter((one) => one.task_id === task.id)).toEqual([]);
+});
+
+test('read only closes every change but keeps reading the web', async () => {
+  const task = taskIn('read');
+  expect(readsOnly(runOf(task))).toBe(true);
+  expect(await call(task, 'Write', { file_path: join(copy, 'notes.md'), content: 'x' })).toMatchObject({ allow: false });
+  expect(await call(task, 'WebFetch', { url: 'https://docs.example.com/x', prompt: 'Read' })).toMatchObject({ allow: true });
+  expect(readsOnly(runOf(taskIn('auto')))).toBe(false);
+});
+
+test('a task set to auto in an ask project reads pages without asking, and only that task', async () => {
+  const project = projectWith('ask');
+  const auto = createTask({ project_id: project.id, title: 'Auto one' });
+  const other = createTask({ project_id: project.id, title: 'Asks' });
+  run(permissionTemplateApply, { project_id: project.id, task_id: auto.id, template: 'auto' }, operator);
+  expect(run(permissionPresets, { project_id: project.id, task_id: auto.id }, operator)).toEqual({ project: 'ask', agent: '', task: 'auto' });
+  expect(await call(auto, 'WebFetch', { url: 'https://docs.example.com/x', prompt: 'Read' })).toMatchObject({ allow: true });
+  expect(await call(other, 'WebFetch', { url: 'https://docs.example.com/x', prompt: 'Read' })).toMatchObject({ allow: false });
+  expect(await bash(auto, 'git push origin HEAD')).toMatchObject({ allow: false });
+  run(permissionTemplateApply, { project_id: project.id, task_id: auto.id, template: '' }, operator);
+  expect(run(permissionPresets, { project_id: project.id, task_id: auto.id }, operator).task).toBe('');
+});
+
+test('in auto the browser and the page tool open a new site without asking, and the shell reaching the same site still asks', async () => {
+  const task = taskIn('auto');
+  expect(await call(task, 'mcp__playwright__browser_navigate', { url: 'https://new.example.org/docs' })).toMatchObject({ allow: true });
+  expect(await call(task, 'WebFetch', { url: 'https://new.example.org/docs', prompt: 'Read' })).toMatchObject({ allow: true });
+  expect(await call(task, NETWORK_ASK, { host: 'new.example.org', port: 443 })).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['host', 'new.example.org']]);
+  expect(browserServer(task.id, [], 0, readsPages(runOf(task))).args).not.toContain('--allowed-origins');
+  expect(browserServer(task.id, [], 0, readsPages(runOf(taskIn('ask')))).args).toContain('--allowed-origins');
+});
+
+test('in auto a run without a system sandbox reads a new page without asking, and its shell still asks about the same site', async () => {
+  const task = taskIn('auto');
+  const guard = guardOf(runOf(task, true));
+  expect(await guard('WebFetch', { url: 'https://unboxed.example.org/docs', prompt: 'Read' }, true)).toMatchObject({ allow: true });
+  expect(await guard('mcp__playwright__browser_navigate', { url: 'https://unboxed.example.org/' }, true)).toMatchObject({ allow: true });
+  expect(await guard(NETWORK_ASK, { host: 'unboxed.example.org', port: 443 }, true)).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id).map((one) => one.kind)).toEqual(['host']);
+});

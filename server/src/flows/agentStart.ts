@@ -43,7 +43,7 @@ import { noteNeeded } from './handoff.js';
 import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxedReads.js';
-import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, readsPages, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 const SANDBOX_NEED: RuntimeNeed[] = ['isolation'];
@@ -222,7 +222,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     sessionId,
     abort: run.state.abort,
     env,
-    tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port) } : {}) },
+    tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port, readsPages(run)) } : {}) },
     guard: guardOf(run, isolation, port),
     localPorts: runPorts(run, port),
     clock: { started: startedAt, limitMs: policyOf(stage).timeoutMs },

@@ -45,7 +45,7 @@ export function nodeCredentials(user: string, prefixes: string[] = SYSTEM_NODE_P
 }
 const READ_TOOLS: Record<string, string> = { Read: 'file_path', NotebookRead: 'notebook_path', Grep: 'path', Glob: 'path', LS: 'path' };
 
-const URL_TOOLS = new Set(['WebFetch', 'mcp__playwright__browser_navigate']);
+const PAGE_TOOLS = new Set(['WebFetch', 'mcp__playwright__browser_navigate']);
 const HTTP_DEFAULT_PORT = 80;
 const HTTPS_DEFAULT_PORT = 443;
 export const LOCAL_RULE = 'localhost';
@@ -90,10 +90,14 @@ function hostVerdict(host: string, at: Guarded): GuardVerdict {
   if (!at.hosts || hostAllowed(host, at.hosts)) return { allow: true };
   return { allow: false, reason: m().denyHost(host), host: name };
 }
+function pageVerdict(url: unknown, at: Guarded): GuardVerdict {
+  const verdict = hostVerdict(hostOfUrl(url), at);
+  return verdict.host && !isLocalName(hostParts(verdict.host).name) ? { allow: false, reason: m().denyPage(verdict.host), page: { host: verdict.host, url: String(url) } } : verdict;
+}
 function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
   if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch, search: String(input.query ?? '').trim() } : null;
   if (tool === NETWORK_ASK) return hostVerdict(hostAsked(input), at);
-  return URL_TOOLS.has(tool) ? hostVerdict(hostOfUrl(input.url), at) : null;
+  return PAGE_TOOLS.has(tool) ? pageVerdict(input.url, at) : null;
 }
 
 const originsOf = (hosts: string[]) => hosts.flatMap((h) => [`http://${h}`, `https://${h}`]);

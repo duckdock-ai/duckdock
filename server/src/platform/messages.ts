@@ -959,6 +959,7 @@ export interface Messages {
   returnedForRework: (comment: string) => string;
   pipelineMissing: string;
   agentMissing: string;
+  presetNeeded: string;
   startNotConnected: string;
   stageHasNoAgent: (stage: string) => string;
   noAgents: string;
@@ -1374,8 +1375,10 @@ export interface Messages {
   nothingToMerge: (into: string) => string;
   denyWebSearch: string;
   internetBrief: (hosts: string[]) => string;
+  pagesOpenBrief: string;
   denyOwnPort: (host: string) => string;
   denyHost: (host: string) => string;
+  denyPage: (host: string) => string;
   denySudo: string;
   denyRmRoot: string;
   denyPipeToShell: string;
@@ -1547,11 +1550,15 @@ export interface Messages {
   permissionRuleMissing: string;
   riskOpaque: string;
   riskStrictCommand: string;
+  riskReadOnlySet: string;
+  riskPageRead: string;
+  riskPageNotListed: string;
   riskHostNotListed: string;
   riskWebSearch: string;
   riskSessionAsks: string;
   ask: {
     asked: (subject: string) => string;
+    ranUnasked: (kind: string, what: string, set: string) => string;
     pending: (subjects: string[]) => string;
     held: (subjects: string[]) => string;
     allowed: (subject: string, how: string) => string;

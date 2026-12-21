@@ -18,6 +18,7 @@ import { formOf } from '../flows/StartFormEditor';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { discussTask, TaskMenu, type Act } from './taskActions';
 import { AutonomyField } from './AutonomyField';
+import { AccessField } from './AccessField';
 import { sendingAccept } from '../platform/held';
 import { tokensText, tokensDetail, tokensOf } from '../platform/PulseNote';
 import { TaskKnowledge } from './TaskKnowledge';
@@ -258,6 +259,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
     <dl className="props" {...fieldMark('props')}>
       {!isEpic(task) && <WorkProps task={task} project={project} state={state} act={act} />}
       <AutonomyField task={task} state={state} act={act} />
+      <AccessField task={task} act={act} />
       {schemaOf(project).map((p) => (
         <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.task.noValue} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
       ))}

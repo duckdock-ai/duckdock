@@ -12,7 +12,7 @@ import { overBudget } from '../projects/budget.js';
 import { connectionBudgetSpent } from '../agents/connections.js';
 import type { Failure } from '../agents/providers.shared.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
-import { openAsk, personKey } from './asks.js';
+import { noteUnasked, openAsk, personKey } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
 import { actionsOf, type Action } from './permissionActions.js';
 import type { RunOutcome } from './runtools.js';
@@ -36,7 +36,8 @@ export async function sandboxEnv(taskId: string, port: number): Promise<Record<s
 }
 
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;
-export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyReads(run.at.stage);
+const editsClosed = (run: AgentRun) => decide({ kind: 'edit', subject: '', where: { folder: run.worktree, boxed: true }, scoped: scopedOf(run) }).effect === 'deny';
+export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyReads(run.at.stage) || editsClosed(run);
 const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(stage.agent_id)?.internet === INTERNET_OFF;
 const localOnly = (run: AgentRun) => offline(run.at.stage);
 const guardOnly = (run: AgentRun): boolean => run.guardOnly === true;
@@ -67,21 +68,36 @@ const nobodyToAsk = (run: AgentRun): boolean => guardOnly(run) && unattended(run
 const unanswered = (subject: string): GuardVerdict => ({ allow: false, reason: m().unattendedRefused(subject) });
 const COMMAND_KIND = 'command';
 const shellReads = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && shellPieces(action.subject).every((piece) => wordsInside(piece.argv)));
+interface Reach { kind: string; subject: string; said: string; seen: Record<string, string> }
+function reachOf(refused: GuardVerdict): Reach {
+  if (refused.host) return { kind: 'host', subject: refused.host, said: m().hostAsked(refused.host), seen: { host: refused.host } };
+  if (refused.page) return { kind: 'page', subject: refused.page.host, said: m().hostAsked(refused.page.host), seen: { url: refused.page.url } };
+  const query = refused.search ?? '';
+  return { kind: 'search', subject: query, said: m().searchAsked(query), seen: { query } };
+}
+function ranUnasked(run: AgentRun, kind: string, subject: string, decision: Decision, seen: Record<string, unknown>): void {
+  if (decision.effect !== 'allow' || !decision.rule) return;
+  const key = `${kind} ${JSON.stringify(seen)}`;
+  if (run.outcome.unasked.includes(key)) return;
+  run.outcome.unasked.push(key);
+  noteUnasked({ kind, asker: 'task', subject, input: seen, risk: decision.rule.risk, place: run.worktree, project_id: run.at.project.id, task_id: run.task.id, run_id: run.state.runId, agent: run.at.stage.name, person: run.task.author || null, patterns: null }, decision.rule);
+}
 function askedReach(run: AgentRun, refused: GuardVerdict): GuardVerdict {
-  const [kind, subject, said] = refused.host ? ['host', refused.host, m().hostAsked(refused.host)] : ['search', refused.search ?? '', m().searchAsked(refused.search ?? '')];
+  const reach = reachOf(refused);
   if (!asksForHosts(run)) return refused;
-  const decision = decide({ kind, subject, where: whereOf(run), scoped: scopedOf(run) });
+  const decision = decide({ kind: reach.kind, subject: reach.subject, where: whereOf(run), scoped: scopedOf(run) });
   if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
-  if (decision.effect === 'allow') return { allow: true };
-  if (nobodyToAsk(run)) return unanswered(subject);
-  asked(run, kind, subject, decision);
-  return { allow: false, reason: said };
+  if (decision.effect === 'allow') { ranUnasked(run, reach.kind, reach.subject, decision, reach.seen); return { allow: true }; }
+  if (nobodyToAsk(run)) return unanswered(reach.subject);
+  asked(run, reach.kind, reach.subject, decision);
+  return { allow: false, reason: reach.said };
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
     const strict = guardOnly(run) && action.kind === COMMAND_KIND;
     if (strict && shellReads(run, action)) continue;
     const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
+    ranUnasked(run, action.kind, action.subject, decision, { tool });
     if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
     if (decision.effect === 'ask') {
       if (nobodyToAsk(run)) return unanswered(action.subject);
@@ -101,9 +117,11 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
   return effort ? { effort } : {};
 }
 export const tempBrief = (boxed: boolean): string => (boxed ? m().tempBrief : '');
+const ANY_SITE = 'any.site';
+export const readsPages = (run: AgentRun) => !localOnly(run) && decide({ kind: 'page', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
-  return [tempBrief(runIsolated(run)), guardOnly(run) ? m().unsandboxedBrief : '', reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [tempBrief(runIsolated(run)), guardOnly(run) ? m().unsandboxedBrief : '', reach ? m().internetBrief(reach) : '', reach && readsPages(run) ? m().pagesOpenBrief : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
@@ -167,7 +185,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
     const own = (counted ? subagents(tool) : null) ?? guard(at, tool, toolInput);
-    if (own.host || own.search !== undefined) return told(tool, askedReach(run, own));
+    if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own));
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
     const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id });
