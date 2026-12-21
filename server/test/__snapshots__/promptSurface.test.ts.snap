@@ -1638,14 +1638,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "title": {
-          "description": "The change in one line, as a person reads it in the inbox",
+          "description": "The change in one line of plain words, as a person reads it in the inbox: say what the person gets ("make a task in another project when I ask for it"), never a tool, command, field or mode id",
           "maxLength": 160,
           "minLength": 1,
           "type": "string",
         },
         "why": {
           "default": "",
-          "description": "Why this change, tied to the evidence",
+          "description": "Why this change, tied to the evidence, in the same plain words; ids belong in change",
           "maxLength": 2000,
           "type": "string",
         },

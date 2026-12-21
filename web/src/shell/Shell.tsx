@@ -58,7 +58,7 @@ const waitingIn = (state: State, project: string) => countIn(state, project, 're
 const PATH_TAIL = 2;
 const shortPath = (path: string) => { const parts = path.split(/[\\/]/).filter(Boolean); return parts.length > PATH_TAIL ? `…/${parts.slice(-PATH_TAIL).join('/')}` : path; };
 
-export function ProjectSwitch({ state, project, onSelect, onAdd }: { state: State; project: Project; onSelect: (id: string) => void; onAdd: () => void }) {
+export function ProjectSwitch({ state, project, onSelect, onAdd, wide = false }: { state: State; project: Project; onSelect: (id: string) => void; onAdd: () => void; wide?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const elsewhere = state.projects.filter((p) => p.id !== project.id).reduce((sum, p) => sum + waitingIn(state, p.id), 0);
@@ -86,10 +86,12 @@ export function ProjectSwitch({ state, project, onSelect, onAdd }: { state: Stat
     </div>
   );
   return (
-    <Popover content={list} isOpen={open} onOpenChange={setOpen} placement="end" alignment="start">
-      <button type="button" className="project-switch" aria-label={t.app.project(project.name)}>
+    <Popover content={list} isOpen={open} onOpenChange={setOpen} placement={wide ? 'below' : 'end'} alignment="start">
+      <button type="button" className={wide ? 'sidebar-project' : 'project-switch'} aria-label={t.app.project(project.name)}>
         <ProjectGlyph project={project} />
-        {elsewhere > 0 && <span className="bell-count">{elsewhere}</span>}
+        {wide && <span className="sidebar-project-name">{project.name}</span>}
+        {wide && <NavIcon name="down" />}
+        {!wide && elsewhere > 0 && <span className="bell-count">{elsewhere}</span>}
       </button>
     </Popover>
   );
