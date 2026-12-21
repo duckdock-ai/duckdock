@@ -158,6 +158,18 @@ test('in auto the private network stays closed to pages: this machine on an unli
   expect(await reach('public.example.org:443')).toMatchObject({ allow: true });
 });
 
+test('a page whose name resolves into the private network is judged by the address it reaches: auto refuses it, ask asks about the address', async () => {
+  const auto = taskIn('auto');
+  const page = { url: `http://admin.localhost:${UNLISTED_PORT}/admin`, prompt: 'Read' };
+  expect(await call(auto, 'WebFetch', page)).toMatchObject({ allow: false });
+  expect(await guardOf(runOf(auto, true))('WebFetch', page, true)).toMatchObject({ allow: false });
+  expect(openAsksOfTask(auto.id)).toEqual([]);
+  const asking = taskIn('ask');
+  createPermissionRule({ kind: 'page', pattern: '*', match: '', effect: 'allow', place: 'any', scope: 'project', scope_id: asking.project_id, origin: 'set', template: '', category: '', risk: '', remember: 1, once: 0, note: '', by: 'test', ask_id: null });
+  expect(await call(asking, 'WebFetch', page)).toMatchObject({ allow: false });
+  expect(openAsksOfTask(asking.id).map((one) => [one.kind, one.subject])).toEqual([['host', `localhost:${UNLISTED_PORT}`]]);
+});
+
 test('where pages read freely but the shell asks about an address, the task says it came from the shell and that pages do not ask', async () => {
   const task = taskIn('ask');
   createPermissionRule({ kind: 'page', pattern: '*', match: '', effect: 'allow', place: 'any', scope: 'project', scope_id: task.project_id, origin: 'set', template: '', category: '', risk: '', remember: 1, once: 0, note: '', by: 'test', ask_id: null });
