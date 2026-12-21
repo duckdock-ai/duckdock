@@ -89,7 +89,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
     anyway: () => { if (card.current) card.current.open = true; setReasoning(true); },
   };
   const replyLabel = (actions.accept && task.return_label) || words.reply;
-  const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />;
+  const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : kind === 'stopped' ? t.task.continueWork : t.dispatch.runAgain} onClick={again} />;
 
   return (
     <details ref={card} className={`ask-card ${kind}${isOpen ? ' open' : ''}`} open={startsOpen} {...taskMark(task.id)}>

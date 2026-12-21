@@ -102,7 +102,7 @@ export function StoppedBar({ task, events, busy, act }: BarProps & { events: Tas
       </div>
       <div className="decision-actions">
         <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />
-        <Button size="sm" variant="primary" label={unstarted ? t.mine.startNow : byDock ? t.moves.runAgain : t.task.continueWork} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
+        <Button size="sm" variant="primary" label={unstarted ? t.mine.startNow : t.task.continueWork} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
       </div>
     </div>
   );

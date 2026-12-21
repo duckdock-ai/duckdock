@@ -976,7 +976,7 @@ const en: Dict = {
     turnsTitle: 'The agent used all its turns', runAgain: 'Run again', raiseLimit: 'Raise the turn limit', toBacklog: 'Move to backlog',
     heldTitle: 'DuckDock cannot go on without you', accessTitle: 'The agent asks for access',
     returnLabel: 'Return',
-    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', notStartedTitle: (time) => `Did not start · ${time}`, notStartedHow: 'Fix the cause and start it again, or park the task in the backlog.', stoppedHow: 'Run it again and the agent goes on from the same point, or park the task in the backlog.',
+    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', notStartedTitle: (time) => `Did not start · ${time}`, notStartedHow: 'Fix the cause and start it again, or park the task in the backlog.', stoppedHow: 'Continue and the agent goes on from the same point, or park the task in the backlog.',
     reopenText: 'The task is done. Re-open it? Your message starts the agent on it again.', reopen: 'Re-open and send',
   },
   board: {
