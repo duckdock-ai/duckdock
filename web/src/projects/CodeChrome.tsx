@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
 import { useT } from '../platform/i18n';
+import { sizeText } from '../platform/units';
 import { NavIcon, type IconName } from '../platform/icons';
 
 const CODE_FILES = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'go', 'rs', 'rb', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'cs', 'php', 'sh', 'css', 'scss', 'html', 'vue', 'svelte', 'sql', 'lua', 'zig']);
@@ -13,12 +14,10 @@ const LANGUAGES: Record<string, string> = {
   java: 'Java', kt: 'Kotlin', swift: 'Swift', c: 'C', h: 'C', cpp: 'C++', cs: 'C#', php: 'PHP', sh: 'Shell', css: 'CSS', scss: 'SCSS', html: 'HTML', vue: 'Vue',
   svelte: 'Svelte', sql: 'SQL', lua: 'Lua', zig: 'Zig', json: 'JSON', yaml: 'YAML', yml: 'YAML', toml: 'TOML', xml: 'XML', md: 'Markdown', mdx: 'MDX', txt: 'Text',
 };
-const KIB = 1024;
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const extensionOf = (path: string) => { const name = nameOf(path); const dot = name.lastIndexOf('.'); return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''; };
 export const languageOf = (path: string): string => LANGUAGES[extensionOf(path)] ?? '';
-export const sizeText = (bytes: number) => (bytes < KIB ? `${bytes} B` : bytes < KIB * KIB ? `${(bytes / KIB).toFixed(1)} KB` : `${(bytes / KIB / KIB).toFixed(1)} MB`);
 
 function glyphOf(path: string): IconName {
   const extension = extensionOf(path);
@@ -97,7 +96,7 @@ export function StatusBar({ path, lines, size }: StatusProps) {
     <footer className="code-status">
       <span className="code-status-fill" />
       {path && lines !== undefined && <span className="code-status-item">{t.code.linesCount(lines)}</span>}
-      {path && size !== undefined && <span className="code-status-item">{sizeText(size)}</span>}
+      {path && size !== undefined && <span className="code-status-item">{sizeText(t.common.sizes, size)}</span>}
       {path && languageOf(path) && <span className="code-status-item">{languageOf(path)}</span>}
       <span className="code-status-item">{t.code.readOnly}</span>
     </footer>

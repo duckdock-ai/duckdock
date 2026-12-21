@@ -290,7 +290,7 @@ function usePerson(session: Session | null, where: { project_id: string; view: s
   return { me: session?.person?.id ?? null, signedIn: session?.signed_in === true, waitingPeople };
 }
 
-const railWaits = (project: Project | undefined, tasks: Task[], me: string | null, notify: Notify) => (project ? <RailWaits tasks={tasks} me={me} projectId={project.id} notify={notify} /> : null);
+const railWaits = (project: Project | undefined, tasks: Task[], me: string | null) => (project ? <RailWaits tasks={tasks} me={me} projectId={project.id} /> : null);
 const NO_ACTIONS: TaskAction[] = [];
 const REPORT_NOTICES: string[] = ['budget', 'digest'];
 const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIONS;
@@ -312,7 +312,7 @@ interface NavigationProps {
 }
 function Navigation({ state, project, tasks, view, me, session, layout, notices, waitingPeople, expanded, chatOn, notify, act }: NavigationProps) {
   const onView = (id: View) => (id === 'customize' ? act.openSettings('services') : act.setView(id));
-  const waits = railWaits(project, tasks, me, notify);
+  const waits = railWaits(project, tasks, me);
   const activity = project ? <WhereAgentsRun state={state} activity={<Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => act.go({ view: 'board', task: id })} onCommands={() => act.openSettings('project')} notify={notify} />} /> : null;
   const sidebar = (bottom: ReactNode) => project && (
     <Sidebar
@@ -379,14 +379,14 @@ export function App() {
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onCreated={(id) => void openMade(id)} onLeave={intro.leave} notify={notify} />;
-  const acrossShown = unlessSidebar(sidebarOpen, <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} notify={notify} />);
+  const acrossShown = unlessSidebar(sidebarOpen, <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />);
 
   return (
     <I18nProvider>
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
       <ProjectsProvider value={state.projects}>
-      <LiveRefsProvider project={project} tasks={tasks}>
+      <LiveRefsProvider project={project} tasks={tasks} notify={notify}>
       <ConfirmHost />
       <div className="app">
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}

@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
   the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
   runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
+- **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
+  named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
+  hook stops the prompt, the session's end hook now runs too.
 - **Pages cannot reach the private network through a public-looking name.** Under Auto, a page whose name resolves
   into the private network or to this machine (`10.0.0.5.nip.io`, `admin.localhost`) was opened, including by
   Claude Code's own WebFetch. The address a page name resolves to is now judged like a host: Auto refuses it, Ask

@@ -10,7 +10,7 @@ export function StartAtLoginSettings({ notify }: { notify: (m: string) => void }
   const t = useT();
   const [state, setState] = useState<StartAtLoginState | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { command<StartAtLoginState>('startAtLogin.get').then(setState).catch(() => setState(null)); }, []);
+  useEffect(() => { command<StartAtLoginState>('startAtLogin.get').then(setState).catch((e: Error) => notify(e.message)); }, [notify]);
   if (!state?.available) return null;
   const change = (enabled: boolean) => {
     setSaving(true);

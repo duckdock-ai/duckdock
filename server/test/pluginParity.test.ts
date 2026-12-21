@@ -99,3 +99,35 @@ test('on DuckDock\'s own runtime the hooks fire, the plugin agent is callable an
   expect(heard).toContain('"hook_event_name":"PostToolUse","tool_name":"Bash"');
   expect(heard).toContain('stop');
 });
+
+function pluginWith(name: string, extra: Record<string, string>): string {
+  const root = folder(`duckdock-parity-${name}-`);
+  for (const [path, text] of Object.entries({ '.claude-plugin/plugin.json': JSON.stringify({ name }), ...extra })) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
+  return root;
+}
+async function startOn(root: string, prompt: string, turns: Parameters<typeof scriptedModel>[0]): Promise<{ events: AgentEvent[]; asked: string[] }> {
+  const model = scriptedModel(turns);
+  const connection = createConnection({ name: 'Parity', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm' });
+  const spec: RunSpec = { cwd: work, prompt, systemPrompt: '', model: 'm', maxTurns: 10, sessionId: null, abort: new AbortController(), env: { PATH: process.env.PATH ?? '' }, tools: {}, guard: () => ({ allow: true }), connectionId: connection.id, pluginParts: runPartsOf(root, data, {}) };
+  const events: AgentEvent[] = [];
+  try { for await (const ev of duckdock.start(spec)) events.push(ev); } finally { model.stop(); deleteConnection(connection.id); }
+  return { events, asked: model.requests.map((one) => JSON.stringify(one.body)) };
+}
+
+test('a skill argument named with characters a pattern would read fills in as plain text', async () => {
+  const root = pluginWith('odd', { 'skills/s/SKILL.md': '---\nname: s\ndescription: x\narguments: ["file(", "b"]\n---\nUse $file( and $b' });
+  const { events, asked } = await startOn(root, '/odd:s one two', [{ text: 'Done.' }]);
+  expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
+  expect(asked[0]).toContain('Use one and two');
+});
+
+test('a prompt a plugin hook stops still ends the session: SessionEnd fires', async () => {
+  const ended = join(folder('duckdock-parity-ended-'), 'ended.log');
+  const root = pluginWith('stopper', { 'hooks/hooks.json': JSON.stringify({ hooks: {
+    UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo not this prompt >&2; exit 2' }] }],
+    SessionEnd: [{ hooks: [{ type: 'command', command: `echo ended >> ${ended}` }] }],
+  } }) });
+  const { events } = await startOn(root, 'Do the work', [{ text: 'Done.' }]);
+  expect(events.at(-1)).toMatchObject({ type: 'finished', ok: false });
+  expect(existsSync(ended) ? readFileSync(ended, 'utf8') : '').toContain('ended');
+});

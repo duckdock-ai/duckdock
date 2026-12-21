@@ -7,6 +7,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { AccountCard, useAccounts } from './Accounts';
 import { api, type ServiceConnection } from '../platform/api';
 import { useT } from '../platform/i18n';
+import type { Archive } from './archive';
 import type { PickedRepo } from './projectStart';
 
 interface Folder { path: string; parent: string | null; repo: boolean; native: boolean; places: { name: string; path: string }[]; dirs: { name: string; path: string; repo: boolean }[] }
@@ -14,10 +15,9 @@ const FOLDER_SIGN = 'M1.5 4.5a1 1 0 0 1 1-1h3.2l1.4 1.6h6.4a1 1 0 0 1 1 1v6.4a1 
 interface Github { installed: boolean; signedIn: boolean; user: string; repos: { name: string; description: string; private: boolean; updated: string }[] }
 interface Option { value: string; label: string }
 
-export interface Archive { format: string; project: { name: string; remote: string }; memory: unknown[]; tasks: unknown[]; pipelines: unknown[]; agents: unknown[]; chat: unknown[] }
 export type HostsView = (target: { path?: string; url?: string }, onConnection: (id: string | null) => void) => ReactNode;
 export const GITHUB_SITE = 'https://github.com';
-const count = (a: Archive, p: Part) => ({ knowledge: a.memory.length, tasks: a.tasks.length, pipelines: a.pipelines.length, chat: a.chat?.length ?? 0 })[p];
+const count = (a: Archive, p: Part) => ({ knowledge: a.memory.length, tasks: a.tasks.length, pipelines: a.pipelines.length, chat: a.chat.length })[p];
 
 export function useFolderReach(onError: (m: string) => void) {
   const [folder, setFolder] = useState<Folder | null>(null);

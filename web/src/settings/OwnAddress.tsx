@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Text } from '@astryxdesign/core/Text';
@@ -82,12 +82,17 @@ export function OwnAddressDialog({ start, onClose, notify }: { start: string; on
   const [picked, setPicked] = useState<string[]>([]);
   const [checking, setChecking] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  const asked = useRef(0);
   const reachable = found?.found ? found : null;
+  const edited = () => { asked.current += 1; setFound(null); setFinding(false); };
   const find = () => {
+    asked.current += 1;
+    const ask = asked.current;
+    const current = () => ask === asked.current;
     setFinding(true);
     findAt(address.trim(), secret.trim())
-      .then((answer) => { setFound(answer); if (answer.found) { setPicked(answer.models.slice(0, 1)); setName((was) => was || nameFor(t, answer, answer.base_url)); } })
-      .catch((e: Error) => notify(e.message)).finally(() => setFinding(false));
+      .then((answer) => { if (!current()) return; setFound(answer); if (answer.found) { setPicked(answer.models.slice(0, 1)); setName((was) => was || nameFor(t, answer, answer.base_url)); } })
+      .catch((e: Error) => { if (current()) notify(e.message); }).finally(() => { if (current()) setFinding(false); });
   };
   const connect = () => {
     if (!reachable) return;
@@ -100,8 +105,8 @@ export function OwnAddressDialog({ start, onClose, notify }: { start: string; on
       <div className="form-body">
         {done ? <CheckResult done={done} models={picked.join(', ')} notify={notify} onClose={onClose} onChecked={setDone} /> : (
           <>
-            <span className="row own-address"><span className="grow"><TextInput label={t.models.address} value={address} onChange={(next) => { setAddress(next); setFound(null); }} placeholder="http://localhost:8000" /></span><Button label={words.find} isLoading={finding} isDisabled={finding || !address.trim()} onClick={find} /></span>
-            <TextInput label={words.key} description={t.models.keyOptional} type="password" value={secret} onChange={setSecret} placeholder={words.keyPlaceholder} />
+            <span className="row own-address"><span className="grow"><TextInput label={t.models.address} value={address} onChange={(next) => { setAddress(next); edited(); }} placeholder="http://localhost:8000" /></span><Button label={words.find} isLoading={finding} isDisabled={finding || !address.trim()} onClick={find} /></span>
+            <TextInput label={words.key} description={t.models.keyOptional} type="password" value={secret} onChange={(next) => { setSecret(next); edited(); }} placeholder={words.keyPlaceholder} />
             <FoundLine found={found} missing={found && !found.found ? found.reason : null} />
             {reachable && <ModelPicks models={reachable.models} embedding={reachable.embedding} picked={picked} onPick={setPicked} />}
             {reachable && <TextInput label={t.models.nameLabel} description={t.models.nameHint} value={name} onChange={setName} />}
@@ -117,14 +122,14 @@ export function OwnAddressDialog({ start, onClose, notify }: { start: string; on
   );
 }
 
-function FoundServer({ offered, onConnect }: { offered: Offered; onConnect: () => void }) {
+function FoundServer({ offered, onConnect, notify }: { offered: Offered; onConnect: () => void; notify: Notify }) {
   const t = useT();
   const [found, setFound] = useState<Found | null>(null);
   useEffect(() => {
     let alive = true;
-    if (offered.baseUrl) findAt(offered.baseUrl).then((answer) => { if (alive) setFound(answer); }).catch(() => undefined);
+    if (offered.baseUrl) findAt(offered.baseUrl).then((answer) => { if (alive) setFound(answer); }).catch((e: Error) => { if (alive) notify(e.message); });
     return () => { alive = false; };
-  }, [offered.baseUrl]);
+  }, [offered.baseUrl, notify]);
   const line = found?.found ? t.models.own.foundLine(hostOf(found.base_url), found.models.length, found.models.join(', ')) : t.models.serverFound;
   return (
     <section className="model-row local-model" aria-label={offered.name}>
@@ -143,7 +148,7 @@ export function FoundServers({ connections, notify }: { connections: Connection[
   const waiting = (offered ?? []).filter((p) => p.onThisMachine && p.found && p.baseUrl && !connections.some((c) => c.provider === p.id));
   return (
     <>
-      {waiting.map((p) => <FoundServer key={p.id} offered={p} onConnect={() => setOpen(p.baseUrl ?? '')} />)}
+      {waiting.map((p) => <FoundServer key={p.id} offered={p} onConnect={() => setOpen(p.baseUrl ?? '')} notify={notify} />)}
       {open !== null && <OwnAddressDialog start={open} onClose={() => setOpen(null)} notify={notify} />}
     </>
   );

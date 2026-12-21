@@ -294,8 +294,8 @@ button.link:hover { text-decoration: underline; }
 .proposal-items { display: flex; flex-direction: column; gap: var(--spacing-2); margin: 0; padding: 0; list-style: none; }
 .proposal-items li { display: flex; flex-direction: column; gap: 2px; padding-inline-start: var(--spacing-2); border-inline-start: 2px solid var(--color-border); }
 .proposal-items li.refused { border-inline-start-color: var(--color-border-error); }
-.proposal-title > input { flex: none; margin: 3px 0 0; accent-color: var(--color-accent); }
-.proposal-items li.left-out > :not(.proposal-title), .proposal-items li.left-out .proposal-title > :not(input) { opacity: 0.55; }
+.proposal-title > .astryx-checkbox-input { flex: none; }
+.proposal-items li.left-out > :not(.proposal-title), .proposal-items li.left-out .proposal-title > :not(.astryx-checkbox-input) { opacity: 0.55; }
 .proposal-refused { color: var(--color-text-error); font-size: 13px; overflow-wrap: anywhere; }
 .proposal-foot { display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
 .mode-switch { display: inline-flex; }
