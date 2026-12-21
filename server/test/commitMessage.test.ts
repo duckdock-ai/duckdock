@@ -22,7 +22,7 @@ test('a written commit message is kept only when it passes the commit message ch
 test('the commit messages role runs on the knowledge terms model, and without a model a commit takes the task title', async () => {
   await git(repo, 'init', '--quiet', '-b', 'main');
   writeFileSync(join(repo, 'a.txt'), 'one');
-  await run(configSet, { key: 'knowledge_terms_model', value: '' }, { kind: 'operator' });
+  await run(configSet, { key: 'service_terms_model', value: '' }, { kind: 'operator' });
   expect(serviceRun('commits').model).toBe('');
   let seen = '';
   const writer = stepCommitWriter({ projectId: 'p', taskId: 't', title: 'Make the board faster', step: 'Coder', summary: 'Cached the lanes.' });
