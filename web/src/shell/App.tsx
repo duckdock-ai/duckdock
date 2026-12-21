@@ -48,14 +48,13 @@ import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, s
 import { Board } from '../tasks/Board';
 import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
-import { SNOOZES_CHANGED, useAwakeTasks } from '../platform/snoozes';
+import { SNOOZES_CHANGED } from '../platform/snoozes';
 import { LiveRefsProvider } from '../chat/LiveRefs';
 import { viewLabels } from '../platform/viewLabels';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine } from './Mine';
-import { waitingOnMe } from '../../../server/src/notify/projectState.shared';
-import { WaitingForYou } from './WaitingForYou';
+import { RailWaits, WaitingForYou } from './WaitingForYou';
 import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
@@ -290,6 +289,7 @@ function usePerson(session: Session | null, where: { project_id: string; view: s
   return { me: session?.person?.id ?? null, signedIn: session?.signed_in === true, waitingPeople };
 }
 
+const railWaits = (project: Project | undefined, tasks: Task[], me: string | null, notify: Notify) => (project ? <RailWaits tasks={tasks} me={me} projectId={project.id} notify={notify} /> : null);
 const NO_ACTIONS: TaskAction[] = [];
 const REPORT_NOTICES: string[] = ['budget', 'digest'];
 const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIONS;
@@ -312,7 +312,6 @@ export function App() {
   useServerTheme(state);
   const t = currentDict();
   const { project, tasks } = useProject(state, route, go);
-  const awake = useAwakeTasks(tasks);
   const setModal = (next: Modal) => go({ modal: next });
   const { layout, setLayout, withPanel } = usePanelLayout(openTask);
   const setView = (next: View) => { withPanel(); go({ view: next, task: null }); };
@@ -349,12 +348,13 @@ export function App() {
 
         <div className="frame">
         {!intro.open && <Rail
-          state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(awake, me) }} layout={side} onLayout={setLayout}
+          state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length }} layout={side} onLayout={setLayout}
           notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={openSettings}
           onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))}
+          waits={railWaits(project, tasks, me, notify)}
         />}
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} />} across={chatOnly ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} notify={notify} />} across={chatOnly ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
           <Panel across={across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
@@ -410,13 +410,13 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
 
 type RailCounts = Partial<Record<PanelView, number>>;
 
-function RailButton({ item, plugins, view, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
+function RailButton({ item, plugins, view, counts, waits, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; counts: RailCounts; waits: ReactNode; labels: Record<PanelView, string>; onView: (view: View) => void }) {
   const t = useT();
   const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
   if (built) {
     return (
       <button className={view === built ? 'active' : ''} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} data-keys={goSaid(t, built)} onClick={() => onView(built)}>
-        <NavIcon name={built} />{!!counts[built] && <span className="bell-count">{counts[built]}</span>}
+        <NavIcon name={built} />{built === 'mine' ? waits : !!counts[built] && <span className="bell-count">{counts[built]}</span>}
       </button>
     );
   }
@@ -469,10 +469,10 @@ function RailMore({ items, plugins, view, labels, onView }: { items: NavItem[]; 
 interface RailProps {
   state: State; project: Project | undefined; view: View; counts: RailCounts;
    layout: Layout | null; onLayout: (next: Layout) => void;
-  notices: Notice[]; waitingPeople: number;
+  notices: Notice[]; waitingPeople: number; waits: ReactNode;
   onView: (view: View) => void; onSettings: (section: Place) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
 }
-function Rail({ state, project, view, counts, layout, onLayout, notices, waitingPeople, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
+function Rail({ state, project, view, counts, layout, onLayout, notices, waitingPeople, waits, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
   const t = useT();
   const labels = viewLabels(t);
   const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
@@ -482,7 +482,7 @@ function Rail({ state, project, view, counts, layout, onLayout, notices, waiting
   return (
     <nav className="rail" aria-label={t.app.navAria}>
       {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
-      {groups.first.map((item) => <Fragment key={item.view}>{item.view === RAIL_BREAK && <span className="rail-rule" aria-hidden="true" />}<RailButton item={item} plugins={state.plugins ?? []} view={view} counts={counts} labels={labels} onView={onView} /></Fragment>)}
+      {groups.first.map((item) => <Fragment key={item.view}>{item.view === RAIL_BREAK && <span className="rail-rule" aria-hidden="true" />}<RailButton item={item} plugins={state.plugins ?? []} view={view} counts={counts} waits={waits} labels={labels} onView={onView} /></Fragment>)}
       <RailMore items={groups.more} plugins={state.plugins ?? []} view={view} labels={labels} onView={onView} />
       <PluginSlot name="rail" />
       <span className="spacer" />

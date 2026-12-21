@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { PermissionRule } from '../db.js';
+import type { Ask, AskChoice, PermissionRule } from '../db.js';
+import type { Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { commandAllowedBy, commandPatterns, commandTouchedBy, pathPatternMatches, toolPatternMatches, type CommandMatcher } from './commandPatterns.js';
@@ -16,6 +17,7 @@ export interface AskKind {
   patternsOf: (subject: string) => string[] | null;
   unmatched: 'allow' | 'ask';
   unmatchedRisk?: () => string;
+  answered?: (ask: Ask, choice: AskChoice, actor: Actor) => void;
 }
 
 export const ANY = '*';

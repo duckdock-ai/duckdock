@@ -207,6 +207,15 @@ export interface Messages {
   laterAgain: (text: string) => string;
   onlyPersonDeletes: string;
   onlyPersonRepoSettings: string;
+  onlyPersonUnsandboxedReads: string;
+  unsandboxedAsk: string;
+  unsandboxedRisk: string;
+  unsandboxedAllowed: (project: string) => string;
+  unsandboxedStarted: string;
+  unsandboxedBrief: string;
+  unsandboxedRuntime: (runtime: string) => string;
+  unsandboxedUnattended: string;
+  unattendedRefused: (subject: string) => string;
   needSignIn: string;
   needLocalKey: string;
   notMachineKey: string;

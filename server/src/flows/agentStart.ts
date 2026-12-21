@@ -19,7 +19,7 @@ import { rulePages, standardsBrief, type StepContract, type ToolContext } from '
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { repoSettingsNow } from './repoSettings.js';
-import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec } from '../agents/adapters/types.js';
+import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec, type RuntimeNeed } from '../agents/adapters/types.js';
 import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
 import { BRIEF_EVENT, briefDetail } from './stepBrief.shared.js';
@@ -42,8 +42,11 @@ import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.j
 import { noteNeeded } from './handoff.js';
 import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
-import { afterOf, browses, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { guardInsteadOfSandbox } from './unsandboxedReads.js';
+import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
+
+const SANDBOX_NEED: RuntimeNeed[] = ['isolation'];
 
 async function performerOf(run: AgentRun) {
   const { task, at: { stage }, state } = run;
@@ -55,6 +58,7 @@ async function performerOf(run: AgentRun) {
   const runtime = runtimes[runtimeId];
   if (!runtime) throw new Error(m().unknownRuntime(runtimeId));
   const place = placeFor(task, stage, agent, run.at.project);
+  if (mayGuardInsteadOfSandbox(run) && placeRefusal(place, SANDBOX_NEED) !== null) guardInsteadOfSandbox(run, runtime);
   const refused = contractRefusal(runtime, runtimeNeeds(place, needsOf(run))) ?? placeRefusal(place, needsOf(run)) ?? await runtime.refusal?.(connection.id, model);
   if (refused) throw new Error(refused);
   run.place = await openPlace(place);
@@ -148,7 +152,7 @@ async function placedRun(run: AgentRun, performer: { runtime: AgentRuntime; conn
   } catch (e) { entered.close(); throw e; }
 }
 
-const runtimeIsolation = (placed: PlacedRun, isolation: Isolation | undefined): { isolation?: Isolation } => (isolation && !placed.entered.at.confines ? { isolation } : {});
+const runtimeIsolation = (run: AgentRun, placed: PlacedRun, isolation: Isolation | undefined): { isolation?: Isolation } => (isolation && !placed.entered.at.confines && !run.guardOnly ? { isolation } : {});
 
 function keepBrief(run: AgentRun, sessionId: string | null, agentName: string, sent: { message: string; context: string }) {
   if (sessionId) return;
@@ -228,11 +232,11 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     repoSettings,
     ...extensionRunParts(project.id),
     ...limits,
-    ...runtimeIsolation(placed, isolation),
+    ...runtimeIsolation(run, placed, isolation),
   };
   hostCheck.now = async (host) => spec.guard(NETWORK_ASK, { host }, false);
   setRunPrompt(runId, promptOfRun(spec, ctx));
   keepBrief(run, sessionId, agent.name, { message: prompt, context: brief });
-  ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, ...runtimeIsolation(placed, isolation), env: { ...sandbox, ...placed.entered.env }, ports: runPorts(run, port), cwd: worktree, at: placed.entered.at });
+  ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, ...runtimeIsolation(run, placed, isolation), env: { ...sandbox, ...placed.entered.env }, ports: runPorts(run, port), cwd: worktree, at: placed.entered.at });
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

@@ -16,8 +16,10 @@ review, Pull requests, Examples and Customize sit in <Label>More sections</Label
 its keys: <kbd>G</kbd> then a letter opens a screen (<kbd>G</kbd> <kbd>F</kbd> For me, <kbd>G</kbd> <kbd>B</kbd> the
 board, <kbd>G</kbd> <kbd>,</kbd> Settings). <kbd>?</kbd> lists them all.
 
-Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat, which counts the
-same and is hidden when nothing waits. The same cards also sit at the end of each task's thread, on its
+Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat. The page heading,
+that line and the number on the rail count the same: every task, question, pull request, knowledge page, problem
+report and harness proposal on the page. The line is hidden when nothing waits; a section with nothing in it is
+not shown. The same cards also sit at the end of each task's thread, on its
 <Label>Chat and events</Label> tab. From top to bottom:
 
 1. **<Label>Waiting for you</Label>.** One card per task that needs you, with the answer inside the card:
@@ -41,7 +43,8 @@ same and is hidden when nothing waits. The same cards also sit at the end of eac
    environment while they went on working, one group per task and one for the environment of the project; the
    same report is counted in one line. <Label>Dealt with</Label> closes a group. See
    [Reporting a broken task or environment](../concepts/agents-and-connections.md#reporting-a-broken-task-or-environment).
-4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools. See
+4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools, each folded to
+   its title, the first line of why and <Label>Accept</Label>; the rest opens on a click. See
    [Improving the harness](./improvements.md).
 5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
 

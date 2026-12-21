@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { Text } from '@astryxdesign/core/Text';
@@ -16,6 +16,27 @@ const ANSWER_ROWS = 2;
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, '')}.`;
 
 interface BarProps { task: Task; busy: boolean; act: Act }
+
+function FoldedLine({ text }: { text: string }) {
+  const t = useT();
+  const line = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return undefined;
+    const measure = () => setCut(el.scrollWidth > el.clientWidth);
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [text]);
+  return (
+    <span className={`folded-line${open ? ' open' : ''}`}>
+      <span className="folded-line-text" ref={line}><Text type="supporting" color="secondary">{text}</Text></span>
+      {(cut || open) && <button type="button" className="link folded-line-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.moves.less : t.moves.more}</button>}
+    </span>
+  );
+}
 
 export function QuestionBar({ task, busy, act }: BarProps) {
   const t = useT();
@@ -77,7 +98,7 @@ export function StoppedBar({ task, events, busy, act }: BarProps & { events: Tas
     <div className="review-bar wait-bar stopped-bar" role="status">
       <div className="review-bar-text">
         <Text weight="medium">{title}</Text>
-        <Text type="supporting" color="secondary">{why ? `${sentence(why)} ${how}` : how}</Text>
+        <FoldedLine text={why ? `${sentence(why)} ${how}` : how} />
       </div>
       <div className="decision-actions">
         <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />

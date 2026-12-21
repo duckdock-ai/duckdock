@@ -379,6 +379,7 @@ export interface Dict {
     running: (n: number) => string;
     waiting: (n: number) => string;
     stuck: (n: number) => string;
+    short: { running: (n: number) => string; waiting: (n: number) => string; stuck: (n: number) => string };
     aria: (line: string) => string;
     open: {
       running: string;
@@ -649,7 +650,6 @@ export interface Dict {
     runFailed: (n: number) => string;
   };
   stat: {
-    nothingBefore: string;
     same: string;
     barTitle: (label: string, now: string, before: string) => string;
   };
@@ -939,6 +939,11 @@ export interface Dict {
     hostsHint: string;
     hostsSaved: string;
     hostsNone: string;
+    unsandboxed: string;
+    unsandboxedOn: string;
+    unsandboxedOff: string;
+    unsandboxedAllowed: string;
+    unsandboxedRefused: string;
   };
   startForm: {
     about: string;
@@ -1627,6 +1632,8 @@ export interface Dict {
     addProject: string;
   };
   moves: {
+    more: string;
+    less: string;
     dock: string;
     lead: string;
     leadFor: (person: string) => string;
@@ -2046,11 +2053,10 @@ export interface Dict {
   };
   improve: {
     title: string;
-    hint: string;
     reviewNow: string;
     reviewing: string;
+    rejectStart: string;
     reviewed: (n: number, tokens: number) => string;
-    empty: string;
     kinds: {
       pipeline: string;
       purpose: string;
@@ -2158,6 +2164,7 @@ export interface Dict {
     openRules: string;
     choices: Record<string, string>;
     pauseChoices: Record<string, string>;
+    unsandboxedChoices: Record<string, string>;
     allowOnce: string;
     deny: string;
     addNote: string;
@@ -2656,6 +2663,7 @@ export interface Dict {
     catchUpAsk: string;
     catchUpTitle: string;
     tabOverview: string;
+    tabsMore: string;
     props: string;
     propsHide: string;
     propsShow: string;
