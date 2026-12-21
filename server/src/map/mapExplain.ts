@@ -1,9 +1,8 @@
 import type { MapEdgeRow, MapNodeRow } from '../db.js';
 import { git } from '../platform/git.js';
-import { TEST_FILE } from '../models/projectGraph.js';
 import type { MapIndex } from './mapIndex.js';
 import { estimateTokens, fitList } from './budget.js';
-import { headOf, whereOf } from './mapSearch.js';
+import { headOf, TEST_PLACE, whereOf } from './mapSearch.js';
 import { FILE_ID_PREFIX, MAP_NODE } from './mapShapes.shared.js';
 
 const MAX_ALTERNATIVES = 8;
@@ -55,7 +54,7 @@ export async function explainNode(index: MapIndex, target: MapNodeRow, ask: Expl
   const around = index.incidentEdges(own).filter((edge) => !CHILD_EDGES.has(edge.kind));
   const uses = around.filter((edge) => own.has(edge.from_id) && !own.has(edge.to_id)).map((edge) => linkOf(index, edge.to_id, edge));
   const usedBy = around.filter((edge) => own.has(edge.to_id) && !own.has(edge.from_id)).map((edge) => linkOf(index, edge.from_id, edge));
-  const tests = [...new Set(usedBy.filter((link) => TEST_FILE.test(link.where)).map((link) => link.where.split(COLON)[0] ?? ''))];
+  const tests = [...new Set(usedBy.filter((link) => TEST_PLACE.test(link.where)).map((link) => link.where.split(COLON)[0] ?? ''))];
   const node = { id: target.id, kind: target.kind === MAP_NODE.file ? MAP_NODE.file : target.sub, where: whereOf(target), head: headOf(target), area: target.area };
   const fixed = { node, tests, changed: await lastChange(ask.root, ask.branch, target.file), read: `${target.file}:${target.line}-${target.end}` };
   const room = Math.max(ask.budget - estimateTokens(JSON.stringify(fixed)), 0);

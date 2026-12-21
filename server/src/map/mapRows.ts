@@ -4,12 +4,18 @@ import { areaOf } from '../models/codeMap.shared.js';
 import { CHANGE, UNIT_KIND, type CodeUnit, type CodeUse } from '../models/codeGraph.shared.js';
 import type { FileAnalysis } from './syntax/treeSitter.js';
 import { resolveImport } from './importResolver.js';
+import { tokenize } from './searchTokenizer.js';
 import { CONF, FILE_ID_PREFIX, MAP_NODE, type Confidence } from './mapShapes.shared.js';
 import type { EdgeType, StructuralAnalysis } from './mapTypes.shared.js';
 
 const MAX_HEAD_CHARS = 160;
 const PATH_JOIN = '/';
 export const STARTS_JOIN = ',';
+
+const MAX_WORDS = 120;
+const SHORTEST_WORD = 3;
+const NUMBER = /^\d+$/;
+const bodyOf = (body: string) => ({ hash: hashOf(body), words: [...new Set(tokenize(body).filter((word) => word.length >= SHORTEST_WORD && !NUMBER.test(word) && !word.includes('/')))].slice(0, MAX_WORDS).join(' ') });
 
 export const fileIdOf = (path: string) => `${FILE_ID_PREFIX}${path}`;
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -20,7 +26,7 @@ export interface RowSource { projectId: string; text: (path: string) => string |
 export function fileNode(source: RowSource, path: string): MapNodeRow {
   const text = source.text(path);
   const lines = text === null ? 0 : text.split('\n').length;
-  return { project_id: source.projectId, id: fileIdOf(path), kind: MAP_NODE.file, sub: '', name: path.split(PATH_JOIN).pop() ?? path, file: path, line: 1, end: lines, head: '', entry: false, area: areaOf(path).id, starts: '', hash: '' };
+  return { project_id: source.projectId, id: fileIdOf(path), kind: MAP_NODE.file, sub: '', name: path.split(PATH_JOIN).pop() ?? path, file: path, line: 1, end: lines, head: '', entry: false, area: areaOf(path).id, starts: '', hash: '', words: '' };
 }
 
 export function syntaxUnits(path: string, structure: StructuralAnalysis, lines: string[]): CodeUnit[] {
@@ -40,7 +46,7 @@ export function symbolNodes(source: RowSource, file: FileSymbols): MapNodeRow[] 
   for (const [id, at] of file.starts) starts.set(id, [...(starts.get(id) ?? []), at]);
   for (const unit of file.units) {
     if (rows.has(unit.id)) continue;
-    rows.set(unit.id, { project_id: source.projectId, id: unit.id, kind: MAP_NODE.symbol, sub: unit.kind, name: unit.name, file: unit.file, line: unit.line, end: unit.end, head: unit.head, entry: unit.entry, area: areaOf(unit.file).id, starts: (starts.get(unit.id) ?? []).join(STARTS_JOIN), hash: hashOf(lines.slice(unit.line - 1, unit.end).join('\n')) });
+    rows.set(unit.id, { project_id: source.projectId, id: unit.id, kind: MAP_NODE.symbol, sub: unit.kind, name: unit.name, file: unit.file, line: unit.line, end: unit.end, head: unit.head, entry: unit.entry, area: areaOf(unit.file).id, starts: (starts.get(unit.id) ?? []).join(STARTS_JOIN), ...bodyOf(lines.slice(unit.line - 1, unit.end).join('\n')) });
   }
   return [...rows.values()];
 }
