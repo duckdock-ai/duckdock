@@ -113,20 +113,22 @@ export function MadeChips({ made, projectId, copy }: { made: TaskOutputs; projec
   );
 }
 
-export function TaskMade({ task }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'> }) {
+const notNamedIn = (made: TaskOutputs, said: string): TaskOutputs => ({ pages: made.pages.filter((page) => !said.includes(page.id)), files: made.files.filter((path) => !said.includes(path)) });
+
+export function TaskMade({ task, said = '' }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>; said?: string }) {
   const made = useTaskOutputs([task])(task.id);
-  return <MadeChips made={made} projectId={task.project_id} copy={task.worktree ? task.id : ''} />;
+  return <MadeChips made={notNamedIn(made, said)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />;
 }
 
-function TaskRefWithMade({ id }: { id: string }) {
+function TaskRefWithMade({ id, said }: { id: string; said: string }) {
   const task = useContext(RefsContext)?.byId.get(id);
-  return <><TaskRefChip id={id} />{task && <TaskMade task={task} />}</>;
+  return <><TaskRefChip id={id} />{task && <TaskMade task={task} said={said} />}</>;
 }
 
-function RefChip({ found, text }: { found: LiveRef | null; text: string }) {
+function RefChip({ found, text, said }: { found: LiveRef | null; text: string; said: string }) {
   const projectId = useContext(RefsContext)?.projectId ?? '';
   if (!found) return <>{text}</>;
-  if (found.kind === 'task') return <TaskRefWithMade id={found.id} />;
+  if (found.kind === 'task') return <TaskRefWithMade id={found.id} said={said} />;
   if (found.kind === 'page') return <PageRefChip page={found.page} projectId={projectId} />;
   return <HostRefChip found={found} />;
 }
@@ -135,6 +137,6 @@ export function useRefPlugins(): MarkdownInlinePlugin[] | undefined {
   const refs = useContext(RefsContext);
   return useMemo(() => (refs ? [{
     pattern: REF_PATTERN,
-    render: (match: RegExpMatchArray, key: string) => <RefChip key={key} found={liveRefOf(match, refs.known)} text={match[0]} />,
+    render: (match: RegExpMatchArray, key: string) => <RefChip key={key} found={liveRefOf(match, refs.known)} text={match[0]} said={match.input ?? ''} />,
   }] : undefined), [refs]);
 }

@@ -72,7 +72,7 @@ function scopeOf(ask: Ask, choice: AskChoice, actor: Actor): { scope: RuleScope;
 
 function rulesFrom(ask: Ask, choice: AskChoice, actor: Actor, by: string): PermissionRule[] {
   const scope = scopeOf(ask, choice, actor);
-  if (!scope?.id || ask.kind === PAUSE) return [];
+  if (!scope?.id || ask.kind === PAUSE || askKindNamed(ask.kind)?.answered) return [];
   const once = choice === 'once';
   const patterns = once || choice === 'refuse' ? [ask.subject] : patternsOf(ask).length ? patternsOf(ask) : [ask.subject];
   return patterns.map((pattern) => createPermissionRule({
@@ -146,6 +146,7 @@ export function answerAsk(id: string, choice: AskChoice, note: string, actor: Ac
   mayAnswer(ask, choice, actor);
   if (ask.kind === PAUSE && choice === 'refuse' && !note) throw new CommandError('invalid', m().denialsNoteRequired);
   const by = personOf(actor)?.name ?? m().operator;
+  askKindNamed(ask.kind)?.answered?.(ask, choice, actor);
   const rules = rulesFrom(ask, choice, actor, by);
   const answerer = { by, person: isPerson(actor) };
   settle(ask, choice, note, answerer, rules[0]?.id ?? null);

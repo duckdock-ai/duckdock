@@ -1,5 +1,6 @@
 import { m } from '../platform/i18n.js';
-import type { DenyKey } from './commandFloor.js';
+import { baseName, gitOptionsEnd, type DenyKey } from './commandFloor.js';
+import { commandLines } from '../platform/shellWords.js';
 import { opaqueCommand } from './commandKinds.js';
 import { commandAllowedBy, commandMatches, editMatches, NO_PLACE, type CommandMatch, type Place } from './commandMatch.js';
 import { quietTarget, walk, writesTo } from './shellCalls.js';
@@ -98,16 +99,23 @@ export const EDIT_CATALOGUE: EditEntry[] = [
 ];
 
 const READ_PROGRAMS = [
-  'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'pwd', 'echo', 'printf', 'which', 'stat', 'file', 'du', 'df', 'tree', 'uniq', 'cut',
-  'jq', 'basename', 'dirname', 'realpath', 'readlink', 'cd', 'true', 'false', 'test', 'date', 'whoami', 'uname', 'diff', 'cmp', 'nl',
+  'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'pwd', 'echo', 'printf', 'which', 'stat', 'du', 'df', 'cut',
+  'jq', 'basename', 'dirname', 'realpath', 'readlink', 'cd', 'true', 'false', 'test', 'whoami', 'uname', 'diff', 'cmp', 'nl',
   'column', 'less', 'more', 'type',
 ];
+const GIT_GLOBAL_RUNNERS = ['-c', '--config-env', '--exec-path'];
+const GIT_RUNS_OR_WRITES = ['-c', '--config-env', '--exec-path', '--output', '--ext-diff', '--textconv', '--open-files-in-pager', '-O'];
 const BRANCH_CHANGES = ['-d', '-D', '-m', '-M', '-c', '-C', '-u', '-f', '--delete', '--move', '--copy', '--force', '--set-upstream-to', '--unset-upstream', '--edit-description'];
 export const READ_ONLY_COMMANDS: CommandMatch[] = [
   ...READ_PROGRAMS.map((program): CommandMatch => ({ programs: [program] })),
   { programs: ['sort'], without: ['-o', '--output'] },
+  { programs: ['rg'], without: ['--pre', '--pre-glob'] },
+  { programs: ['tree'], without: ['-o'] },
+  { programs: ['uniq'], noOperands: true },
+  { programs: ['file'], without: ['-C', '--compile'] },
+  { programs: ['date'], without: ['-s', '--set'] },
   { programs: ['find'], without: ['-delete', '-exec', '-execdir', '-ok', '-okdir', '-fprint', '-fprint0', '-fprintf', '-fls'] },
-  { programs: GIT, words: [['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'shortlog', 'grep', 'cat-file', 'ls-tree']] },
+  { programs: GIT, words: [['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'shortlog', 'grep', 'cat-file', 'ls-tree']], without: GIT_RUNS_OR_WRITES },
   { programs: GIT, words: [['branch']], without: BRANCH_CHANGES, noOperands: true },
   { programs: GIT, words: [['remote']], noOperands: true },
   { programs: GIT, words: [['tag']], noOperands: true },
@@ -138,4 +146,11 @@ export function editHit(path: string, boxed: boolean, entries: EditEntry[] = EDI
 }
 
 const writesFiles = (command: string) => (walk(command)?.pieces ?? []).some((piece) => { const target = writesTo(piece); return target !== null && !quietTarget(target); });
-export const readOnlyCommand = (command: string): boolean => !opaqueCommand(command) && !writesFiles(command) && commandAllowedBy(READ_ONLY_COMMANDS, command, NO_PLACE);
+function gitConfigured(argv: string[]): boolean {
+  const at = argv.findIndex((word) => GIT.includes(baseName(word)));
+  if (at < 0) return false;
+  const options = argv.slice(at + 1, gitOptionsEnd(argv, at + 1).at);
+  return options.some((word) => GIT_GLOBAL_RUNNERS.some((flag) => word === flag || word.startsWith(`${flag}=`)));
+}
+const configuresGit = (command: string) => commandLines(command).some(gitConfigured);
+export const readOnlyCommand = (command: string): boolean => !opaqueCommand(command) && !writesFiles(command) && !configuresGit(command) && commandAllowedBy(READ_ONLY_COMMANDS, command, NO_PLACE);

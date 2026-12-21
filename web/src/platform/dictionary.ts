@@ -939,6 +939,11 @@ export interface Dict {
     hostsHint: string;
     hostsSaved: string;
     hostsNone: string;
+    unsandboxed: string;
+    unsandboxedOn: string;
+    unsandboxedOff: string;
+    unsandboxedAllowed: string;
+    unsandboxedRefused: string;
   };
   startForm: {
     about: string;
@@ -1617,6 +1622,7 @@ export interface Dict {
     tabMine: string;
     tabLive: string;
     navAria: string;
+    railMore: string;
     tabCustomize: string;
     tabBoard: string;
     tabPipelines: string;
@@ -1626,6 +1632,8 @@ export interface Dict {
     addProject: string;
   };
   moves: {
+    more: string;
+    less: string;
     dock: string;
     lead: string;
     leadFor: (person: string) => string;
@@ -2133,6 +2141,8 @@ export interface Dict {
     or: string;
     nextTask: string;
     closeTask: string;
+    goTo: string;
+    goThen: (key: string) => string;
     findAnything: string;
     undo: string;
     redo: string;
@@ -2155,6 +2165,7 @@ export interface Dict {
     openRules: string;
     choices: Record<string, string>;
     pauseChoices: Record<string, string>;
+    unsandboxedChoices: Record<string, string>;
     allowOnce: string;
     deny: string;
     addNote: string;
@@ -2654,6 +2665,7 @@ export interface Dict {
     catchUpAsk: string;
     catchUpTitle: string;
     tabOverview: string;
+    tabsMore: string;
     props: string;
     propsHide: string;
     propsShow: string;

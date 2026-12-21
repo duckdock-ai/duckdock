@@ -2,7 +2,7 @@ export const REFUSE = 'refuse';
 export const STOP = 'stop';
 const ONCE = 'once';
 const WIDEST_HERE = 'project';
-const NO_ENTER_KINDS = new Set(['host']);
+const NO_ENTER_KINDS = new Set(['host', 'unsandboxed']);
 
 export interface AskButtons { allow: string | null; here: string | null; scopes: string[]; deny: string | null; stop: string | null }
 

@@ -9,7 +9,7 @@ description: Give DuckDock access to your GitHub or GitLab repositories, connect
 A model connection lets agents think (see [Agents and connections](../concepts/agents-and-connections.md)).
 A **service connection** lets DuckDock reach the tools your team already uses: GitHub and GitLab for code,
 Slack, Telegram and Discord for messages, Linear, Jira and Notion for tasks and pages, and more. All of them
-live in <Label>Settings › Connections</Label>; the <Label>Customize</Label> button in the side rail opens the same
+live in <Label>Settings › Connections</Label>; <Label>Customize</Label> under <Label>More sections</Label> on the side rail opens the same
 place. Keys are stored encrypted, and agents never see them.
 
 Sign-ins kept by a program on this machine (Claude Code, Codex, the GitHub CLI) are a separate section,
