@@ -1084,6 +1084,8 @@ The version pull request may be merged only when its checks are green on a head 
     askPerson: 'stop the work until a person answers', tokens: 'report the tokens it spends for the budget', pictures: 'show pictures to the model',
   },
   codexHookUnread: 'DuckDock could not read the call Codex sent for checking, so it did not let it run.',
+  pluginHookStopped: (reason) => `A plugin hook stopped the run before it began: ${reason}`,
+  noSubagent: (name, names) => `There is no sub-agent "${name}". Available: ${names.join(', ')}.`,
   codexOutOfTurns: (max) => `The agent made ${counted('en', max, enWords.calls)}, the turn limit of the step. The work stopped; the next message continues from the same place.`,
   codexUnguarded: (kind) => `DuckDock stopped Codex: a call (${kind}) ran without passing DuckDock's check. This usually means this version of Codex does not run PreToolUse hooks; update Codex.`,
   sandboxMissing: 'This step needs a sandbox. The DuckDock runtime uses sandbox-exec on macOS and bubblewrap on Linux, and neither works here. Install bubblewrap (bwrap) with user namespaces allowed, turn the project isolation off, or pick the Claude Code runtime.',

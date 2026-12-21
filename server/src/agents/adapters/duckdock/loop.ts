@@ -61,8 +61,15 @@ export interface LoopSpec {
   elapsed?: (() => string) | undefined;
   nearRules?: NearRules | undefined;
   nearKnowledge?: NearKnowledge | undefined;
+  hooks?: LoopHooks | undefined;
 }
 export interface Compactor { port: ModelPort; model: string; output: number }
+export interface LoopHooks {
+  before(tool: string, input: Record<string, unknown>): Promise<string | null>;
+  after(tool: string, input: Record<string, unknown>, output: string, ok: boolean): Promise<string>;
+  stopping(again: boolean): Promise<string | null>;
+  compacting(): Promise<void>;
+}
 
 type Finished = AgentEventOf<'finished'>;
 type ToolResult = Extract<Part, { type: 'tool_result' }>;
@@ -89,6 +96,7 @@ interface Run {
   ended: string | null;
   emptied: boolean;
   took: Map<string, number>;
+  held: boolean;
 }
 
 const failure = (id: string, text: string): ToolResult => ({ type: 'tool_result', id, text: text.slice(0, TOOL_ERROR_CHARS), isError: true, pictures: [] });
@@ -126,11 +134,14 @@ async function callTool(run: Run, call: ToolCall): Promise<Ran> {
     if (verdict.end) run.ended = verdict.end;
     return refused(failure(call.id, verdict.reason ?? m().deniedByPolicy));
   }
+  const name = tool.guardName ?? call.name;
+  const stopped = await run.spec.hooks?.before(name, parsed) ?? null;
+  if (stopped !== null) return refused(failure(call.id, stopped));
   const began = performance.now();
   const ran = await ranTool(run, tool, parsed, call.id);
-  const name = tool.guardName ?? call.name;
   const after = timed(run, call.id, { tool: name, input: parsed, ok: !ran.isError, ms: Math.round(performance.now() - began) });
-  return { result: ran, notes: [verdict.note, after.note].filter(Boolean).join('\n\n'), ran: true };
+  const heard = await run.spec.hooks?.after(name, parsed, ran.text, !ran.isError) ?? '';
+  return { result: ran, notes: [verdict.note, after.note, heard].filter(Boolean).join('\n\n'), ran: true };
 }
 
 async function ranTool(run: Run, tool: LoopTool, parsed: Record<string, unknown>, id: string): Promise<ToolResult> {
@@ -181,6 +192,7 @@ async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEven
 }
 
 async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
+  await run.spec.hooks?.compacting();
   const { port, model, output } = run.spec.compactor ?? { ...run.spec, output: run.limits.output };
   const before = run.context;
   const kept = (tail: Message[]) => run.spec.tools.flatMap((tool) => (tool.kept && !tool.kept(tail) ? [tool.kept(before)] : [])).filter(Boolean).join('\n\n');
@@ -271,6 +283,14 @@ function* told(message: Message): Generator<AgentEvent> {
   }
 }
 
+async function held(run: Run): Promise<Finished | null> {
+  const more = await run.spec.hooks?.stopping(run.held) ?? null;
+  run.held = more !== null;
+  if (more === null) return { type: 'finished', ok: true };
+  remember(run, { role: 'user', parts: [{ type: 'text', text: more }] });
+  return null;
+}
+
 const emptyAnswer = (message: Message): boolean => !textOf(message) && callsOf(message).length === 0;
 function askedAgain(run: Run): Finished | null {
   if (run.emptied) return failed(m().answerEmpty);
@@ -293,7 +313,7 @@ function rulesNear(run: Run, calls: ToolCall[]): string {
 async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Finished | null> {
   switch (answer.stop) {
     case 'refusal': return failed(m().modelRefused(answer.refusal));
-    case 'done': return emptyAnswer(answer.message) ? askedAgain(run) : { type: 'finished', ok: true };
+    case 'done': return emptyAnswer(answer.message) ? askedAgain(run) : held(run);
     case 'length': {
       if (run.cuts >= MAX_LENGTH_CUTS) return failed(m().answerCut);
       run.cuts += 1;
@@ -429,7 +449,7 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
     spec, id: opened.id, system: opened.system, context: opened.context,
     tools: new Map(offer.shown.map((t) => [t.name, t])), hidden: offer.hidden, decls,
     withdrawn: new Set(decls.flatMap((d) => (offered.has(d.name) || offer.hidden.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
-    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, prunedAt: -1, ended: null, emptied: false, took: new Map(),
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, prunedAt: -1, ended: null, emptied: false, took: new Map(), held: false,
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
   let end: Finished | null = null;

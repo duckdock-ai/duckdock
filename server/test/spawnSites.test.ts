@@ -10,6 +10,7 @@ const KNOWN: Record<string, string> = {
   'agents/adapters/duckdock/shellTool.ts': AGENT_CODE,
   'agents/adapters/duckdock/bwrapRun.ts': 'the bubblewrap runner of the sandbox itself',
   'agents/adapters/duckdock/linuxSandbox.ts': 'probes whether bubblewrap runs',
+  'agents/adapters/duckdock/pluginHooks.ts': 'command hooks of a plugin the person installed and turned on, started through commandOf, the same confinement as the agent shell of the run',
   'agents/adapters/duckdock/ripgrep.ts': 'search for the file tools: a fixed program with arguments, no shell, no config',
   'agents/adapters/codex.ts': 'starts the agent runtime itself',
   'agents/adapters/claude.ts': 'starts Claude Code through a place other than this machine',
