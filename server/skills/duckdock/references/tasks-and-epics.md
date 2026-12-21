@@ -88,10 +88,19 @@ A task opens on *Overview*, whatever its state:
 - **The brief.** Once a step agent starts, Overview shows what it was sent, word for word: the step's
   instructions, the description, the criteria, the comments and the limits, with the project context folded
   under it. Before the task starts, the editable description stands there instead.
-- *Where to look*: one chip per place that has something, the report, the changes with files and
-  lines, diagrams, screenshots and runs. Each opens its tab.
+- **The tabs** carry what each place holds: the report says how fresh it is, *Changes* the lines
+  added and removed, *Run* when the last run started, *Diagrams* how many there are.
+  *Run* lists the runs, newest first and open; each earlier run is one line with its status,
+  agents, time and spend, and opens on a click.
+- **The head** is the close button, the state, the agent's duck and name, and one menu. The menu holds the
+  task's moves, *Catch up*, *Full width*, the side column of properties, the link and
+  the previous and next task (<kbd>⌥↑</kbd> <kbd>⌥↓</kbd>).
+- **The side column** holds each property once: the route, the working copy, the step's agent, what the task
+  waits for, skills, knowledge, epic and how it runs. An empty description is one quiet
+  *Add a description* line.
 
-Below 900 pixels the wide control gives the task the whole screen.
+On a wide screen the text of the task keeps a readable width and the side column stays at the edge. Below
+900 pixels *Full width* gives the task the whole screen.
 
 ### The task's thread
 

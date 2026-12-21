@@ -64,8 +64,8 @@ decides at the person step; a step that has nothing to do (the check, when the p
 left out of it.
 
 Open the task while it runs. It opens on <Label>Overview</Label>: the route as a small diagram with the state of
-each step, the brief the agent was sent at its step, and <Label>Where to look</Label> once there is a report,
-changes, diagrams, screenshots or runs. The head says which agent works on which step and for how long. See
+each step and the brief the agent was sent at its step. The tabs show what each place holds once there is a
+report, changes, diagrams or runs. The head says which agent works on which step and for how long. See
 [The task panel](../concepts/tasks.md#the-task-panel).
 
 If Coder finishes without changing any file, DuckDock removes the copy and the branch, and the task waits for you
