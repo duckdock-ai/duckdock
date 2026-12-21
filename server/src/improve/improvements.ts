@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { raise, settle } from '../people/attention.js';
 import { addImprovement, EVAL_STATES, getAgent, getImprovement, getPipeline, getProject, improvementByPrint, improvementsOf, IMPROVEMENT_KINDS, IMPROVEMENT_STATES, listAgents, listPipelines, newId, setImprovement, type EvalState, type Improvement, type ImprovementKind, type ImprovementSource } from '../db.js';
 import { actorName, CommandError, commandNamed, define, isPerson, run, type Actor } from '../platform/command.js';
+import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { taskCreate } from '../tasks/taskCommands.js';
@@ -85,7 +86,7 @@ export function proposeImprovement(p: Proposed): ShownImprovement {
   if (before?.status === 'accepted') throw new CommandError('conflict', m().improvementAcceptedBefore);
   if (before?.status === 'open') {
     const evidence = [...shownImprovement(before).evidence, ...p.evidence].slice(-MAX_EVIDENCE);
-    return shownImprovement(setImprovement(before.id, { evidence: JSON.stringify(evidence) }) ?? before);
+    return shownImprovement(told(setImprovement(before.id, { evidence: JSON.stringify(evidence) }) ?? before));
   }
   const evaluated: EvalState = needsEval(p.change) ? 'needed' : 'none';
   const made = addImprovement({
@@ -93,9 +94,10 @@ export function proposeImprovement(p: Proposed): ShownImprovement {
     evidence: JSON.stringify(p.evidence), change: JSON.stringify(p.change), fingerprint, eval: evaluated, run_id: p.runId,
   });
   raise({ project_id: made.project_id, subject: improvementSubject(made.id), kind: 'improvement', title: made.title, text: made.why, people: [] });
-  return shownImprovement(made);
+  return shownImprovement(told(made));
 }
 const improvementSubject = (id: string) => `improvement:${id}`;
+const told = (row: Improvement): Improvement => { announce({ type: 'improve', project_id: row.project_id }); return row; };
 
 function projectOf(actor: Actor, given: string | undefined): string {
   if (actor.kind === 'agent') throw new CommandError('forbidden', m().improvementNotForTaskAgents);
@@ -163,10 +165,10 @@ export const improvementAccept = define({
     settle(improvementSubject(id));
     try {
       const result = await applied(row, actor);
-      return shownImprovement(setImprovement(id, { status: 'accepted', decided_by: by, decided: Date.now(), result: result.slice(0, RESULT_CHARS) }) ?? reach(id));
+      return shownImprovement(told(setImprovement(id, { status: 'accepted', decided_by: by, decided: Date.now(), result: result.slice(0, RESULT_CHARS) }) ?? reach(id)));
     } catch (e) {
       const said = e instanceof Error ? e.message : String(e);
-      return shownImprovement(setImprovement(id, { status: 'failed', decided_by: by, decided: Date.now(), result: m().improvementFailed(said).slice(0, RESULT_CHARS) }) ?? reach(id));
+      return shownImprovement(told(setImprovement(id, { status: 'failed', decided_by: by, decided: Date.now(), result: m().improvementFailed(said).slice(0, RESULT_CHARS) }) ?? reach(id)));
     }
   },
 });
@@ -181,7 +183,7 @@ export const improvementReject = define({
     if (!reason) throw new CommandError('invalid', m().improvementReasonRequired);
     undecided(id, actor);
     settle(improvementSubject(id));
-    return shownImprovement(setImprovement(id, { status: 'rejected', reason, decided_by: actorName(actor), decided: Date.now() }) ?? reach(id));
+    return shownImprovement(told(setImprovement(id, { status: 'rejected', reason, decided_by: actorName(actor), decided: Date.now() }) ?? reach(id)));
   },
 });
 
@@ -194,7 +196,7 @@ export const improvementJudge = define({
   run: ({ id, verdict, note }, actor) => {
     const row = undecided(id, actor);
     if (row.eval === 'none') throw new CommandError('invalid', m().improvementJudgeNothing);
-    return shownImprovement(setImprovement(id, { eval: verdict, eval_note: note }) ?? row);
+    return shownImprovement(told(setImprovement(id, { eval: verdict, eval_note: note }) ?? row));
   },
 });
 

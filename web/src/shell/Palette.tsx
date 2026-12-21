@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type SyntheticEvent } from 'react';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette';
 import { Kbd } from '@astryxdesign/core/Kbd';
@@ -8,7 +8,7 @@ import { command, type Project, type State } from '../platform/api';
 import { showChatLine } from '../platform/chatPlace';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { useT, type Dict } from '../platform/i18n';
-import { inComposer, layerOpen } from '../platform/keys';
+import { inComposer, layerOpen, MAC_KEYS, typingIn } from '../platform/keys';
 import { lookingAt, showPage, showProject, showPipeline, showTask, showView, type View } from '../platform/route';
 import { openSettingEntry } from '../platform/SettingsFrame';
 import { viewLabels } from '../platform/viewLabels';
@@ -94,23 +94,26 @@ function useLocal(state: State, project: Project | undefined, chat: ChatCommand[
 }
 
 interface Source { source: SearchSource<PaletteItem>; shownItem: (id: string) => PaletteItem | undefined }
-function useSource(t: Dict, state: State, local: Local): Source {
+interface Latest { state: State; local: Local }
+function useSource(t: Dict, now: Latest): Source {
+  const latest = useRef(now);
+  useLayoutEffect(() => { latest.current = now; });
   return useMemo(() => {
     const shown = new Map<string, PaletteItem>();
     const keep = (rows: Row[]) => { const items = rows.map(toItem(t)); shown.clear(); for (const item of items) shown.set(item.id, item); return items; };
-    const known = (entry: Entry) => local.actions.has(entry.id) || FOUND_KINDS.has(entry.kind);
-    const find = (query: string) => command<Found>('workspace.find', { query }).then((found) => foundEntries(t, state, found)).catch(() => []);
+    const known = (entry: Entry) => latest.current.local.actions.has(entry.id) || FOUND_KINDS.has(entry.kind);
+    const find = (query: string) => command<Found>('workspace.find', { query }).then((found) => foundEntries(t, latest.current.state, found)).catch(() => []);
     const source: SearchSource<PaletteItem> = {
       bootstrap: async () => {
-        const sections = local.entries.filter((one) => one.kind === 'screens' || one.id.startsWith('setting:section:'));
+        const sections = latest.current.local.entries.filter((one) => one.kind === 'screens' || one.id.startsWith('setting:section:'));
         return keep(paletteRows(recentEntries().filter(known), [...(await find('')).filter((one) => one.kind === 'tasks'), ...sections], '', SHOWN_PER_GROUP));
       },
       search: async (query: string) => {
-        return keep(paletteRows([], [...ranked(local.entries, query), ...(await find(query))], query, SHOWN_PER_GROUP));
+        return keep(paletteRows([], [...ranked(latest.current.local.entries, query), ...(await find(query))], query, SHOWN_PER_GROUP));
       },
     };
     return { source, shownItem: (id: string) => shown.get(id) };
-  }, [t, state, local]);
+  }, [t]);
 }
 
 export const OPEN_PALETTE = 'duckdock-open-palette';
@@ -119,7 +122,7 @@ function usePaletteKeys(open: () => void) {
     window.addEventListener(OPEN_PALETTE, open);
     const key = (e: KeyboardEvent) => {
       const word = e.key.toLowerCase();
-      const mod = word === PALETTE_KEY ? e.metaKey || e.ctrlKey : word === FILE_KEY && e.ctrlKey && !e.metaKey;
+      const mod = word === PALETTE_KEY ? e.metaKey || e.ctrlKey : word === FILE_KEY && e.ctrlKey && !e.metaKey && !(MAC_KEYS && typingIn(e.target));
       if (!mod || e.defaultPrevented || e.altKey || e.shiftKey || layerOpen()) return;
       if (lookingAt().view === KEEPS_OWN[word] && !inComposer(e.target)) return;
       e.preventDefault();
@@ -175,7 +178,7 @@ export function Palette({ state, project, onPlace, notify }: PaletteProps) {
   useEffect(() => setPaletteOpener(open), [open]);
   const chat = useChatCommands(isOpen ? chatDeps : null, isOpen);
   const local = useLocal(state, project, chat);
-  const { source, shownItem } = useSource(t, state, local);
+  const { source, shownItem } = useSource(t, { state, local });
   const pointer = usePointerMoved(isOpen);
   const choose = (value: string) => {
     setOpen(false);

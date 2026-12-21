@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { QueryObserver, type QueryClient } from '../../web/node_modules/@tanstack/react-query/build/modern/index.js';
-import { LIST, listClient, listQuery, refreshList } from '../../web/src/platform/lists.js';
+import { LIST, listClient, listQuery, refreshList, refreshLists } from '../../web/src/platform/lists.js';
 import { tasksSignature } from '../../web/src/shell/tasksSignature.js';
 
 function server() {
@@ -18,8 +18,8 @@ function server() {
   return { asked, fetch, nextAsk, failWith: (message: string) => { fail = message; } };
 }
 
-function screen(client: QueryClient, key: string, parts: string[], fetch: () => Promise<string>) {
-  const observer = new QueryObserver(client, listQuery(LIST.pullWaits, parts, fetch));
+function screen(client: QueryClient, key: string, parts: string[], fetch: () => Promise<string>, version = '') {
+  const observer = new QueryObserver(client, listQuery(LIST.pullWaits, parts, fetch, version));
   const shown: (string | undefined)[] = [];
   const stop = observer.subscribe((result: { data: string | undefined }) => shown.push(result.data));
   const settled = () => new Promise<void>((done) => {
@@ -110,4 +110,31 @@ test('a failed request keeps the last answer and says why', async () => {
   const result = one.observer.getCurrentResult();
   expect(result.data).toBe('p1#1');
   expect(result.error?.message).toBe('server said no');
+});
+
+test('another project shows nothing of the last project while its own list loads, and a new version of the same list keeps the last answer', async () => {
+  const client = listClient();
+  const io = server();
+  const one = screen(client, 'p1', ['p1'], io.fetch('p1'), 'v1');
+  await one.settled();
+  one.observer.setOptions(listQuery(LIST.pullWaits, ['p1'], io.fetch('p1'), 'v2'));
+  expect(one.observer.getCurrentResult().data).toBe('p1#1');
+  await one.settled();
+  one.observer.setOptions(listQuery(LIST.pullWaits, ['p2'], io.fetch('p2'), 'v2'));
+  expect(one.observer.getCurrentResult().data).toBeUndefined();
+  await one.settled();
+  expect(one.observer.getCurrentResult().data).toBe('p2#3');
+});
+
+test('after the event stream comes back every list on screen asks again, whatever its name', async () => {
+  const client = listClient();
+  const io = server();
+  const pulls = screen(client, 'p1', ['p1'], io.fetch('p1'));
+  const memory = new QueryObserver(client, listQuery(LIST.memory, ['p1'], io.fetch('m1')));
+  const stop = memory.subscribe(() => {});
+  await pulls.settled();
+  await refreshLists(client);
+  expect(io.asked.filter((key) => key === 'p1')).toHaveLength(2);
+  expect(io.asked.filter((key) => key === 'm1')).toHaveLength(2);
+  stop();
 });
