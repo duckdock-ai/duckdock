@@ -168,7 +168,7 @@ button.plugin:focus-visible { outline: 2px solid var(--color-accent); outline-of
 .spend-total td { font-weight: 600; }
 .skill-chip { max-width: 100%; min-width: 0; }
 .skill-chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.install-source { display: grid; grid-template-columns: auto 1fr; gap: var(--spacing-1) var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-inner); background: var(--color-background-muted); }
+.install-source { display: grid; grid-template-columns: auto 1fr; gap: var(--spacing-1) var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-card); }
 .install-list { display: flex; flex-direction: column; max-height: 46dvh; overflow-y: auto; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); }
 .install-row { display: flex; align-items: flex-start; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); }
 .install-row + .install-row { border-top: var(--border-width) solid var(--color-border); }
@@ -297,6 +297,9 @@ button.plugin:focus-visible { outline: 2px solid var(--color-accent); outline-of
 .plugin-manage { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3) var(--spacing-4); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-text-primary) 4%, transparent); }
 .plugin-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-3); }
 .plugin-part { display: flex; flex-direction: column; gap: var(--spacing-1); }
+.plugin-runs { gap: var(--spacing-1); }
+.standard-output > * { width: 100%; max-height: 50dvh; overflow: auto; }
+.standard-build { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-2) var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-card); }
 .plugin-related { display: flex; flex-direction: column; gap: var(--spacing-2); }
 .plugin-related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-3); }
 .plugin-related-tile { display: flex; flex-direction: column; gap: var(--spacing-1); padding: 0; border: none; background: none; text-align: start; cursor: pointer; font: inherit; color: inherit; }

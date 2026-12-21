@@ -13,7 +13,7 @@ export interface DetailPart { title: string; items: string[] }
 export interface DetailView {
   kind: ImageKind; id: string; name: string; version: string; description: string;
   described?: Described | undefined; badges: string[]; icon?: string | undefined;
-  installed?: number | undefined; commit?: string | undefined; parts: DetailPart[]; runsCode?: boolean | undefined; notes?: string[];
+  installed?: number | undefined; commit?: string | undefined; parts: DetailPart[]; runsCode?: boolean | undefined; notes?: string[]; runs?: string[];
 }
 export interface RelatedView { key: string; name: string; kind: ImageKind; id: string; logo: string; brandColor: string; open: () => void }
 
@@ -110,6 +110,12 @@ export function PluginDetail({ view, action, management, related = [], onClose }
               <div className="plugin-chips">{part.items.map((item) => <code key={item} className="plugin-item">{item}</code>)}</div>
             </section>
           ))}
+          {!!view.runs?.length && (
+            <section className="plugin-part plugin-runs">
+              <Text type="label">{t.standard.whereTitle}</Text>
+              {view.runs.map((line) => <Text key={line} type="supporting" color="secondary">{line}</Text>)}
+            </section>
+          )}
           {(view.notes ?? []).map((note) => <Text key={note} type="supporting" color="secondary">{note}</Text>)}
           <Text type="supporting" color="secondary">{t.pluginDetail.hint}</Text>
           <Related related={related} />

@@ -15,6 +15,7 @@ const files = {
       { name: 'reviewer', source: './plugins/reviewer' },
       { name: 'pstack', source: './plugins/pstack', description: 'Playbooks' },
       { name: 'from-npm', source: { source: 'npm', package: 'x' }, description: 'Elsewhere' },
+      { name: 'builder', source: './plugins/builder', description: 'Needs a build' },
     ],
   }),
   'plugins/reviewer/.claude-plugin/plugin.json': JSON.stringify({ name: 'reviewer', version: '1.0.0', description: 'Reviews code', userConfig: { API_KEY: { type: 'string', title: 'API key', sensitive: true, required: true }, REGION: { type: 'string', options: ['eu', 'us'] } } }),
@@ -23,6 +24,10 @@ const files = {
   'plugins/pstack/.cursor-plugin/plugin.json': JSON.stringify({ name: 'pstack', description: 'Playbooks' }),
   'plugins/pstack/skills/ship/SKILL.md': '---\nname: ship\ndescription: Ship a change\n---\n',
   'plugins/pstack/rules/style.mdc': 'Write short.',
+  'plugins/builder/.claude-plugin/plugin.json': JSON.stringify({ name: 'builder' }),
+  'plugins/builder/skills/go/SKILL.md': '---\nname: go\ndescription: Go\n---\n',
+  'plugins/builder/hooks/hooks.json': JSON.stringify({ hooks: { Notification: [{ hooks: [{ type: 'command', command: 'echo note' }] }], SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] } }),
+  'plugins/builder/package.json': JSON.stringify({ name: 'builder', private: true, main: 'dist/index.js', scripts: { build: 'node -e "require(\'fs\').mkdirSync(\'dist\',{recursive:true});require(\'fs\').writeFileSync(\'dist/index.js\',\'\')"' } }),
 };
 
 let dock: Instance;
@@ -43,9 +48,9 @@ afterAll(async () => { await dock.stop(); rmSync(market, { recursive: true, forc
 
 test('a marketplace is added, its plugins are looked at, installed in their own format and turned on for a project', async () => {
   const added = await dock.call('marketplace.add', { source: market }, z.object({ name: z.string(), owner: z.string(), plugins: z.number() }));
-  expect(added).toEqual({ name: 'team-tools', owner: 'Team', plugins: 3 });
+  expect(added).toEqual({ name: 'team-tools', owner: 'Team', plugins: 4 });
   const offered = await dock.call('marketplace.plugins', {}, z.array(z.object({ name: z.string(), description: z.string(), supported: z.boolean(), installed: z.boolean() })));
-  expect(offered.map((one) => [one.name, one.supported, one.description])).toEqual([['reviewer', true, 'Reviews code'], ['pstack', true, 'Playbooks'], ['from-npm', false, 'Elsewhere']]);
+  expect(offered.map((one) => [one.name, one.supported, one.description])).toEqual([['reviewer', true, 'Reviews code'], ['pstack', true, 'Playbooks'], ['from-npm', false, 'Elsewhere'], ['builder', true, 'Needs a build']]);
   const looked = await dock.call('standard.inspect', { marketplace: 'team-tools', plugin: 'reviewer' }, z.object({ runsCode: z.boolean(), hooks: z.array(z.object({ command: z.string() })) }));
   expect(looked.runsCode).toBe(true);
   const pstack = await dock.call('standard.install', { marketplace: 'team-tools', plugin: 'pstack' }, z.object({ id: z.string(), version: z.string(), dialect: z.string(), skipped: z.array(z.string()) }));
@@ -100,4 +105,20 @@ test('a skill file, a skill archive and a plugin archive install as uploaded plu
   expect(await dock.call('standard.upload', { project_id: projectId, file: plugin }, installedShape)).toMatchObject({ id: 'kit@uploaded', skills: [{ name: 'ship' }] });
   const junk = await dock.upload(projectId, 'notes.txt', new TextEncoder().encode('hello'));
   await expect(dock.call('standard.upload', { project_id: projectId, file: junk }, z.unknown())).rejects.toThrow('neither a plugin nor a skill');
+}, TEST_WITHIN_MS);
+
+test('a plugin that needs its own build says so, says where each part works, and builds in its folder when asked', async () => {
+  const shape = z.object({ id: z.string(), build: z.object({ missing: z.array(z.string()), steps: z.array(z.string()) }).nullable(), reach: z.array(z.object({ part: z.string(), runtimes: z.array(z.string()), event: z.string().optional() })) });
+  const got = await dock.call('standard.install', { marketplace: 'team-tools', plugin: 'builder' }, shape);
+  expect(got.build).toEqual({ missing: ['build'], steps: ['npm install', 'npm run build'] });
+  expect(got.reach).toEqual([
+    { part: 'skills', runtimes: ['claude-code', 'duckdock', 'codex'] },
+    { part: 'hooks', runtimes: ['claude-code', 'duckdock', 'codex'] },
+    { part: 'hooks', runtimes: ['claude-code'], event: 'Notification' },
+  ]);
+  const ran = await dock.call('standard.prepare', { id: 'builder@team-tools' }, z.object({ ok: z.boolean(), steps: z.array(z.object({ command: z.string(), ok: z.boolean() })) }));
+  expect(ran.ok).toBe(true);
+  expect(ran.steps.map((one) => [one.command, one.ok])).toEqual([['npm install', true], ['npm run build', true]]);
+  const after = (await dock.call('standard.list', {}, z.array(shape))).find((one) => one.id === 'builder@team-tools');
+  expect(after?.build).toBeNull();
 }, TEST_WITHIN_MS);
