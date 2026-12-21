@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
+  the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
+  runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
 - **A conflict found while bringing in the base names its files.** When the merge itself failed after the preview saw
   no conflict, the task was told of a conflict in no file and blamed every task that had landed since it started. It
   now names the files and only the tasks that changed them.

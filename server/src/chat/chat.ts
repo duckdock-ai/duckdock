@@ -26,7 +26,7 @@ import { addChat, lastTurnAt, listChat, getProject, getSetting, type Project } f
 import { ConnectionRefused, connectionEnv } from '../agents/connections.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
-import { CommandError, type PersonRef } from '../platform/command.js';
+import { CommandError, commandNamed, type Actor, type PersonRef } from '../platform/command.js';
 import { changedContext, forgetTold } from './turnContext.js';
 import { carriedHistory, historyLeftBehind, SessionGone, sessionMovedAway } from './leadCarry.js';
 import { leadOverBudget } from '../projects/budget.js';
@@ -482,16 +482,26 @@ async function drain(project: Project, conversation: Conversation) {
   answering.delete(conversation.id);
   busy.delete(conversation.id);
   announce({ type: 'chat_busy', ...said, busy: false });
-  const after = quietWork.get(conversation.id);
-  quietWork.delete(conversation.id);
-  for (const work of after ?? []) work();
+  const after = quietRuns.get(conversation.id);
+  quietRuns.delete(conversation.id);
+  for (const later of after ?? []) runLater(project, conversation, later);
 }
 
-const quietWork = new Map<string, (() => void)[]>();
-export function whenQuiet(conversationId: string, work: () => void): 'now' | 'after' {
-  if (!busy.has(conversationId)) { work(); return 'now'; }
-  quietWork.set(conversationId, [...(quietWork.get(conversationId) ?? []), work]);
-  return 'after';
+export interface QuietRun { command: string; input: unknown; actor: Actor }
+const quietRuns = new Map<string, QuietRun[]>();
+export function afterAnswer(conversationId: string, later: QuietRun): boolean {
+  if (!busy.has(conversationId)) return false;
+  quietRuns.set(conversationId, [...(quietRuns.get(conversationId) ?? []), later]);
+  return true;
+}
+function runLater(project: Project, conversation: Conversation, later: QuietRun): void {
+  const command = commandNamed(later.command);
+  try {
+    if (!command) throw new CommandError('not_found', m().noSuchCommand(later.command));
+    command.run(later.input, later.actor);
+  } catch (e) {
+    addChat(project.id, 'system', m().laterRunFailed(later.command, e instanceof Error ? e.message : String(e)), { conversationId: conversation.id });
+  }
 }
 
 const answering = new Map<string, string>();

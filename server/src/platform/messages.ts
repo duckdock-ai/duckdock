@@ -1529,6 +1529,7 @@ export interface Messages {
   chatFileNotText: (name: string) => string;
   chatAttachedFile: (name: string, text: string, cut: number) => string;
   chatStopped: string;
+  laterRunFailed: (command: string, reason: string) => string;
   leadStoppedAt: (partial: string) => string;
   leadCutAt: (partial: string) => string;
   chatInterrupted: string;
