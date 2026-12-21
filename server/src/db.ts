@@ -57,6 +57,7 @@ export * from './db/pulls.js';
 export * from './db/pullWatches.js';
 export * from './db/snoozes.js';
 export * from './db/changes.js';
+export * from './db/find.js';
 
 const CODER_TURNS = 80;
 const READER_TURNS = 40;
