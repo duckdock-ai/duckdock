@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
+  their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
+  change now stays; the same change proposed again still replaces itself.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
