@@ -2730,6 +2730,7 @@ export interface Dict {
     steeredInput: string;
     sendNow: string;
     placeholderLead: string;
+    placeholderTalkOver: string;
     emptyChat: string;
     feedFailed: string;
     binaryFile: string;
