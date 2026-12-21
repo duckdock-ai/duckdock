@@ -28,7 +28,7 @@ const KNOWN: Record<string, string> = {
   'agents/connections.ts': 'version and sign-in checks of agent programs',
   'people/auth.ts': 'sign-in programs the operator starts',
   'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
-  'knowledge/documents.ts': 'git reads of the documents of a project on its main branch, as bytes, which the text runner cannot carry',
+  'platform/gitRun.ts': 'git reads as bytes with fixed arguments and an optional list on standard input (blobs of the base branch for the documents index and the project map), which the text runner cannot carry',
   'plugins/standard/upload.ts': 'converts a file the person uploaded',
   'platform/serverStop.ts': 'taskkill /T /F on a process tree the server ends (a held program, an agent shell, a left shell, a background process), on Windows only, with fixed arguments',
   'platform/processStarted.ts': 'reads the start time of a process, with ps or on Windows with PowerShell Get-Process, fixed arguments and a number for the pid',

@@ -50,8 +50,8 @@ export function extractFileFingerprint(filePath: string, content: string, analys
   };
 }
 
-export function contentFingerprint(filePath: string, content: string): FileFingerprint {
-  return { filePath, contentHash: contentHash(content), functions: [], classes: [], imports: [], exports: [], totalLines: content.split('\n').length, hasStructuralAnalysis: false };
+export function contentFingerprint(filePath: string, blob: string): FileFingerprint {
+  return { filePath, contentHash: blob, functions: [], classes: [], imports: [], exports: [], totalLines: 0, hasStructuralAnalysis: false };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
