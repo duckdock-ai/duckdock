@@ -2196,6 +2196,7 @@ export interface Dict {
     template: string;
     templateHint: string;
     templates: Record<string, string>;
+    notLoaded: string;
     presetTitle: string;
     customize: string;
     customizeHint: string;

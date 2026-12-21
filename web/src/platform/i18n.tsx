@@ -1236,6 +1236,7 @@ const en: Dict = {
     openEmpty: 'No open questions.', answeredEmpty: 'No answers yet.', rulesEmpty: 'No rules.',
     template: 'The project preset', templateHint: 'A ready set of rules: Read only, Ask, Auto or Full access. You can look at and change its rules; your own rules stay when the preset changes. Pushes, secrets and the hard floor hold under every preset.',
     templates: { read: 'Read only', ask: 'Ask', auto: 'Auto', full: 'Full access', '': 'Not chosen' },
+    notLoaded: 'The permissions could not be loaded',
     presetTitle: 'What agents may do without asking', customize: 'Customize', customizeHint: 'Every rule of the preset and the rules people and answers added; each can be revoked',
     presetSays: { read: 'Read the project and the web, and report. Change no file.', ask: 'Read and run read-only commands. Ask before anything else.', auto: 'Work in their own copy, run checks, read pages and search. Publishing and the shell reaching a new address ask; pushes stay refused.', full: 'Work with fewer questions and reach any address. Publishing, cloud and databases still ask.' },
     unasked: 'Ran without asking', unaskedHint: 'What agents did because a rule allowed it, where a question would come otherwise: the page, the search or the action, and the rule that let it through.', unaskedEmpty: 'Nothing ran without asking yet.',
