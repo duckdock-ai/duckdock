@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../platform/api';
 import { WHOLE, type AreaWords } from '../../../server/src/models/codeMap.shared';
 
@@ -20,16 +20,21 @@ export interface Explained {
 export interface AreaCrossing { area: string; count: number; sample: string[] }
 export interface AreaCard { id: string; files_total: number; units: number; tests: string[]; in: AreaCrossing[]; out: AreaCrossing[]; files: { path: string; units: number }[] }
 
-export function useMapStatus(projectId: string): { status: MapStatus | null; rebuild: () => Promise<unknown> } {
-  const [got, setGot] = useState<{ of: string; status: MapStatus } | null>(null);
-  const reload = useCallback(() => { api<MapStatus>(`/projects/${projectId}/map/status`).then((status) => setGot({ of: projectId, status })).catch(() => undefined); }, [projectId]);
+export function useMapStatus(projectId: string): { status: MapStatus | null | undefined; rebuild: () => Promise<unknown> } {
+  const [got, setGot] = useState<{ of: string; status: MapStatus | null } | null>(null);
+  const asked = useRef(0);
+  const reload = useCallback(() => {
+    const turn = ++asked.current;
+    const take = (status: MapStatus | null) => { if (asked.current === turn) setGot((was) => ({ of: projectId, status: status ?? (was?.of === projectId ? was.status : null) })); };
+    api<MapStatus>(`/projects/${projectId}/map/status`).then(take, () => take(null));
+  }, [projectId]);
   useEffect(() => {
     reload();
     window.addEventListener(MAP_CHANGED, reload);
     return () => window.removeEventListener(MAP_CHANGED, reload);
   }, [reload]);
   const rebuild = useCallback(() => api(`/projects/${projectId}/map/build`, 'POST', {}), [projectId]);
-  return { status: got?.of === projectId ? got.status : null, rebuild };
+  return { status: got?.of === projectId ? got.status : undefined, rebuild };
 }
 
 export interface MapFound { hits: MapHit[]; more: number }
@@ -77,10 +82,14 @@ export function useMapDiff(projectId: string): MapDiffed | null {
   const [got, setGot] = useState<{ of: string; diff: MapDiffed | null } | null>(null);
   useEffect(() => {
     let current = true;
-    const seen = () => { if (current) api(`/projects/${projectId}/map/seen`, 'POST', {}).catch(() => undefined); };
-    api<MapDiffed>(`/projects/${projectId}/map/diff`)
-      .then((diff) => { if (current) setGot({ of: projectId, diff: { commits: diff.commits, files: diff.files, ids: diff.ids } }); seen(); })
-      .catch(() => { if (current) setGot({ of: projectId, diff: null }); seen(); });
+    api<MapDiffed>(`/projects/${projectId}/map/diff`).then(
+      (diff) => {
+        if (!current) return;
+        setGot({ of: projectId, diff: { commits: diff.commits, files: diff.files, ids: diff.ids } });
+        api(`/projects/${projectId}/map/seen`, 'POST', {}).catch(() => undefined);
+      },
+      () => { if (current) setGot({ of: projectId, diff: null }); },
+    );
     return () => { current = false; };
   }, [projectId]);
   return got?.of === projectId ? got.diff : null;
