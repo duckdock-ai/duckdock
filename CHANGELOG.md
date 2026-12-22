@@ -7,6 +7,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **On Windows, programs DuckDock started end when it is killed.** A server ended with `taskkill /F`, or by force
+  through the desktop app, left the programs it had started running, such as `docker` from the start-up check or a
+  dev server, and they kept the data folder busy. They now end with the server however it ends, and the start-up
+  check of containers no longer runs inside the data folder.
 - **Finished work is no longer marked "Ended without a report" too early.** A worker that changed files and ended
   with a message instead of `report_result` was taken at its word at once, so the request to report never came and
   the task said it ended without a report. It now gets that one request first; only if it still does not report is its

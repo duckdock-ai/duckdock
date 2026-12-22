@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { endsWithServer } from './windowsJob.js';
 
 const STEP_WITHIN_MS = 3_000;
 const STOPPED_CLEANLY = 0;
@@ -37,6 +38,7 @@ export function killGroup(child: Child): void {
 
 export function holdChild(child: Child): void {
   if (!running(child)) return;
+  endsWithServer(child.pid);
   const ended = new Promise<void>((resolve) => {
     child.once('exit', () => resolve());
     child.once('error', () => resolve());
