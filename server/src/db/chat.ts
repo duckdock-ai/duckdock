@@ -1,6 +1,7 @@
 import { redacted } from '../platform/redact.js';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, max, or, sql, type SQL } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
+import { outsideRecording } from '../platform/command.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
 import { chat, chatInputs, conversations, leadGoals, settings, type ChatRow, type Conversation } from './schema/index.js';
@@ -124,13 +125,14 @@ export function listChat(conversationId: string): ChatMessage[] {
   const shown = and(eq(chat.conversation_id, open.id), open.rewound ? lt(chat.id, open.rewound) : undefined);
   return orm.select().from(chat).where(shown).orderBy(desc(chat.id)).limit(SHOWN_LINES).all().reverse();
 }
-export function addChat(projectId: string, role: ChatMessage['role'], text: string, { images: imageNames = [], conversationId, uuid = undefined }: ChatExtra): ChatMessage {
+export function addChat(projectId: string, role: ChatMessage['role'], text: string, { images: imageNames = [], conversationId, uuid = undefined }: ChatExtra): ChatMessage | undefined {
   const ts = Date.now();
   const conversation = getConversation(conversationId);
-  if (!conversation) throw new Error(`conversation ${conversationId} not found`);
+  if (!conversation) return undefined;
   const message = orm.insert(chat).values({ project_id: projectId, ts, role, text: redacted(text), images: JSON.stringify(imageNames), conversation_id: conversation.id, uuid: uuid ?? null }).returning().get();
   const named = !conversation.title && role === 'user' && text.trim();
-  setConversation(conversation.id, { updated: ts, title: named ? titleOf(text) : conversation.title });
+  setConversation(conversation.id, { updated: ts });
+  if (named) outsideRecording(() => setConversation(conversation.id, { title: titleOf(text) }));
   if (named) announce({ type: 'conversations', project_id: projectId });
   announce({ type: 'chat', message });
   return message;

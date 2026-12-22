@@ -7,6 +7,13 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Deleting a conversation while the lead answers no longer stops DuckDock.** The answer was stopped, but its last
+  lines were still written to the conversation that was gone, and the server ended. A line for a conversation that
+  no longer exists is now dropped, so the answer ends quietly; the same holds when the whole project is deleted
+  during an answer, and for a `!command` whose output comes after its conversation was deleted.
+- **The title DuckDock gives a new conversation no longer offers Undo.** The first message names the conversation by
+  itself; that title was kept as the person's own change, so "Changed title of …" covered the draft and the board.
+  Only a title the person sets is a change they can undo.
 - **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
   such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
   addresses in order. Every private address of the name is checked before any of them is reached, and only checked

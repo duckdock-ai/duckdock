@@ -3,6 +3,7 @@ import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { addChat, addEvent, addNotice, createProject, createTask, listChat, listEvents, setChatText } from '../src/db.js';
 import { redacted } from '../src/platform/redact.js';
+import { present } from '../src/platform/present.shared.js';
 import { HIDDEN_KEY } from '../src/platform/secretShapes.shared.js';
 
 const mixed = (prefix: string, length: number) => prefix + 'aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC'.repeat(4).slice(0, length);
@@ -66,7 +67,7 @@ test('the task feed, chat lines and notices are stored with the keys hidden', ()
   addEvent(task.id, 'tool', 'worker', `Bash: echo ${key}`, { detail: `output ${key}` });
   const event = listEvents(task.id).at(-1);
   expect([event?.text, event?.detail]).toEqual([`Bash: echo ${HIDDEN_KEY}`, `output ${HIDDEN_KEY}`]);
-  const line = addChat(project.id, 'agent', `the token is ${key}`, { conversationId: currentConversation(project.id, signedBy()).id });
+  const line = present(addChat(project.id, 'agent', `the token is ${key}`, { conversationId: currentConversation(project.id, signedBy()).id }), 'the chat line');
   expect(line.text).toBe(`the token is ${HIDDEN_KEY}`);
   setChatText(line.id, `now ${key}`);
   expect(listChat(currentConversation(project.id, signedBy()).id).find((one) => one.id === line.id)?.text).toBe(`now ${HIDDEN_KEY}`);

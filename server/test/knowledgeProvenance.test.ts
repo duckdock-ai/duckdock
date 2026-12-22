@@ -9,11 +9,12 @@ import { showSaved } from '../src/chat/savedPages.js';
 import { savedOf } from '../src/chat/saved.shared.js';
 import { sourcedPages } from '../src/knowledge/pageSource.js';
 import { rememberInterval } from '../src/settings/config.js';
+import { present } from '../src/platform/present.shared.js';
 
 const project = createProject({ name: 'Provenance', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };
 const conversation = currentConversation(project.id, signedBy());
-const asked = addChat(project.id, 'user', 'The researcher must stay read-only.', { conversationId: conversation.id, uuid: 'turn-1' });
+const asked = present(addChat(project.id, 'user', 'The researcher must stay read-only.', { conversationId: conversation.id, uuid: 'turn-1' }), 'the asked line');
 const lead: Actor = { kind: 'lead', projectId: project.id, conversationId: conversation.id, mode: 'auto', message: () => lineSaid(conversation.id, 'turn-1') };
 
 test('a page the lead agent saves in a chat names that conversation and message, and the chat shows it with a link', () => {

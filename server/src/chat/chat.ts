@@ -209,7 +209,7 @@ async function answeredIn(at: Answering, spend: Spend, carried: string | null): 
   try { return await listened({ ...at, conversation }, { spec, say, spend, halt, bare: turn.bare, moved: carried !== null }); } finally { tools.close(); cutting.delete(conversation.id); }
 }
 
-interface Listening { bare?: boolean | undefined; moved: boolean; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spend: Spend; halt: AbortController }
+interface Listening { bare?: boolean | undefined; moved: boolean; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number } | undefined; spend: Spend; halt: AbortController }
 export interface Worked { ms: number; steps: number; tokens: number }
 type Steps = ReturnType<typeof turnSteps>;
 interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void; spend: Spend; conversation: Conversation; place: LeadPlace; moved: boolean; count: number; fill: ContextFilled | null; finished: AgentEventOf<'finished'> | null }
