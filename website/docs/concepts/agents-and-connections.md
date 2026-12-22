@@ -29,7 +29,7 @@ Agents are listed in <Label>Agents</Label>. Each one has:
 | Browser (`browser`) | Whether it may open the app in a browser. |
 | <Label>Sub-agents</Label> (`subagents`) | How many sub-agents one run may start, 0 to 6. Off (0) by default. |
 | Skills (`skills`) | Skills it gets in every task. |
-| Connection (`connection_id`) | An account of its own. Empty means the first working connection of its runtime. |
+| Connection (`connection_id`) | An account of its own. With no connection and no model of its own, the agent runs on the lead agent's connection and model while that connection works, and otherwise on the first working connection of its runtime, in the order the connections were added. The agent's screen and the models screen say which: “Same as the lead” with the model. |
 | <Label>Turn limit per run</Label> (`max_turns`) | How many turns one run may take. |
 | <Label>Role</Label> (`role`) | Your own word for lists. It changes neither the work nor rights. |
 

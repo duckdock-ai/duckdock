@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { personNoteAdd, personNoteRemove } from './personNotes.js';
 import { getMemory, getPipeline, getProject, getTask, listAgents, listEvents, listPipelines, listTasks, type Project, type Task } from '../db.js';
-import { providerCatalog, publicConnections } from '../agents/connections.js';
+import { agentModelSaid, providerCatalog, publicConnections } from '../agents/connections.js';
 import { signInInput, signInLink } from '../agents/connectionCommands.js';
 import { PROVIDERS } from '../people/auth.js';
 import { m } from '../platform/i18n.js';
@@ -199,7 +199,7 @@ export function agentTools({ project, turn, lead, tool }: Desk) {
       }),
     tool('sign_in_code', signInInput.description, { provider: z.enum(PROVIDERS), text: z.string() }, async (a) => (turn.asked ? attempt(() => run(signInInput, a, lead)) : text(m().showNobody))),
     tool('list_agents', 'Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.', {}, async () => text({
-      agents: listAgents().map((a) => ({ id: a.id, name: a.name, use_when: a.about || undefined, role: a.role, changes_files: a.read_only !== 1, browser: a.browser === 1, runtime: a.runtime, model: a.model || 'default' })),
+      agents: listAgents().map((a) => ({ id: a.id, name: a.name, use_when: a.about || undefined, role: a.role, changes_files: a.read_only !== 1, browser: a.browser === 1, runtime: a.runtime, model: agentModelSaid(a) })),
       models: await listModels('claude-code', null).then((list) => list.map((x) => x.id), () => []),
       pipelines: listPipelines().map((p) => ({ id: p.id, name: p.name, for: p.purpose || undefined, ends: ENDS_SAID[pipelineEnds(p)], stages: p.stages.map((s) => s.name), default: p.id === project.pipeline_id })),
     })),

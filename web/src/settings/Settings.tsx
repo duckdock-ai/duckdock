@@ -114,7 +114,7 @@ export function SettingsPage({ state, project, section, item, session, onSession
       {section === 'notifications' && <NotificationSettings state={state} notify={notify} />}
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <><AccountsPanel notify={notify} /><ApiTokens notify={notify} /></>}
-      {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} runtimes={state.runtimes} notify={notify} />}
+      {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} lead={state.lead_place} runtimes={state.runtimes} notify={notify} />}
       {section === 'permissions' && <PermissionsPanel project={project} focus={item} notify={notify} />}
       {section === 'trash' && <Trash notify={notify} />}
     </SettingsFrame>

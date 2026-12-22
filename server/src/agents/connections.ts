@@ -16,6 +16,7 @@ import type { AgentEventOf } from './adapters/types.js';
 import { directApiOf, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
 import { checkRun, claudeSpent, codexSpent, type Checked } from './checkRuns.js';
+import { leadRuntime, roleRun } from '../settings/config.js';
 
 const IV_BYTES = 12;
 const PROBE_TIMEOUT_MS = 90_000;
@@ -234,11 +235,37 @@ async function signedInElsewhere(c: Connection): Promise<boolean> {
 }
 
 type Placed = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
+const works = (c: Connection): boolean => c.checked === null || !refusalOf(c);
+function addedOrder(runtime: string, skip = ''): Connection[] {
+  const all = listConnections().filter((c) => c.id !== skip);
+  return [...all.filter((c) => serves(c, runtime)), ...all.filter((c) => !serves(c, runtime))];
+}
+
+export interface LeadPlaceShown { connection: Connection; model: string }
+export function leadFollowed(): LeadPlaceShown | null {
+  const lead = roleRun('lead');
+  const connection = getConnection(lead.connectionId) ?? addedOrder(leadRuntime()).find(works);
+  return connection && works(connection) ? { connection, model: lead.model } : null;
+}
+function followsLead(agent: Placed): LeadPlaceShown | null {
+  if (getConnection(agent.connection_id) || agent.model) return null;
+  const lead = leadFollowed();
+  return lead && (!agent.runtime || serves(lead.connection, agent.runtime)) ? lead : null;
+}
+
+const leadModelOf = (lead: LeadPlaceShown): string => lead.model || modelIds(lead.connection.models)[0] || '';
+export const shownLeadPlace = () => { const lead = leadFollowed(); return lead ? { connection_id: lead.connection.id, connection: lead.connection.name, runtimes: runtimesOf(lead.connection), model: leadModelOf(lead) } : null; };
+export function agentModelSaid(agent: Placed): string {
+  if (agent.model) return agent.model;
+  const lead = followsLead(agent);
+  return lead ? m().sameAsLead(leadModelOf(lead), lead.connection.name) : m().firstWorkingModel;
+}
+
 function poolOf(agent: Placed): Connection[] {
   const own = getConnection(agent.connection_id);
-  const all = listConnections().filter((c) => c.id !== own?.id);
-  const others = [...all.filter((c) => serves(c, agent.runtime)), ...all.filter((c) => !serves(c, agent.runtime))];
-  return !own ? others : limitedUntil(own) ? [own, ...others.filter((c) => c.provider === own.provider)] : [own];
+  if (own) return limitedUntil(own) ? [own, ...addedOrder(agent.runtime, own.id).filter((c) => c.provider === own.provider)] : [own];
+  const lead = followsLead(agent);
+  return lead ? [lead.connection, ...addedOrder(agent.runtime, lead.connection.id)] : addedOrder(agent.runtime);
 }
 
 export async function requireConnection(agent: Placed): Promise<Connection> {
@@ -275,10 +302,12 @@ export async function expectedPlace(agent: Placed): Promise<Omit<Place, 'model'>
 }
 
 export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Promise<Place> {
+  const lead = followsLead(agent);
   const connection = await requireConnection(agent);
   const runtime = await runtimeFor(connection, agent.runtime, order);
   if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime), 'missing');
-  if (modelChosenFor(agent, connection, runtime)) return { connection, runtime, model: modelFor(connection, agent.model) };
+  const chosen = lead?.connection.id === connection.id ? { ...agent, model: lead.model } : agent;
+  if (modelChosenFor(chosen, connection, runtime)) return { connection, runtime, model: modelFor(connection, chosen.model) };
   const api = directApiOf(connection);
   return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
 }

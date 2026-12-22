@@ -1,17 +1,18 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import { command, type Agent, type Connection, type Runtime } from '../platform/api';
+import { command, type Agent, type Connection, type LeadPlace, type Runtime } from '../platform/api';
 import { useT } from '../platform/i18n';
-import { ModelPickFields, type Picked } from '../platform/ModelPick';
+import { followedLead, ModelPickFields, type Picked } from '../platform/ModelPick';
 import { SettingRow } from '../platform/SettingRows';
 import { fieldMark } from '../platform/drafts';
 
 type Engine = Pick<Agent, 'runtime' | 'connection_id' | 'model' | 'effort'>;
 interface Props<F extends Engine> { form: F; setForm: (change: (f: F) => F) => void; connections: Connection[]; runtimes: Runtime[]; notify: (m: string) => void }
 
-export function AgentModelFields<F extends Engine>({ form, setForm, connections, notify }: Omit<Props<F>, 'runtimes'>) {
+export function AgentModelFields<F extends Engine>({ form, setForm, connections, lead, notify }: Omit<Props<F>, 'runtimes'> & { lead: LeadPlace | null | undefined }) {
   const t = useT();
+  const followed = followedLead(lead, { ...form, model: '' });
   const place = (connection_id: string) => command<{ runtime: string | null }>('agent.engine', { connection_id, runtime: form.runtime })
     .then(({ runtime }) => { if (runtime) setForm((f) => ({ ...f, runtime })); })
     .catch((e: Error) => notify(e.message));
@@ -21,7 +22,8 @@ export function AgentModelFields<F extends Engine>({ form, setForm, connections,
   };
   return (
     <ModelPickFields
-      runtime={null} listFor={form.runtime} connections={connections} emptyModel={t.agents.modelDefault} withEffort
+      runtime={null} listFor={form.runtime} connections={connections} withEffort accountHint={t.agents.accountHint}
+      emptyModel={followed?.model ? t.agents.sameAsLead(followed.model) : t.agents.modelDefault} emptyAccount={followed ? t.agents.sameAsLead(followed.connection) : undefined}
       marks={{ account: fieldMark('connection_id'), model: fieldMark('model'), effort: fieldMark('effort') }}
       value={{ account: form.connection_id ?? '', model: form.model, effort: form.effort }}
       onChange={pick}

@@ -1091,6 +1091,8 @@ export interface Messages {
   agentNameTaken: (name: string) => string;
   agentRuntimeUnknown: (runtime: string, known: string[]) => string;
   agentConnectionUnknown: (id: string) => string;
+  sameAsLead: (model: string, connection: string) => string;
+  firstWorkingModel: string;
   agentHasNoDefault: string;
   pipelineNameRequired: string;
   taskNeedsProjectAndTitle: string;

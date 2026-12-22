@@ -15,7 +15,9 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { AdminKeyField, BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
 import { CUSTOM_PROVIDER, DUCKDOCK_RUNTIME, OPENAI_COMPATIBLE, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
-import { api, type Agent, type Connection, type Runtime } from '../platform/api';
+import { api, type Agent, type Connection, type LeadPlace, type Runtime } from '../platform/api';
+import { agentModelLabel } from '../platform/ModelPick';
+import { useModelNames } from '../platform/useModels';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { AccountCard, useSignIns, type Account } from '../projects/Accounts';
@@ -85,16 +87,18 @@ export function WayFields({ offered, draft, set, kept, saved, own, plain, onAcco
   );
 }
 
-function AgentsThrough({ id, runtimes, agents, notify }: { id: string; runtimes: string[]; agents: Agent[]; notify: Notify }) {
+interface AgentsSeen { list: Agent[]; lead: LeadPlace | null | undefined }
+function AgentsThrough({ id, runtimes, agents, notify }: { id: string; runtimes: string[]; agents: AgentsSeen; notify: Notify }) {
   const t = useT();
-  const fitting = agents.filter((a) => !a.runtime || runtimes.includes(a.runtime));
+  const names = useModelNames('', agents.lead?.connection_id ?? null);
+  const fitting = agents.list.filter((a) => !a.runtime || runtimes.includes(a.runtime));
   if (!fitting.length) return null;
   const put = (agent: Agent, on: boolean) => { void api(`/agents/${agent.id}`, 'PATCH', { connection_id: on ? id : null }).catch((e: Error) => notify(e.message)); };
   return (
     <div className="model-agents">
       <Text weight="semibold">{t.models.agentsThrough}</Text>
       <Text type="supporting" color="secondary">{t.models.agentsThroughHint}</Text>
-      {fitting.map((a) => <Switch key={a.id} label={a.name} description={a.model || t.agents.modelDefault} value={a.connection_id === id} onChange={(on) => put(a, on)} />)}
+      {fitting.map((a) => <Switch key={a.id} label={a.name} description={agentModelLabel(t, agents.lead, a, names)} value={a.connection_id === id} onChange={(on) => put(a, on)} />)}
     </div>
   );
 }
@@ -133,7 +137,7 @@ export function saveAndCheck(draft: Draft, offered: Offered, made: string | null
   return saved.then((id) => api<{ ok: boolean; detail: string; reason: string }>(`/connections/${id}/check`, 'POST').then((r): Done => ({ phase: 'done', id, ...r })));
 }
 
-function ConnectResult({ outcome, runtime, agents, onClose, onFix, notify }: { outcome: Done; runtime: string; agents: Agent[]; onClose: () => void; onFix: () => void; notify: Notify }) {
+function ConnectResult({ outcome, runtime, agents, onClose, onFix, notify }: { outcome: Done; runtime: string; agents: AgentsSeen; onClose: () => void; onFix: () => void; notify: Notify }) {
   const t = useT();
   const drop = (id: string) => { void api(`/connections/${id}`, 'DELETE').then(onClose).catch((e: Error) => notify(e.message)); };
   const failure = outcome.ok ? null : t.models.failures[isFailure(t, outcome.reason) ? outcome.reason : 'unknown'];
@@ -156,7 +160,7 @@ function ConnectResult({ outcome, runtime, agents, onClose, onFix, notify }: { o
   );
 }
 
-function ConnectDialog({ offered, agents, onClose, onAccount, notify }: { offered: Offered; agents: Agent[]; onClose: () => void; onAccount: () => void; notify: Notify }) {
+function ConnectDialog({ offered, agents, onClose, onAccount, notify }: { offered: Offered; agents: AgentsSeen; onClose: () => void; onAccount: () => void; notify: Notify }) {
   const t = useT();
   const first = offered.ways[0] ?? 'local';
   const [draft, setDraft] = useState<Draft>(() => draftFor(t, offered, first));
@@ -213,7 +217,7 @@ export function TuneButton({ open, onToggle }: { open: boolean; onToggle: () => 
   return <Button size="sm" variant="ghost" label={open ? t.models.tuneClose : t.models.tune} aria-expanded={open} onClick={onToggle} />;
 }
 
-interface EditProps { current: Connection; offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; agents: Agent[]; onAccount: () => void; onSave: () => void; onRemove: () => void; onDropAdmin: () => void; notify: Notify }
+interface EditProps { current: Connection; offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; agents: AgentsSeen; onAccount: () => void; onSave: () => void; onRemove: () => void; onDropAdmin: () => void; notify: Notify }
 
 function ConnectionEdit({ current, offered, draft, set, agents, onAccount, onSave, onRemove, onDropAdmin, notify }: EditProps) {
   const t = useT();
@@ -235,7 +239,7 @@ function ConnectionEdit({ current, offered, draft, set, agents, onAccount, onSav
   );
 }
 
-function ConnectionRow({ current, offered, agents, onAccount, notify }: { current: Connection; offered: Offered | undefined; agents: Agent[]; onAccount: () => void; notify: Notify }) {
+function ConnectionRow({ current, offered, agents, onAccount, notify }: { current: Connection; offered: Offered | undefined; agents: AgentsSeen; onAccount: () => void; notify: Notify }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -280,8 +284,9 @@ function useThisComputer(connections: Connection[], notify: Notify) {
 
 const foundLine = (t: Dict, p: Offered) => (p.account?.signedIn ? t.models.signedInAs(p.account.detail || p.name) : p.found ? t.models.serverFound : p.env_key ? t.models.envKeyFound(p.env_key) : '');
 
-export function ModelsPanel({ connections, agents, runtimes, notify }: { connections: Connection[]; agents: Agent[]; runtimes: Runtime[]; notify: Notify }) {
+export function ModelsPanel({ connections, agents: list, lead, runtimes, notify }: { connections: Connection[]; agents: Agent[]; lead: LeadPlace | null | undefined; runtimes: Runtime[]; notify: Notify }) {
   const t = useT();
+  const agents = { list, lead };
   const [offered, reload] = useOffered();
   const [adding, setAdding] = useState<string | null>(null);
   const { server, catalog, here, serving } = useThisComputer(connections, notify);
