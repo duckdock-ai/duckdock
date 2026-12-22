@@ -39,7 +39,7 @@ export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: 
 
 export interface RunOptions { cwd?: string; env?: Record<string, string | undefined> }
 
-export interface Ran { status: number; stdout: string; stderr: string }
+export interface Ran { status: number | null; stdout: string; stderr: string }
 
 export function runProgram(command: string[], options: RunOptions = {}): Ran {
   const ran = Bun.spawnSync(command, { cwd: options.cwd ?? process.cwd(), env: options.env ?? process.env, stdout: 'pipe', stderr: 'pipe' });
