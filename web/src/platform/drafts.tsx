@@ -131,6 +131,11 @@ export function draftArrived(event: DraftShown, shown: boolean) {
   tell();
   nextReplay();
 }
+export function draftKept(draft: Draft) {
+  if (held.draft?.id === draft.id) return;
+  hold(draft, false);
+  tell();
+}
 export const useDraft = () => useSyncExternalStore(subscribe, () => held.draft);
 export const useDraftEnd = () => useSyncExternalStore(subscribe, () => held.ended);
 export const fieldMark = (key: string) => pointMark('field', key);

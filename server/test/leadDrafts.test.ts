@@ -1,5 +1,7 @@
 import { signedBy } from '../src/people/people.ee.js';
-import { currentConversation, updateConversation } from '../src/db.js';
+import { currentConversation, getConversation, updateConversation } from '../src/db.js';
+import { conversationShown } from '../src/chat/chatShown.js';
+import { present } from '../src/platform/present.shared.js';
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createProject, getProject, listAgents, listTasks, taskNeeds } from '../src/db.js';
@@ -52,6 +54,15 @@ test('a draft opens the agent form and saves nothing until the person saves it',
   await answer;
   expect(listAgents().find((a) => a.name === 'Reviewer two')?.read_only).toBe(1);
   expect(openDraft(conversationId)).toBeNull();
+});
+
+test('an open draft comes back with the conversation, so a reload shows it again', async () => {
+  const { answer, draft } = proposed('Reviewer after reload');
+  const conversation = present(getConversation(conversationId), 'the conversation');
+  expect(conversationShown(conversation, operator).draft?.id).toBe(draft.id);
+  run(draftDiscard, { project_id: project.id, id: draft.id }, operator);
+  await answer;
+  expect(conversationShown(conversation, operator).draft).toBeNull();
 });
 
 test('a discarded draft leaves nothing behind', async () => {

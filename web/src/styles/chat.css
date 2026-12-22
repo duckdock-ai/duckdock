@@ -198,7 +198,7 @@ button.link:hover { text-decoration: underline; }
 .steps-head { display: flex; align-items: center; gap: var(--spacing-1-5); min-width: 0; min-height: 24px; padding: 2px var(--spacing-1); margin-inline: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-element); background: none; color: var(--color-text-secondary); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
 .steps-head:hover, .steps-head:focus-visible { background: var(--color-overlay-hover); }
 .steps-head > b { flex: none; font-weight: 500; color: var(--color-text-secondary); }
-.steps-head > code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.steps-head > .steps-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steps-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
 .steps-mark.ok { color: var(--color-icon-success); }
 .steps-mark.failed, .steps-failed { color: var(--color-text-error); }

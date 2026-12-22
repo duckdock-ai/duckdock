@@ -7,6 +7,16 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **An open draft comes back after a page reload.** The interface held a draft of the lead agent only from the
+  event that announced it, so a reload lost it while the lead still waited for the answer. The conversation now
+  carries its open draft, and the draft shows again, filled in, where it was.
+- **The chat's running line says what the lead is doing in plain words.** It showed the tool name and its input in
+  a code font ("draft I split…", "Delete a task"); it now reads "Preparing a draft", "Looking over the tasks",
+  "Reading a file" and so on, in the font of the chat.
+- **Statecharts read at a glance.** Steps between the same two states are one arrow: a step back and forth gets a
+  head at each end with each letter beside the head it belongs to, steps one way with different letters share one
+  arrow with the letters together, and a step that stays in its state is one compact loop. Arrows no longer merge
+  into shared trunks. The todo chart went from 30 arrows with about 70 crossings to 15 arrows with one.
 - **A statechart can be read.** It opens fitted to its frame instead of wider than the panel; a state no view rule
   names shows a short summary of its variables ("tasks: 2 items, filter: done") instead of the whole record, so
   states that differ only inside a record are drawn once; and a step sentence used on many arrows is written once

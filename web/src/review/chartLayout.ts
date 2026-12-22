@@ -1,12 +1,14 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api';
 import type { ChartRegion, ChartState, Statechart } from '../../../server/src/shapes/statechart.shared';
 import { elk } from './elk';
+import { pairedSteps } from './chartPairs';
 
 export const BOX = { region: 'region', parent: 'parent', state: 'state', start: 'start' } as const;
 export type BoxKind = (typeof BOX)[keyof typeof BOX];
 export interface Box { id: string; kind: BoxKind; x: number; y: number; width: number; height: number; lines: string[]; state: ChartState | null }
 export interface Point { x: number; y: number }
-export interface Arrow { id: string; from: string; to: string; points: Point[]; label: { x: number; y: number; width: number; height: number; text: string } | null }
+export interface ArrowLabel { x: number; y: number; width: number; height: number; text: string }
+export interface Arrow { id: string; from: string; to: string; both: boolean; points: Point[]; labels: ArrowLabel[] }
 export interface Laid { width: number; height: number; boxes: Box[]; arrows: Arrow[] }
 
 export const STATE_FONT = '600 13px';
@@ -67,7 +69,7 @@ function wrap(text: string, measure: Measure): string[] {
 
 export interface Drawn { kind: BoxKind; lines: string[]; state: ChartState | null }
 export interface Size { width: number; height: number }
-interface Build { measure: Measure; drawn: Map<string, Drawn>; edges: ElkExtendedEdge[]; sized: Map<string, Size> }
+interface Build { measure: Measure; drawn: Map<string, Drawn>; edges: ElkExtendedEdge[]; sized: Map<string, Size>; twoWay: Set<string> }
 
 function leaf(state: ChartState, b: Build): ElkNode {
   const lines = wrap(state.path.at(-1) ?? '', b.measure);
@@ -108,16 +110,16 @@ function nest(owner: string, states: ChartState[], depth: number, b: Build): Elk
   return out;
 }
 
+const LABEL_AT = { head: 'HEAD', tail: 'TAIL', middle: 'CENTER' } as const;
+function edgeLabel(text: string, at: keyof typeof LABEL_AT, b: Build) {
+  return text ? [{ text, width: Math.ceil(b.measure(text, LABEL_FONT)) + LABEL_PAD, height: LABEL_HEIGHT, layoutOptions: { 'elk.edgeLabels.placement': LABEL_AT[at] } }] : [];
+}
+
 function regionNode(region: ChartRegion, index: number, alone: boolean, b: Build): ElkNode[] {
-  const said = new Set<string>();
-  region.steps.forEach((step, i) => {
-    const key = `${step.to}${SEPARATOR}${step.label}`;
-    const first = !said.has(key);
-    said.add(key);
-    b.edges.push({
-    id: `${index}:${i}`, sources: [step.from], targets: [step.to],
-    labels: step.label && first ? [{ text: step.label, width: Math.ceil(b.measure(step.label, LABEL_FONT)) + LABEL_PAD, height: LABEL_HEIGHT }] : [],
-    });
+  pairedSteps(region.steps).forEach((step, i) => {
+    const id = `${index}:${i}`;
+    if (step.both) b.twoWay.add(id);
+    b.edges.push({ id, sources: [step.from], targets: [step.to], labels: [...edgeLabel(step.head, 'head', b), ...edgeLabel(step.tail, 'tail', b), ...edgeLabel(step.middle, 'middle', b)] });
   });
   const id = `region${index}`;
   if (alone && !region.name) return nest(id, region.states, 0, b);
@@ -135,28 +137,29 @@ export function boxesOf(node: ElkNode, drawn: Map<string, Drawn>, out: Box[]): B
   return out;
 }
 
-export function arrowOf(edge: ElkExtendedEdge): Arrow | null {
+const ONE_WAY: ReadonlySet<string> = new Set();
+export function arrowOf(edge: ElkExtendedEdge, twoWay = ONE_WAY): Arrow | null {
   const section = edge.sections?.[0];
   const [from] = edge.sources;
   const [to] = edge.targets;
   if (!section || from === undefined || to === undefined) return null;
-  const label = edge.labels?.[0];
   return {
-    id: edge.id, from, to,
+    id: edge.id, from, to, both: twoWay.has(edge.id),
     points: [section.startPoint, ...(section.bendPoints ?? []), section.endPoint],
-    label: label?.text ? { x: label.x ?? 0, y: label.y ?? 0, width: label.width ?? 0, height: label.height ?? 0, text: label.text } : null,
+    labels: (edge.labels ?? []).flatMap((label) => (label.text ? [{ x: label.x ?? 0, y: label.y ?? 0, width: label.width ?? 0, height: label.height ?? 0, text: label.text }] : [])),
   };
 }
 
 export const FLOW = { down: 'DOWN', right: 'RIGHT' } as const;
 export type Flow = (typeof FLOW)[keyof typeof FLOW];
-export async function layOut(chart: Statechart, family: string, flow: Flow, sized: Map<string, Size> = new Map()): Promise<Laid> {
-  const b: Build = { measure: measurer(family), drawn: new Map(), edges: [], sized };
+export const SEPARATE_ARROWS = { 'elk.layered.mergeEdges': 'false', 'elk.edgeLabels.inline': 'false' };
+export async function layOut(chart: Statechart, family: string, flow: Flow, sized: Map<string, Size> = new Map(), own: Record<string, string> = {}): Promise<Laid> {
+  const b: Build = { measure: measurer(family), drawn: new Map(), edges: [], sized, twoWay: new Set() };
   const alone = chart.regions.length === 1 && flow === FLOW.down;
   const children = chart.regions.flatMap((region, i) => regionNode(region, i, alone, b));
-  const graph: ElkNode = { id: 'root', layoutOptions: { ...OPTIONS, ...(sized.size ? ROOMY : {}), 'elk.direction': flow }, children, edges: b.edges };
+  const graph: ElkNode = { id: 'root', layoutOptions: { ...OPTIONS, ...(sized.size ? ROOMY : {}), ...own, 'elk.direction': flow }, children, edges: b.edges };
   const laid = await elk().layout(graph);
   const arrows: Arrow[] = [];
-  for (const edge of laid.edges ?? []) { const arrow = arrowOf(edge); if (arrow) arrows.push(arrow); }
+  for (const edge of laid.edges ?? []) { const arrow = arrowOf(edge, b.twoWay); if (arrow) arrows.push(arrow); }
   return { width: laid.width ?? 0, height: laid.height ?? 0, boxes: boxesOf(laid, b.drawn, []), arrows };
 }
