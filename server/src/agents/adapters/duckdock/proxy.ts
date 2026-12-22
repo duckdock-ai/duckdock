@@ -45,16 +45,34 @@ function refuse(client: Socket, status: string, reason: string) {
   client.end(`HTTP/1.1 ${status}\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: ${Buffer.byteLength(reason)}\r\n\r\n${reason}`);
 }
 
-function relay(client: Socket, target: Target, initial: Buffer) {
-  const upstream = connect(target.port, target.host, () => {
+function reach(address: string, port: number): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const upstream = connect(port, address);
+    upstream.once('error', reject);
+    upstream.once('connect', () => { upstream.off('error', reject); resolve(upstream); });
+  });
+}
+
+async function dial(addresses: string[], port: number): Promise<Socket> {
+  let failure: unknown = new Error('no address to try');
+  for (const address of addresses) {
+    try { return await reach(address, port); } catch (error) { failure = error; }
+  }
+  throw failure;
+}
+
+function relay(client: Socket, target: Target, addresses: string[], initial: Buffer) {
+  const unreachable = () => refuse(client, '502 Bad Gateway', `could not reach ${target.host}`);
+  dial(addresses, target.port).then((upstream) => {
+    if (client.destroyed) { upstream.destroy(); return; }
+    upstream.on('error', unreachable);
+    client.on('error', () => upstream.destroy());
+    client.on('close', () => upstream.destroy());
     if (target.tunnel) client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     if (initial.length) upstream.write(initial);
     upstream.pipe(client);
     client.pipe(upstream);
-  });
-  upstream.on('error', () => refuse(client, '502 Bad Gateway', `could not reach ${target.host}`));
-  client.on('error', () => upstream.destroy());
-  client.on('close', () => upstream.destroy());
+  }, unreachable);
 }
 
 const named = (host: string, port: number) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
@@ -67,20 +85,21 @@ export interface ProxyWays { privates?: boolean; resolve?: Resolve }
 const hostOfTarget = (target: string): string => (target.startsWith('[') ? target.slice(1, target.indexOf(']')) : target.slice(0, target.lastIndexOf(':') < 0 ? target.length : target.lastIndexOf(':')));
 export const privateReach = (guard: RunSpec['guard']): HostCheck => async (target) => (isPrivateName(hostOfTarget(target)) ? guard(NETWORK_ASK, { host: target }, false) : { allow: true });
 
-async function reached(target: Target, check: HostCheck, ways: ProxyWays): Promise<{ address: string } | { status: string; reason: string }> {
+const isInner = (address: string): boolean => isPrivateAddress(address.replace(MAPPED, '')) && !isLocalAddress(address);
+
+async function reached(target: Target, check: HostCheck, ways: ProxyWays): Promise<{ addresses: string[] } | { status: string; reason: string }> {
   const asked = await check(named(target.host, target.port));
   if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is not allowed` };
-  const found = await (ways.resolve ?? resolveAll)(target.host);
-  const [first] = found;
-  if (!first) return { status: '502 Bad Gateway', reason: `could not resolve ${target.host}` };
-  const inner = ways.privates ? found.find((one) => isPrivateAddress(one.address.replace(MAPPED, '')) && !isLocalAddress(one.address)) : undefined;
-  if (inner) {
-    const asked = await check(named(inner.address.replace(MAPPED, ''), target.port));
-    if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is in the private network` };
+  const addresses = [...new Set((await (ways.resolve ?? resolveAll)(target.host)).map((one) => one.address))];
+  if (!addresses.length) return { status: '502 Bad Gateway', reason: `could not resolve ${target.host}` };
+  const inner = ways.privates ? [...new Set(addresses.filter(isInner).map((one) => one.replace(MAPPED, '')))] : [];
+  for (const address of inner) {
+    const answer = await check(named(address, target.port));
+    if (!answer.allow) return { status: '403 Forbidden', reason: answer.reason ?? `${target.host} is in the private network` };
   }
-  if (!found.some((one) => isLocalAddress(one.address))) return { address: first.address };
+  if (!addresses.some(isLocalAddress)) return { addresses };
   const local = await check(named(LOCAL_NAME, target.port));
-  return local.allow ? { address: first.address } : { status: '403 Forbidden', reason: local.reason ?? `${target.host} is this machine` };
+  return local.allow ? { addresses } : { status: '403 Forbidden', reason: local.reason ?? `${target.host} is this machine` };
 }
 
 function answered(client: Socket, status: string, text: string) {
@@ -126,8 +145,8 @@ function serve(client: Socket, check: HostCheck, local: LocalAnswer | undefined,
     const target = end === -1 ? null : targetOf(text);
     if (!target) { refuse(client, '400 Bad Request', 'not a proxy request'); return; }
     void reached(target, check, ways).then((where) => {
-      if (!('address' in where)) { refuse(client, where.status, where.reason); return; }
-      relay(client, { ...target, host: where.address }, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
+      if (!('addresses' in where)) { refuse(client, where.status, where.reason); return; }
+      relay(client, target, where.addresses, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
     });
   };
   client.on('data', onData);
