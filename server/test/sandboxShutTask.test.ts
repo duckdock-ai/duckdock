@@ -4,7 +4,9 @@ import { realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const HELD_WITHIN_MS = 30_000;
 const TEST_WITHIN_MS = 60_000;

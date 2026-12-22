@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import { run, type Actor, type PersonRef } from '../src/platform/command.js';
 import { hostCredential } from '../src/services/hostAccess.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { makeConnection, serviceConnect, serviceConnections, serviceDelete, serviceList } from '../src/services/serviceCommands.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 const EXECUTABLE = 0o755;
 const signed: string[] = [];

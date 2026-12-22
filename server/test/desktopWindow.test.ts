@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { CHANNELS } from '../../desktop/src/app/bridge.js';
 import { DESKTOP_LOG, LOGS_FOLDER } from '../../desktop/src/app/endings.js';
 import { PORT_FILE } from '../../desktop/src/app/serverPort.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 interface MenuItem { label?: string; click?: () => void }
 interface QuitEvent { prevented: boolean; preventDefault: () => void }
@@ -88,7 +88,7 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catc
 
 Object.assign(process.env, {
   DUCKDOCK_DESKTOP_BUN: process.execPath,
-  DUCKDOCK_DESKTOP_ENTRY: join(import.meta.dir, 'desktopFakeServer.ts'),
+  DUCKDOCK_DESKTOP_ENTRY: join(import.meta.dir, 'kit', 'desktopFakeServer.ts'),
   DUCKDOCK_DESKTOP_WEB_DIST: 'web',
   DUCKDOCK_FAKE_WORK: workFile,
   DUCKDOCK_FAKE_PID: pidFile,

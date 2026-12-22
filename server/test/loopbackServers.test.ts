@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fakeModel } from './fakeModel.js';
+import { fakeModel } from './kit/model.js';
 
 const TESTS = import.meta.dirname;
 const SERVES = /Bun\.serve\(\{/g;

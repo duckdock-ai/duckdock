@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { replyText } from '../src/agents/adapters/types.js';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';

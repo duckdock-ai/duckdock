@@ -7,7 +7,7 @@ import { sandboxRefusal } from '../src/flows/policy.js';
 import { hereOpen } from '../src/here/hereCommands.js';
 import { m } from '../src/platform/i18n.js';
 import { run } from '../src/platform/command.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-shuts-')));
 const config = join(base, 'claude-config');

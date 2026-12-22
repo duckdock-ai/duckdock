@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { buildFixture } from '../../evals/src/lib/fixture.js';
 import { createProject, createTask, saveMemory } from '../src/db.js';
 import { caseArchive } from '../src/evals/caseArchive.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 const PERSON = { author: 'Ada', origin: 'person' as const };
 const PAUSE_MS = 5;

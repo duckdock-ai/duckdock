@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import '../src/flows/dispatcher.js';
 import { createConnection, createProject, createTask, deleteConnection, endRunRow, forgetSettingsStartingWith, getGoal, listChat, newId, RUN_KIND, setConnection, setSetting, setTask, startRunRow } from '../src/db.js';
-import { scriptedModel } from './fakeTurns.js';
+import { scriptedModel } from './kit/model.js';
 import { payloadOf } from '../src/chat/chatInputs.js';
 import { orm } from '../src/db/connection.js';
 import { chatInputs } from '../src/db/schema/index.js';
@@ -13,7 +13,7 @@ import { goalSet, goalStop, watchGoals } from '../src/chat/goals.js';
 import { weightedOfDollars } from '../src/agents/prices.js';
 import { run } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 const WAKE_WITHIN_MS = 10_000;
 

@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { LISTENING_FILE, PORT_TAKEN_EXIT, listeningIn } from '../src/platform/listening.js';
 import { LISTENING_FILE as DESKTOP_LISTENING_FILE, NEWER_DATA_EXIT as DESKTOP_NEWER_DATA_EXIT, PORT_TAKEN_EXIT as DESKTOP_PORT_TAKEN_EXIT } from '../../desktop/src/app/serverPort.js';
 import { NEWER_DATA_EXIT } from '../src/db/migrate.js';
-import { LOOPBACK, startInstance, until } from './instance.js';
+import { LOOPBACK } from '../src/platform/http.js';
+import { startInstance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const ENTRY = join(import.meta.dir, '..', 'src', 'index.ts');
 const READY_WITHIN_MS = 20_000;

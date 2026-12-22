@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +12,8 @@ import { problemResolve } from '../src/improve/problems.js';
 import { run } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { ON_BY_DEFAULT } from '../src/shapes/ruleDefaults.shared.js';
-import { anthropicError, fakeModel, json, type Reply } from './fakeModel.js';
-import { until } from './instance.js';
+import { anthropicError, fakeModel, json, type Reply } from './kit/model.js';
+import { until } from './kit/wait.js';
 import '../src/flows/rules.js';
 
 const SETTLE_MS = 60_000;

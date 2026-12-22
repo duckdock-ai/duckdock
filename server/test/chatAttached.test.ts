@@ -5,7 +5,7 @@ import { m } from '../src/platform/i18n.js';
 import { attachedNamed, attachedText, imagesNamed, readAttached, saveImages } from '../src/chat/chatTurn.js';
 
 const base64 = (text: string) => Buffer.from(text).toString('base64');
-const fixture = (name: string) => readFileSync(join(import.meta.dir, 'fixtures', 'knowledge', name)).toString('base64');
+const fixture = (name: string) => readFileSync(join(import.meta.dir, 'kit', 'fixtures', 'knowledge', name)).toString('base64');
 
 test('a text file goes to the agent by name with its text, comes back whole, and a binary no reader reads is refused', () => {
   const kept = saveImages([{ type: 'text/csv', name: 'orders 2026.csv', data: base64('id,total\n1,42\n') }]);

@@ -1,10 +1,11 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting, setTask } from '../src/db.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { present } from '../src/platform/present.shared.js';

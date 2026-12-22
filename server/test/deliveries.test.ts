@@ -9,7 +9,7 @@ import { DELIVERY_BACKOFF_MS, DELIVERY_STALE_MS, attemptDelivery, deliveryRetry,
 import { deliverDigest } from '../src/notify/digest.js';
 import { run, type PersonRef } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 const SETTLE_MS = 10_000;
 const SERVICE = 'test-chat';

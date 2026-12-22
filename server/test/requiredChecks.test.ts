@@ -9,7 +9,7 @@ import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 const SERVICE = 'test.hub';
 const SITE = 'https://hub.test';

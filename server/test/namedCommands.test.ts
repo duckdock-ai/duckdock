@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const ENDS_WITHIN_MS = 10_000;
 const projectShape = z.object({ id: z.string() });

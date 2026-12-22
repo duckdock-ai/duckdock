@@ -16,7 +16,7 @@ import { announce } from '../src/platform/lifecycle.js';
 
 setSetting('service_terms_model', '');
 
-const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
+const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
 const git = (cwd: string, ...args: string[]) => { const ran = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], { cwd }); if (ran.exitCode !== 0) throw new Error(ran.stderr.toString()); };
 function repoWith(files: Record<string, string>): string {

@@ -5,7 +5,7 @@ import { createProject, createTask, getProject, getTask, setTask } from '../src/
 import { workplace } from '../src/flows/agentStart.js';
 import { localPlace, LOCAL_PLACE } from '../src/places/local.js';
 import { present } from '../src/platform/present.shared.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 test('a task keeps the commit of the base branch it started from, also after the base moves on', async () => {
   const repo = repository({ 'a.txt': 'one\n' });

@@ -11,7 +11,7 @@ import { connectionCheck, providerList } from '../src/agents/connectionCommands.
 import { setupRead } from '../src/admin/setup.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { fakeModel, type FakeModel, type Reply } from './fakeModel.js';
+import { fakeModel, type FakeModel, type Reply } from './kit/model.js';
 
 const operator: Actor = { kind: 'operator' };
 const GOOD_KEY = 'good-key';

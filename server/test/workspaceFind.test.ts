@@ -4,7 +4,7 @@ import { conversationUpdate } from '../src/chat/chatCommands.js';
 import { addChat, createConversation, createProject, createTask, saveMemory } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { workspaceFind } from '../src/projects/findCommands.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const TASKS_IN_A_BIG_WORKSPACE = 3000;
 const FAST_ENOUGH_MS = 200;

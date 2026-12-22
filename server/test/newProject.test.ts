@@ -10,7 +10,7 @@ import { signedBy } from '../src/people/people.ee.js';
 import { run } from '../src/platform/command.js';
 import { placeInside } from '../src/platform/pathGuard.js';
 import { keepContextFiles, recentRepos, workspaceKind } from '../src/projects/sources.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 const repos: string[] = [];

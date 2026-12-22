@@ -15,7 +15,7 @@ const bin = mkdtempSync(join(tmpdir(), 'duckdock-fake-codex-'));
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-codex-copy-'));
 const home = mkdtempSync(join(tmpdir(), 'duckdock-codex-home-'));
 const scratch = mkdtempSync(join(tmpdir(), 'duckdock-codex-scratch-'));
-copyFileSync(join(import.meta.dir, 'fixtures', 'fake-codex'), join(bin, 'codex'));
+copyFileSync(join(import.meta.dir, 'kit', 'fixtures', 'fake-codex'), join(bin, 'codex'));
 chmodSync(join(bin, 'codex'), EXECUTABLE);
 afterAll(() => { for (const folder of [bin, copy, home, scratch]) rmSync(folder, { recursive: true, force: true }); });
 

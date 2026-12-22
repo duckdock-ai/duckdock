@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { leadOptions } from './leadRun.js';
+import { leadOptions } from './kit/lead.js';
 import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { createProject, currentConversation, getProject, listConnections, type Project } from '../src/db.js';

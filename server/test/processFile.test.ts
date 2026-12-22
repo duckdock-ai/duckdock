@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +13,7 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import '../src/tasks/taskCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { getProject, listAgents, livePermissionRules, openNoticesOf, type Project } from '../src/db.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 const PROCESS = '.duckdock/process.yaml';

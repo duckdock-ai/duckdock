@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { startInstance, type Instance } from './instance.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });

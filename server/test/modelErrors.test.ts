@@ -12,7 +12,7 @@ import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { tmpdir } from 'node:os';
 import { isOverflow } from '../src/agents/adapters/duckdock/compaction.js';
 import { ModelError, ModelLimited, type ModelErrorKind, type ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
-import { anthropicError, anthropicStreamError, drained, fakeModel, turnRequest, type Reply } from './fakeModel.js';
+import { anthropicError, anthropicStreamError, drained, fakeModel, turnRequest, type Reply } from './kit/model.js';
 
 const OUTPUT = 1000;
 const HOUR_S = 3600;

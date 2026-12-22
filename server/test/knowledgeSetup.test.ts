@@ -9,7 +9,7 @@ import { run } from '../src/platform/command.js';
 
 setSetting('service_terms_model', '');
 
-const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
+const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
 
 test('the knowledge step shows what it would search and leaves out, and changes nothing until the person agrees', async () => {

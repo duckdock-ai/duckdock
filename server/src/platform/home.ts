@@ -10,7 +10,7 @@ const TEST_RUN = 'test';
 function resolveHome(): string {
   const home = process.env.DUCKDOCK_HOME ?? DEFAULT_HOME;
   if (process.env.NODE_ENV === TEST_RUN && resolve(home) === resolve(DEFAULT_HOME)) {
-    throw new Error(`a test run must not open the live data folder ${DEFAULT_HOME}: set DUCKDOCK_HOME to a temporary folder, or run the tests through the preload server/test/home.ts (bun run test)`);
+    throw new Error(`a test run must not open the live data folder ${DEFAULT_HOME}: set DUCKDOCK_HOME to a temporary folder, or run the tests through the preload server/test/kit/preload.ts (bun run test)`);
   }
   return home;
 }

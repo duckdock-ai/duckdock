@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOOPBACK, PORT_FILE } from '../../desktop/src/app/serverPort.js';
 import { STOP_GRACE_MS, ServerStartFailed, startServer } from '../../desktop/src/app/serverProcess.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 const GONE_WITHIN_MS = 5_000;
 const STUBBORN_TEST_MS = 20_000;
@@ -20,7 +20,7 @@ async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), '
   const lines: string[] = [];
   const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}), ...fake };
   const running = await startServer({
-    launch: { command: process.execPath, args: [join(import.meta.dir, 'desktopTreeServer.ts')], cwd: import.meta.dir, env },
+    launch: { command: process.execPath, args: [join(import.meta.dir, 'kit', 'desktopTreeServer.ts')], cwd: import.meta.dir, env },
     home,
     path: process.env.PATH,
     log: (line) => lines.push(line),

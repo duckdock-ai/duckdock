@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { addStepRun, addStepType } from '../src/flows/stepRegistry.js';
 import { pipelineLacks, pipelineTryStep } from '../src/flows/pipelineCommands.js';

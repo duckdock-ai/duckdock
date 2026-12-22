@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { ends } from '../src/shapes/stepResult.shared.js';
 import { expect, test } from 'bun:test';
 import '../src/flows/dispatcher.js';

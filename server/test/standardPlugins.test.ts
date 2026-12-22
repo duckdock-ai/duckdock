@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });

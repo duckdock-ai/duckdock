@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { beforeAll, expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,8 @@ import { arrive, setWhereabouts } from '../src/people/people.ee.js';
 import { taskCreate, taskRunFrom } from '../src/tasks/taskCommands.js';
 import { watchOverlaps } from '../src/tasks/overlapWatch.js';
 import { STEP } from '../src/shapes/steps.shared.js';
-import { git, repository, until } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 import { runRules } from '../src/flows/rules.js';
 import '../src/flows/taskValues.js';
 

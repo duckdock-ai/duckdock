@@ -3,7 +3,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
 const TEST_WITHIN_MS = 60_000;

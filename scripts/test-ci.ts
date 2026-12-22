@@ -1,6 +1,8 @@
-import { appendFileSync, readdirSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { buildTemplate } from '../server/test/kit/template.ts';
+import { RUN_ROOT_ENV, RUN_ROOT_PREFIX, TEMPLATE_ENV, TEMPLATE_FILE } from '../server/test/kit/run.ts';
 
 const SERVER = resolve(import.meta.dirname, '..', 'server');
 const TESTS = 'test';
@@ -11,6 +13,10 @@ const only = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 
 interface Ran { file: string; code: number; output: string }
 
+const runRoot = mkdtempSync(join(tmpdir(), RUN_ROOT_PREFIX));
+const template = join(runRoot, TEMPLATE_FILE);
+const runEnv = { ...process.env, [RUN_ROOT_ENV]: runRoot, [TEMPLATE_ENV]: template };
+
 const testFiles = (): string[] => readdirSync(join(SERVER, TESTS))
   .filter((name) => TEST_FILE.test(name))
   .map((name) => `${TESTS}/${name}`)
@@ -19,7 +25,7 @@ const testFiles = (): string[] => readdirSync(join(SERVER, TESTS))
 
 async function runFile(file: string): Promise<Ran> {
   if (dry) return { file, code: 0, output: `$ bun test ${file}\n` };
-  const child = Bun.spawn([process.execPath, 'test', `./${file}`], { cwd: SERVER, stdout: 'pipe', stderr: 'pipe' });
+  const child = Bun.spawn([process.execPath, 'test', `./${file}`], { cwd: SERVER, env: runEnv, stdout: 'pipe', stderr: 'pipe' });
   const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { file, code, output: `${out}${err}` };
 }
@@ -46,6 +52,8 @@ function announce(flaky: string[]) {
 
 const started = Date.now();
 const files = testFiles();
+if (!dry) buildTemplate(template);
+process.on('exit', () => { rmSync(runRoot, { recursive: true, force: true }); });
 const LOCAL_SHARE = 2;
 const asked = Number(process.env.DUCKDOCK_TEST_WORKERS);
 const workers = asked > 0 ? asked : process.env.CI ? availableParallelism() : Math.max(1, Math.floor(availableParallelism() / LOCAL_SHARE));

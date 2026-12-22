@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { nextWake, snoozedNow, snoozeItem } from '../src/notify/snooze.shared.js';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const HOUR_MS = 3_600_000;
 const START_WITHIN_MS = 60_000;

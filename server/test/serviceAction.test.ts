@@ -12,7 +12,9 @@ const SERVICES = CORE_SERVICES;
 const actionsOf = (id: string) => SERVICES.find((one) => one.id === id)?.actions ?? [];
 const listOf = (id: string, list: string) => SERVICES.find((one) => one.id === id)?.lists?.find((one) => one.id === list);
 import { stepValue, storedFields } from '../src/flows/stepField.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
 const TEST_WITHIN_MS = 60_000;

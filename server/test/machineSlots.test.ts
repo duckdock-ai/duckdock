@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import { MACHINE_SLOTS_MAX, MACHINE_SLOTS_MIN, MEMORY_RECHECK_MS, measureMemoryW
 import { availableMemory } from '../src/platform/machine.js';
 import { m } from '../src/platform/i18n.js';
 import { GIB } from '../src/platform/units.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { run } from '../src/platform/command.js';
 import { configSet } from '../src/settings/config.js';
 

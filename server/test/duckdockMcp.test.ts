@@ -76,7 +76,7 @@ test('a listed schema always becomes an object root, keeping what it says and dr
 
 test('a command tool server starts in the working copy of the run, so the files it writes by a relative name land there', async () => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-mcp-cwd-')));
-  const link = await mcpTools({ where: { command: process.execPath, args: [join(import.meta.dir, 'fixtures', 'stdio-mcp', 'server.ts')], env: {} } }, { PATH: process.env.PATH ?? '' }, MCP_CALL_MS, folder);
+  const link = await mcpTools({ where: { command: process.execPath, args: [join(import.meta.dir, 'kit', 'fixtures', 'stdio-mcp', 'server.ts')], env: {} } }, { PATH: process.env.PATH ?? '' }, MCP_CALL_MS, folder);
   try {
     expect(link.failed).toEqual([]);
     const answer = await link.tools[0]?.run({}, new AbortController().signal);

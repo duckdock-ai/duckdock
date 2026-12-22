@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createPermissionRule, getPermissionRule } from '../src/db.js';
 import { orm } from '../src/db/connection.js';
 import { permissionRules } from '../src/db/schema/index.js';
-import { errorText } from './errorText.js';
+import { errorText } from './kit/errorText.js';
 
 test('a failed query in a test names the SQLite reason, not only the query', () => {
   const rule = createPermissionRule({

@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { createProject, createTask, getEvalCase, setTask, updateProject } from '../src/db.js';
 import { evalCaseFromTask, evalCaseUpdate } from '../src/evals/evalCommands.js';
 import { run } from '../src/platform/command.js';
-import { git, repository, until } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 
 const CHECK_WITHIN_MS = 120_000;
 const WRONG = "export const greet = (name: string): string => `Helo, ${name}!`;\n";

@@ -19,7 +19,7 @@ const Case = z.object({ repo: z.string(), ask: z.string(), files: z.array(z.stri
 const Cases = z.object({ repos: z.array(Repo), cases: z.array(Case) });
 type Repo = z.infer<typeof Repo>;
 
-const HERE = new URL('../../test/fixtures/map-eval/', import.meta.url);
+const HERE = new URL('../../test/kit/fixtures/map-eval/', import.meta.url);
 const SELF = 'self';
 const OWN_ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const REPOS = join(tmpdir(), 'duckdock-map-eval-repos');

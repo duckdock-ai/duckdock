@@ -7,7 +7,7 @@ import { getHereSession } from '../src/db.js';
 import { hereOpen, hereTurnChanges, hereUndo } from '../src/here/hereCommands.js';
 import { beginTurn, endTurn } from '../src/here/hereState.js';
 import { keepTurnStart } from '../src/here/turnUndo.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 

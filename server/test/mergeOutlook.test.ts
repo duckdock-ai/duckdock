@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mergeState } from '../src/platform/git.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 test('a change the worker left uncommitted is counted and said to be committed on apply', async () => {
   const repo = repository({ 'calc.js': 'export const add = (a, b) => a + b;\n' });

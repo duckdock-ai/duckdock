@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { forgetStepStart, markStepStart, stepRef } from '../src/platform/stepStart.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 
 const TASK = 'task-1';
 const repo = repository({ 'README.md': 'start\n', 'kept.txt': 'kept\n' });

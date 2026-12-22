@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { END, PASS, chainEdges, standardRoute } from '../src/flows/steps.js';
 import { STEP } from '../src/shapes/steps.shared.js';
