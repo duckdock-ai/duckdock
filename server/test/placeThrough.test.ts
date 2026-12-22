@@ -38,7 +38,7 @@ test('the Bash of DuckDock\'s own runtime starts its command through the place, 
 test('a check and a process a run starts go through the place', async () => {
   writeFileSync(log, '');
   expect(await runCheck('echo checked', work, null, ANSWER_MS, through)).toMatchObject({ ok: true });
-  const launched = await runLaunch({ readOnly: false, guard: allow, isolation: undefined, env: {}, ports: () => [], cwd: work, at: through })('echo served', 0);
+  const launched = await runLaunch({ readOnly: false, guard: allow, isolation: undefined, env: {}, ports: () => [], cwd: work, at: through })('echo served', 0, join(work, 'served.log'));
   expect(launched.file).toBe(recorder);
   expect(launched.args.slice(-2)).toEqual(['-c', 'echo served']);
   expect(passed().some((line) => line.endsWith('-c echo checked'))).toBe(true);

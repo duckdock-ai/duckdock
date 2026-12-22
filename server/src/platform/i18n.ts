@@ -148,7 +148,10 @@ const en: Messages = {
   licenseBad: 'This is not a DuckDock license: the signature does not match. Paste the whole certificate as it was issued.',
   licenseExpired: 'This license has already expired.',
   licenseFromEnv: 'The license is given by DUCKDOCK_LICENSE_CERT at start; it is changed there.',
-  leadAsks: (name, input) => `The lead agent wants to run "${name}"${input ? ` — ${input}` : ''}. Allow it?`,
+  leadAsks: (act, input) => `The lead agent wants to ${act}${input ? `: ${input}` : ''}. Allow it?`,
+  leadActs: { 'task.delete': 'delete the task', 'task.stop': 'stop the agent working on the task', 'task.approve': 'accept the task', 'task.reject': 'send the task back to its author', 'task.undo': 'undo the changes the task merged', 'project.delete': 'delete the project with its tasks, knowledge and conversations', 'agent.delete': 'delete the agent', 'pipeline.delete': 'delete the pipeline', 'memory.remove': 'delete the knowledge page with all its versions', 'conversation.delete': 'delete the conversation with all its messages', 'people.mode': 'change how people share this DuckDock', 'people.roles': 'replace the list of roles' },
+  leadAllow: 'Allow',
+  leadDeny: 'Do not allow',
   leadAsksHeader: 'Confirmation',
   leadRefusedWhy: (why) => `The person did not allow this command and wrote: "${why}". Do not try to reach the same result another way.`,
   leadRefused: 'The person did not allow this command. Do not try to reach the same result another way; tell them it was not done.',
@@ -789,6 +792,13 @@ The version pull request may be merged only when its checks are green on a head 
   carried: (paths) => `Files outside git copied into the working copy: ${paths}`,
   notCarried: (paths) => `Not copied: ${paths}. The file is not in the project folder or git does not ignore it — such a file would end up in the task's changes.`,
   prepareFailed: (command, output) => `Preparing the working copy failed: ${command}\n${output}\nFix the preparation command in the project settings and run the task again.`,
+  dockStepAsker: 'DuckDock',
+  hostsRefusedLine: (hosts) => `DuckDock refused ${hosts.join(', ')}: the project's permissions do not open ${hosts.length === 1 ? 'this address' : 'these addresses'} to its commands.`,
+  preparingDoing: (command) => `Preparing the working copy (\`${command}\`)`,
+  checkDoing: (command) => `The project check (\`${command}\`)`,
+  commandDoing: (step, command) => `Step "${step}" (\`${command}\`)`,
+  stepHostsAsked: (doing, hosts) => `${doing} reached ${hosts.join(', ')}, which the project's permissions do not open yet, so DuckDock stopped it and asks you. Allow the address and it runs again; refuse it and the task stays here.`,
+  stepHostsRefused: (doing, hosts, output) => `${doing} could not reach ${hosts.join(', ')}: the project's permissions refuse ${hosts.length === 1 ? 'this address' : 'these addresses'}.\n${output}\nThe command itself may be right. Allow the address with a host rule in Settings › Permissions, or add it to the project's hosts, then run the task again.`,
   prepareWriteRefused: (command, output) => `Preparing the working copy failed: ${command}\n${output}\nThe sandbox refused a write: the command ran in the project's sandbox, which lets it write only to the task's copy, its temporary folder and the project's tool caches. Find the place it tried to write in the output; the command itself may be right. Run the task again once that place is allowed, or turn the sandbox off in the project settings.`,
   checkFailed: (command) => `Project check failed: ${command}.`,
   verdictLine: (verdict) => (verdict === 'pass' ? '**Verdict: nothing to fix**' : '**Verdict: changes needed**'),
@@ -893,6 +903,12 @@ The version pull request may be merged only when its checks are green on a head 
   nothingToRemember: 'There is nothing to review in this conversation yet: the lead agent has not answered in it.',
   rememberRunning: 'A review of this conversation is already running.',
   rememberFailed: (detail) => `The memory review of the conversation failed: ${detail}`,
+  leadCommandsOffer: (from, prepare, check) => `Project setup: ${[prepare ? `no prepare command yet (${from} suggests \`${prepare}\`)` : '', check ? `no check command yet (${from} suggests \`${check}\`)` : ''].filter(Boolean).join('; ')}. Without them task agents start without dependencies and nothing checks their work. Offer the person once to set them, in your next answer about work on code; set them with project.update (prepare_command, check_command) only when they agree.`,
+  serverBrief: `A dev server, a watcher or anything else that listens on a port runs through DuckDock, never in your own shell:
+- Start it with start_process. It gets a free port in the PORT variable; when the project ignores PORT, pass it as a flag (for Vite: npm run dev -- --port $PORT --strictPort). Its answer gives the port.
+- Check it by what it prints (process_poll, process_log) and, when you have a browser, by opening http://localhost:<that port> in it. A request from your own shell may not reach it.
+- Stop it with stop_process when the check is done.
+A server started in your own shell is seen by nobody, is not cleaned up and, in the sandbox, cannot listen on a port at all. No setting of DuckDock or of the sandbox lets it listen there: never ask the person to change one. If start_process cannot run the server, say why in your report.`,
   browserBrief: (port) => `You have a browser (the playwright tools) and your own port ${port} for the project's dev server.
 - Start the project's dev server with start_process: the first process of this run gets port ${port} in the PORT variable (if the project ignores it, pass the port as a flag). Do not use other ports: neighbouring tasks run on them, and the browser opens only this one.
 - Open http://localhost:${port} and check the behaviour as a user would: click, fill forms, watch the console for errors.

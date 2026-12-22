@@ -1,3 +1,4 @@
+import type { Held } from '../shapes/stepResult.shared.js';
 import type { RunFailed } from '../db.js';
 import type { Opened } from '../places/place.js';
 import { z } from 'zod';
@@ -96,6 +97,7 @@ export interface AgentRun {
   limitNoted?: Promise<unknown>;
   refused?: string;
   refusedFor?: string;
+  heldAtStart?: Held;
   failure?: string;
   connectionId?: string | null;
   failed?: RunFailed | null;

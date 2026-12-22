@@ -9,7 +9,7 @@ import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
 import { threatsIn, workaroundsIn } from './skillGuard.js';
 import { discard, editedSince, inspect, install, InstallRefused, originOf, type Inspection } from './skillInstall.js';
-import { archiveUnusedSkills, dockSkillsDir, listSkills, setSkillEnabled, setSkillPinned, skillCard, skillDir, skillFile, type Skill } from './skills.js';
+import { archiveUnusedSkills, dockSkillsDir, listSkills, OUTSIDE_SOURCES, setSkillEnabled, setSkillPinned, setSkillSourceEnabled, skillCard, skillDir, skillFile, type Skill } from './skills.js';
 
 const MAX_FILES = 64;
 const MAX_FILE_BYTES = 524_288;
@@ -81,6 +81,21 @@ export const skillEnable = define({
     found(name);
     setSkillEnabled(name, enabled);
     if (enabled) noteSkillChanged(name);
+    changed();
+    return { ok: true };
+  },
+});
+
+export const skillSource = define({
+  name: 'skill.source',
+  effect: 'write',
+  lead: 'draft',
+  form: () => ({ place: SKILLS_PLACE, card: true }),
+  description: 'Turn a whole source of skills from outside DuckDock on or off: user (the person\'s own folders ~/.claude/skills and ~/.agents/skills) or plugin (skills of installed plugins). While a source is off, none of its skills is given to an agent or listed in its library, whatever each skill\'s own switch says; skills added there later stay off too.',
+  input: z.object({ source: z.enum(OUTSIDE_SOURCES), enabled: z.boolean() }),
+  run: ({ source, enabled }, actor) => {
+    manage(actor);
+    setSkillSourceEnabled(source, enabled);
     changed();
     return { ok: true };
   },

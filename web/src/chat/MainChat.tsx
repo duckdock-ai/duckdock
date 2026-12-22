@@ -22,7 +22,7 @@ import { DecisionCard } from './DecisionCard';
 import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
-import { JumpLatest, StickyPrompt } from './Navigation';
+import { FollowAsked, JumpLatest, StickyPrompt } from './Navigation';
 import { ModeSwitch, modeNamed, useLeadMode } from './ModeSwitch';
 import { ContextPanel } from './ContextPanel';
 import { useWidthOf } from './contextShown';
@@ -265,6 +265,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   return (
     <ChatMessageList density="compact" align="top" isStreaming={busy}>
       <StickyPrompt line={asked} />
+      <FollowAsked line={asked} />
       {state === 'ready' && !lines.length && <ChatEmpty project={project} tasks={tasks} onPost={onPost} />}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
       {feed.top}

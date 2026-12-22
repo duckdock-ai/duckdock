@@ -68,7 +68,9 @@ export interface LeadDid extends Done { touches: Touch[] }
 const valuesOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
 export function touched(actor: Actor, touches: Touch[], done?: Done) {
   if (actor.kind !== 'lead') return;
-  for (const touch of touches) announce({ type: 'point', project_id: actor.projectId, person: actor.behalf?.id ?? null, ...touch, ...done } satisfies Pointed & { type: 'point' });
+  const answers = actor.message?.();
+  const by = { ...(actor.confirmed?.() ? { saved: true } : {}), ...(answers === undefined ? {} : { answers }) };
+  for (const touch of touches) announce({ type: 'point', project_id: actor.projectId, person: actor.behalf?.id ?? null, ...touch, ...done, ...by } satisfies Pointed & { type: 'point' });
   if (done && touches.length) actor.did?.({ ...done, touches });
 }
 

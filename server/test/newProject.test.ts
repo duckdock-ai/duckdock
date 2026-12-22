@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, wr
 import { dirname, join } from 'node:path';
 import { projectCreate } from '../src/admin/projectSetup.js';
 import { greetingOf } from '../src/chat/projectGreeting.js';
-import { currentConversation, queuedInputs } from '../src/db.js';
+import { currentConversation, getProject, queuedInputs } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { run } from '../src/platform/command.js';
 import { placeInside } from '../src/platform/pathGuard.js';
@@ -72,6 +72,17 @@ test('DuckDock commits the files it placed without running hooks or a file monit
   await keepContextFiles(folder, [{ path: 'brief.md', data: base64('# Brief\n') }]);
   expect(existsSync(marker)).toBe(false);
   expect(git(folder, '-c', 'core.fsmonitor=false', 'show', '--name-only', '--format=', 'HEAD')).toBe('brief.md');
+});
+
+test('every new project starts on Auto, a plain folder without git as much as a repository', async () => {
+  const folder = scratch('plain-folder');
+  repos.push(folder);
+  writeFileSync(join(folder, 'notes.txt'), 'x\n');
+  const repo = repository({ 'README.md': 'x\n' });
+  repos.push(repo);
+  for (const made of [await run(projectCreate, { repo_path: folder }, operator), await run(projectCreate, { repo_path: repo }, operator), await run(projectCreate, { name: 'Own' }, operator)]) {
+    expect(getProject(made.id)?.permission_template).toBe('auto');
+  }
 });
 
 test('a linked folder names the project after itself', async () => {
