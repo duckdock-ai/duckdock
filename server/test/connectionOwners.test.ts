@@ -1,7 +1,6 @@
 import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, createTask, deleteServiceConnection, getTask, listServiceConnections, setServiceConnection, setTask } from '../src/db.js';
@@ -12,10 +11,12 @@ import { hostCredential } from '../src/services/hostAccess.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { makeConnection, serviceConnect, serviceConnections, serviceDelete, serviceList } from '../src/services/serviceCommands.js';
 import { git, repository } from './kit/git.js';
+import { fakeServer } from './kit/server.js';
+import { scratch } from './kit/temp.js';
 
 const EXECUTABLE = 0o755;
 const signed: string[] = [];
-const pond = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => { signed.push(request.headers.get('authorization') ?? ''); return Response.json({ ok: true }); } });
+const pond = fakeServer((request) => { signed.push(request.headers.get('authorization') ?? ''); return Response.json({ ok: true }); });
 const dropService = addService({ id: 'pond.api', name: 'Pond', popular: false, site: '', fields: [{ key: 'token', secret: true }], auth: { kind: 'headers', headers: { authorization: 'Bearer {token}' } }, test: { method: 'GET', url: `http://127.0.0.1:${pond.port}/me` } });
 
 const person = (id: string, manage: boolean): PersonRef => ({ id, name: id, effects: ['read', 'write', 'destructive'], manage });
@@ -29,7 +30,7 @@ const folders: string[] = [];
 const connectionsBefore = new Set(listServiceConnections().map((c) => c.id));
 afterAll(async () => {
   for (const made of listServiceConnections()) if (!connectionsBefore.has(made.id)) deleteServiceConnection(made.id);
-  dropService(); await pond.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
+  dropService(); await pond.stop(); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
 
 test('only someone who may manage makes a shared connection; anyone makes their own', async () => {
   await expect(connect('Member shared', 'shared', member)).rejects.toThrow();
@@ -42,7 +43,7 @@ test('each person sees the shared connections and their own, never another perso
   expect(await namesFor(owner)).toEqual(['Pond of the owner:own', 'Pond of the team:shared']);
   expect(await namesFor(member)).toEqual(['Pond of the member:own', 'Pond of the team:shared']);
   expect(await namesFor(other)).toEqual(['Pond of the team:shared']);
-  const project = createProject({ name: 'Owners', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-owners-')), base_branch: 'main', slots: 1 });
+  const project = createProject({ name: 'Owners', repo_path: scratch('owners'), base_branch: 'main', slots: 1 });
   const task = createTask({ project_id: project.id, title: 'Member work', author: 'person-member' });
   const agent: Actor = { kind: 'agent', name: 'Coder', projectId: project.id, taskId: task.id };
   const lead: Actor = { kind: 'lead', projectId: project.id, behalf: person('person-other', false) };
@@ -98,8 +99,8 @@ git config --get-urlmatch http.extraheader https://github.com/duck/pond.git > "$
 `;
 
 test('the pull request step gives git and gh the task author\'s access and keeps the key out of what it says', async () => {
-  const state = mkdtempSync(join(tmpdir(), 'duckdock-owner-tools-'));
-  const remote = mkdtempSync(join(tmpdir(), 'duckdock-owner-remote-'));
+  const state = scratch('owner-tools');
+  const remote = scratch('owner-remote');
   const repo = repository({ 'README.md': 'A pond\n' });
   folders.push(state, remote, repo);
   writeFileSync(join(state, 'gh'), HOSTING_TOOL);

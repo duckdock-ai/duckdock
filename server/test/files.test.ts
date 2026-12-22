@@ -3,17 +3,17 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const folder = z.object({ entries: z.array(z.object({ name: z.string(), path: z.string(), dir: z.boolean() })) });
 const fileText = z.object({ text: z.string(), lines: z.number(), binary: z.boolean() });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n', '.gitignore': '.env\nbuilt/\n' });
   mkdirSync(join(repo, 'src'));
   writeFileSync(join(repo, 'src', 'cart.mjs'), 'export const total = 1;\n');

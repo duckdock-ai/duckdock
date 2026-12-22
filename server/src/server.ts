@@ -100,6 +100,7 @@ import { pluginSources } from './plugins/manage.js';
 import './plugins/settingCommands.js';
 import { projectProperties } from './fields/properties.js';
 import { Hono } from 'hono';
+import { MAX_REQUEST_BYTES } from './fields/uploads.shared.js';
 import { timeHosting, type HostingTiming } from './hosting/timing.js';
 import { streamSSE } from 'hono/streaming';
 import { runtimeInfo } from './agents/adapters/index.js';
@@ -147,6 +148,8 @@ import { checkMachineAtStart } from './admin/setup.js';
 import { indexHistoryNow } from './knowledge/history.js';
 import { refreshAllDocuments } from './knowledge/documents.js';
 const STREAM_PING_MS = 20_000;
+const NO_IDLE_TIMEOUT = 0;
+export const SERVE_LIMITS = { idleTimeout: NO_IDLE_TIMEOUT, maxRequestBodySize: MAX_REQUEST_BYTES };
 const BACKUP_EVERY_MS = 21_600_000;
 
 const fail = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -331,14 +334,15 @@ export function buildApp(): Hono<Env> {
   return app;
 }
 
-function startReading(): void {
+function startReading(): Promise<void> {
   rechunkIfChanged();
   startTerms();
   startEmbeddings();
-  checkMachineAtStart();
+  const machine = checkMachineAtStart();
   indexHistoryNow();
   refreshAllDocuments();
   startMapUpdates();
+  return machine;
 }
 function startPlugins(): void {
   wireObservers();
@@ -395,11 +399,14 @@ function keepRunning(): void {
 
 export interface ServerOptions { hosting?: Partial<HostingTiming> }
 
-export async function startServices(options: ServerOptions = {}): Promise<void> {
+export interface Started { read: Promise<void> }
+
+export async function startServices(options: ServerOptions = {}): Promise<Started> {
   timeHosting(options.hosting ?? {});
-  startReading();
+  const read = startReading();
   startPlugins();
   await loadPlugins();
   resumeAtStart();
   keepRunning();
+  return { read };
 }

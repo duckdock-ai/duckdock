@@ -95,7 +95,7 @@ export function commandTimer(spec: Pick<RunSpec, 'after'>, now: () => number = D
       if (ev.type !== 'item.completed') return undefined;
       const ms = now() - (began.get(it.id) ?? now());
       began.delete(it.id);
-      const after = spec.after?.({ tool: CODEX_SHELL, input: { command: String(it.command ?? '') }, ok: it.exit_code === 0, ms }) ?? {};
+      const after = spec.after?.({ tool: CODEX_SHELL, input: { command: String(it.command ?? '') }, ok: it.exit_code === 0, ms, output: String(it.aggregated_output ?? '') }) ?? {};
       ended ??= after.end ?? null;
       return ms;
     },

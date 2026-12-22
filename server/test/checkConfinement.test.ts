@@ -1,20 +1,20 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { folderConfinement } from '../src/flows/confinement.js';
 import { runCheck } from '../src/flows/stepPolicy.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { createProject, getProject, updateProject } from '../src/db.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 const SANDBOX_TEST_MS = 60_000;
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-check-')));
+const base = realpathSync(scratch('check'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const repo = join(base, 'repo');
 const outside = join(base, 'outside');
 mkdirSync(repo, { recursive: true });
-execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
 process.env.FAKE_DEPLOY_TOKEN = 'deploy-token-value';
 const created = createProject({ name: 'Checks', repo_path: repo, base_branch: 'main', slots: 1 });
 const project = () => getProject(created.id) ?? created;

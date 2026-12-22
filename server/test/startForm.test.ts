@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 60_000;
@@ -20,13 +20,13 @@ const form = {
   },
 };
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let pipelineId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'forms\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Forms' }, idShape)).id;
   pipelineId = (await dock.call('pipeline.save', { project_id: projectId, name: 'Model', purpose: 'Make a model from a prompt.', steps: [{ name: 'Agree', type: 'human' }], inputs: form }, idShape)).id;

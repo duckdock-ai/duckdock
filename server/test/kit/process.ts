@@ -26,6 +26,26 @@ export function startProcess<const In extends SpawnOptions.Writable = 'ignore', 
   return child;
 }
 
+export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: string) => void): Promise<void> {
+  const decoder = new TextDecoder();
+  let rest = '';
+  for await (const chunk of stream) {
+    const lines = `${rest}${decoder.decode(chunk, { stream: true })}`.split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) if (line.trim()) take(line);
+  }
+  if (rest.trim()) take(rest);
+}
+
+export interface RunOptions { cwd?: string; env?: Record<string, string | undefined> }
+
+export interface Ran { status: number; stdout: string; stderr: string }
+
+export function runProgram(command: string[], options: RunOptions = {}): Ran {
+  const ran = Bun.spawnSync(command, { cwd: options.cwd ?? process.cwd(), env: options.env ?? process.env, stdout: 'pipe', stderr: 'pipe' });
+  return { status: ran.exitCode, stdout: ran.stdout.toString(), stderr: ran.stderr.toString() };
+}
+
 export async function stopProcess(child: Subprocess): Promise<void> {
   child.kill('SIGTERM');
   await child.exited;
@@ -88,3 +108,6 @@ export function fakePrograms(programs: Record<string, string>): Programs {
   }
   return { bin, path: `${bin}${delimiter}${process.env.PATH ?? ''}` };
 }
+
+export const FAKE_ENGINE = join(import.meta.dir, 'fakeEngine.ts');
+export const fakeEngineProgram = (mode: string, pids: string): string => `#!/bin/sh\nexec "${process.execPath}" "${FAKE_ENGINE}" ${mode} "${pids}" "$@"\n`;

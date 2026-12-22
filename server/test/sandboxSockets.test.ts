@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
-import { platform, tmpdir } from 'node:os';
+import { platform } from 'node:os';
 import { join } from 'node:path';
 import { SEALED } from '../src/agents/adapters/duckdock/bwrapRun.js';
 import { BWRAP_RUNNER, bwrapReady } from '../src/agents/adapters/duckdock/linuxSandbox.js';
 import { confined, seatbeltProfile } from '../src/agents/adapters/duckdock/sandbox.js';
 import type { Isolation } from '../src/agents/adapters/types.js';
+import { runProgram } from './kit/process.js';
+import { shortScratch } from './kit/temp.js';
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'sockets-test-')));
+const root = shortScratch('sockets');
 const work = join(root, 'work');
 const scratch = join(root, 'scratch');
 const service = join(root, 'service.sock');
@@ -26,12 +27,12 @@ beforeAll(async () => {
     servers.push(server);
   }
 });
-afterAll(() => { for (const server of servers) server.close(); rmSync(root, { recursive: true, force: true }); });
+afterAll(() => { for (const server of servers) server.close(); });
 
 const reach = (path: string) => `'${process.execPath}' -e "require('net').connect('${path}').on('connect',()=>{console.log('reached');process.exit(0)}).on('error',(e)=>{console.log(e.code);process.exit(0)})"`;
 function reached(path: string, sockets: string[], env: Record<string, string> = {}): string {
   const how = confined(reach(path), isolationWith(sockets), 'local');
-  const ran = spawnSync(how.file, how.args, { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: root, TMPDIR: scratch, ...env } });
+  const ran = runProgram([how.file, ...how.args], { cwd: work, env: { PATH: process.env.PATH ?? '', HOME: root, TMPDIR: scratch, ...env } });
   return `${ran.stdout}${ran.stderr}`.trim();
 }
 
@@ -60,7 +61,7 @@ describe.skipIf(platform() !== 'darwin' && !(platform() === 'linux' && bwrapRead
 });
 
 describe.skipIf(platform() !== 'linux')('the sealed shell on Linux, with or without bubblewrap', () => {
-  const sealedRun = (command: string) => { const ran = spawnSync(process.execPath, [BWRAP_RUNNER, SEALED, command], { encoding: 'utf8' }); return `${ran.stdout}${ran.stderr}`.trim(); };
+  const sealedRun = (command: string) => { const ran = runProgram([process.execPath, BWRAP_RUNNER, SEALED, command]); return `${ran.stdout}${ran.stderr}`.trim(); };
   test('runs the command and refuses it every unix socket', () => {
     expect(sealedRun('echo works')).toBe('works');
     expect(sealedRun(reach(service))).not.toContain('reached');

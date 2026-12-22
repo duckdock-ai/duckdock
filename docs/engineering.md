@@ -451,17 +451,18 @@ the test file.
 | Need | Helper |
 |---|---|
 | Data folder, temporary folder, database | the preload `server/test/kit/preload.ts` |
-| A temporary folder | `scratch` (`server/test/kit/temp.ts`) |
-| Wait for a state | `until` (`server/test/kit/wait.ts`) |
-| Move time | `fakeClock`, `moveDate` (`server/test/kit/clock.ts`) |
+| A temporary folder | `scratch`; `shortScratch` for a unix socket, whose path must stay short (`server/test/kit/temp.ts`) |
+| Wait for a state | `until`, `untilIdle`, `within`, `nextTurn` (`server/test/kit/wait.ts`) |
+| Move time | `fakeClock`; `letTimePass` only for a time that passes inside code the test does not drive (`server/test/kit/clock.ts`) |
 | DuckDock's HTTP API | `startApp` (`server/test/kit/app.ts`) |
 | DuckDock as its own process | `startInstance` (`server/test/kit/instance.ts`), only for the files in `realProcess` |
 | A model | `scriptedModel`, `fakeModel` (`server/test/kit/model.ts`) |
-| A fake outside service | `fakeServer` (`server/test/kit/server.ts`) |
+| A fake outside service | `fakeServer`, `answerLate` for one that answers slowly (`server/test/kit/server.ts`) |
 | A git repository | `repository`, `git`, `commitAll` (`server/test/kit/git.ts`) |
-| A process, a fake program on `PATH` | `startProcess`, `fakePrograms` (`server/test/kit/process.ts`) |
+| A process, a fake program on `PATH`, a fake local engine | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram` (`server/test/kit/process.ts`) |
 | The lead agent's options | `server/test/kit/lead.ts` |
 | Core plugins | `import './kit/core.js'` in the file that needs them |
+| The Claude Code connection | `claudeCodeConnection` (`server/test/kit/connections.ts`) |
 | Files a test reads | `server/test/kit/fixtures/` |
 
 **The preload.** `server/test/kit/preload.ts` is named in both `server/bunfig.toml` and the root
@@ -471,7 +472,8 @@ file left; under a test run (`NODE_ENV=test`) `server/src/platform/home.ts` refu
 `~/.duckdock` with a reason (`server/test/testsNeverTouchLiveHome.test.ts`). The database is a copy of a
 template that `scripts/test-ci.ts` migrates once per run (`server/test/kit/template.ts`), as a test database
 is loaded from a schema and not migrated step by step; a file run alone migrates its own. The preload
-imports only the storage: a file that needs the core plugins or the server imports them. When the file
+imports only the storage and makes no connection, so a file starts as a fresh DuckDock does: a file that
+needs the core plugins, the server or a connection asks the kit for it. When the file
 ends, the preload fails it if a process it started is still running, and the root is deleted as soon as
 the file's process has exited, so work still finishing in the background never writes into a deleted
 folder (`server/test/kitPreload.test.ts`).
@@ -480,7 +482,10 @@ folder (`server/test/kitPreload.test.ts`).
 
 - **In the test process before a real server.** A command goes through `run`, an HTTP route through
   `startApp`, which builds the app in the test process and answers through `app.request()`; it also
-  listens on `127.0.0.1` for agents that call back. `startInstance` starts `server/src/index.ts` as its own
+  listens on `127.0.0.1` for agents that call back. The free memory of the machine is an outside input: the
+  app reads a fixed, plentiful amount, so whether a task waits for memory never depends on what else the
+  machine runs (a test about that sets its own reading, `server/test/machineSlots.test.ts`). `stop` waits for
+  the checks the app started with, so none of them outlives the file. `startInstance` starts `server/src/index.ts` as its own
   process and is allowed only for the files listed in `realProcess` in `server/test/kit/standard.json`,
   each with the reason the real process is what it tests.
 - **Processes through the kit.** `startProcess` records every process a test starts. One started inside
@@ -499,9 +504,11 @@ folder (`server/test/kitPreload.test.ts`).
 
 - **No real sleeps.** A test waits for an event, or polls a state with `until` and a named limit. A time
   the test is about (a cache's time to live, a poll interval, a threshold) is moved with
-  `server/test/kit/clock.ts` or given to the module as a parameter, such as the pull and checks intervals
+  `fakeClock` or given to the module as a parameter, such as the pull and checks intervals
   `startApp({ hosting })` passes to `server/src/hosting/timing.ts`; never an environment variable read
   only by tests.
+  What is left is a time that passes inside code the test does not drive, such as a back-off in a
+  process it started: `letTimePass` with a constant named for that time, never to wait for a state.
 - **Time limits.** A test that starts DuckDock, a process or a model names its limit as a constant
   (`TEST_WITHIN_MS`). A test file takes at most a few seconds; one that needs more is split or its work
   made smaller, and a long one is a finding.

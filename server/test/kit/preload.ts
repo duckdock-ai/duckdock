@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { removedAtExit } from './cleanup.js';
 import { endDescendants, endStarted, markTest } from './process.js';
 import { FILE_ROOT_PREFIX, RUN_ROOT_ENV, TEMPLATE_ENV } from './run.js';
 
@@ -13,16 +14,15 @@ mkdirSync(home, { mode: OWNER_ONLY });
 mkdirSync(temp);
 process.env.DUCKDOCK_HOME = home;
 process.env.TMPDIR = temp;
-const REMOVE_AFTER_EXIT = 'while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; rm -rf "$1"';
-const removeRootAfterExit = () => { Bun.spawn(['sh', '-c', REMOVE_AFTER_EXIT, String(process.pid), root], { stdio: ['ignore', 'ignore', 'ignore'] }).unref(); };
+const REMOVE_AFTER_EXIT = 'pid="$0"; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; rm -rf "$@"';
+const removeRootAfterExit = () => { Bun.spawn(['sh', '-c', REMOVE_AFTER_EXIT, String(process.pid), root, ...removedAtExit()], { stdio: ['ignore', 'ignore', 'ignore'] }).unref(); };
 
 const { DATABASE_FILE } = await import('../../src/db/connection.js');
 const template = process.env[TEMPLATE_ENV];
 if (template) copyFileSync(template, join(home, DATABASE_FILE));
-const { createConnection, openDatabase, setSetting } = await import('../../src/db.js');
+const { openDatabase, setSetting } = await import('../../src/db.js');
 openDatabase();
 setSetting('service_terms_model', '');
-createConnection({ name: 'Claude Code', runtime: 'claude-code', provider: 'claude' });
 
 beforeEach(() => { markTest(true); });
 afterEach(() => {

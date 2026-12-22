@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { scriptedModel, type ScriptedModel } from './kit/model.js';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 120_000;
@@ -19,7 +19,7 @@ const chunkShape = z.object({ object: z.literal('chat.completion.chunk'), choice
 const wholeShape = z.object({ object: z.literal('chat.completion'), model: z.string(), choices: z.array(z.object({ message: z.object({ role: z.literal('assistant'), content: z.string() }), finish_reason: z.literal('stop') })) });
 const chatShape = z.object({ messages: z.array(z.object({ role: z.string(), text: z.string() })), busy: z.boolean() });
 
-let dock: Instance;
+let dock: App;
 let model: ScriptedModel;
 let repo = '';
 let projectId = '';
@@ -28,7 +28,7 @@ let token = '';
 
 beforeAll(async () => {
   model = scriptedModel(Array.from({ length: TURNS }, () => ({ text: SAID })));
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'api\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Api' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());

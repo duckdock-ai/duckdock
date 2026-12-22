@@ -11,6 +11,11 @@ export function git(cwd: string, ...args: string[]): string {
   return ran.stdout.trim();
 }
 
+export function revision(cwd: string, ref: string): string {
+  const ran = spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd, encoding: 'utf8' });
+  return ran.status === 0 ? ran.stdout.trim() : '';
+}
+
 export function writeFiles(folder: string, files: Record<string, string>): void {
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(folder, name)), { recursive: true });

@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConnection, createProject, deleteConnection, saveMemory, setSetting } from '../src/db.js';
 import '../src/knowledge/chunks.js';
@@ -10,6 +9,10 @@ import { knowledgeDocuments, knowledgeVectors } from '../src/knowledge/indexComm
 import { searchKnowledge } from '../src/knowledge/search.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { embedderSettings } from '../src/settings/config.js';
+import { untilIdle } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
+import { commitAll, git } from './kit/git.js';
 
 setSetting('service_terms_model', '');
 
@@ -20,19 +23,15 @@ const asked: string[][] = [];
 const service = { down: false };
 const Body = z.object({ model: z.string(), input: z.array(z.string()) });
 const vectorOf = (text: string) => Array.from({ length: DIMENSIONS }, (_, i) => [...text.toLowerCase()].filter((ch) => ch.charCodeAt(0) % DIMENSIONS === i).length + 1);
-const server = Bun.serve({
-  hostname: '127.0.0.1',
-  port: 0,
-  async fetch(request) {
+const server = fakeServer(async (request) => {
     if (service.down) return new Response('down', { status: 503 });
     const body = Body.parse(await request.json());
     if (body.model !== MODEL) return Response.json({ error: { message: 'model not found' } }, { status: 404 });
     asked.push(body.input);
     if (body.input.some((text) => text.includes(REFUSED_WORD))) return Response.json({ error: { message: 'input too long' } }, { status: 400 });
     return Response.json({ object: 'list', model: MODEL, data: body.input.map((text, index) => ({ object: 'embedding', index, embedding: vectorOf(text) })) });
-  },
 });
-afterAll(() => { deleteConnection(local.id); void server.stop(true); });
+afterAll(() => { deleteConnection(local.id); void server.stop(); });
 
 const local = createConnection({ name: 'Local vectors', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: MODEL });
 const operator = { kind: 'operator' as const };
@@ -97,16 +96,15 @@ test('a text whose vector was computed before is not sent again', async () => {
 });
 
 const WAIT_FOR_VECTORS_MS = 5000;
-const POLL_MS = 20;
 test('documents turned on after search by meaning get their vectors without anything else happening', async () => {
   await run(knowledgeVectors, { connection_id: local.id, model: MODEL }, operator);
-  const repo = mkdtempSync(join(tmpdir(), 'duckdock-vector-docs-'));
+  const repo = scratch('vector-docs');
   writeFileSync(join(repo, 'README.md'), '# Tea shop\nGreen tea ships within two days.');
-  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '-q', '-m', 'start']]) Bun.spawnSync(['git', ...args], { cwd: repo });
+  git(repo, 'init', '-q', '-b', 'main');
+  commitAll(repo, 'start');
   const project = createProject({ name: 'Documents with vectors', repo_path: repo, base_branch: 'main', slots: 1 });
   await run(knowledgeDocuments, { project_id: project.id, globs: ['README*'] }, operator);
-  const until = Date.now() + WAIT_FOR_VECTORS_MS;
-  while (Date.now() < until && indexStatus(project.id).embedded < indexStatus(project.id).chunks) await Bun.sleep(POLL_MS);
+  await untilIdle(() => indexStatus(project.id).embedded < indexStatus(project.id).chunks, 'the vectors of every chunk', WAIT_FOR_VECTORS_MS).catch(() => true);
   expect(indexStatus(project.id).chunks).toBeGreaterThan(0);
   expect(indexStatus(project.id).embedded).toBe(indexStatus(project.id).chunks);
 });

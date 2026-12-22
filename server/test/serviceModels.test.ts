@@ -5,20 +5,19 @@ import { CommandError, consentedTo, run, type Actor } from '../src/platform/comm
 import { assistRewrite } from '../src/knowledge/memoryCommands.js';
 import { configGet, configSet, roleRun, serviceModelList, serviceModelSet, serviceRun } from '../src/settings/config.js';
 import { SERVICE_ROLES } from '../src/settings/serviceRoles.shared.js';
+import { fakeServer } from './kit/server.js';
 
 const MAIN = 'main-model';
 const SMALL = 'small-model';
 const asked = z.object({ model: z.string() });
 const models: string[] = [];
-const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const server = fakeServer(async (req) => {
     if (new URL(req.url).pathname === '/v1/models') return Response.json({ data: [MAIN, SMALL].map((id) => ({ type: 'model', id, display_name: id, created_at: '2026-01-01T00:00:00Z' })), has_more: false, first_id: MAIN, last_id: SMALL });
     const body = asked.parse(await req.json());
     models.push(body.model);
     return Response.json({ id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'rewritten' }], usage: { input_tokens: 10, output_tokens: 2 } });
-  },
-});
+  }
+);
 const LEAD_KEYS = ['chat_model', 'chat_connection'];
 const before = LEAD_KEYS.map((key) => [key, getSetting(key)] as const);
 const endpoint = createConnection({ name: 'Local', runtime: 'claude-code', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}` });
@@ -29,7 +28,7 @@ const project = createProject({ name: 'Service models', repo_path: '/nowhere', b
 const operator: Actor = { kind: 'operator' };
 const lead: Actor = { kind: 'lead', projectId: project.id, mode: 'auto' };
 afterAll(() => {
-  server.stop(true);
+  server.stop();
   deleteConnection(endpoint.id);
   forgetSettingsStartingWith('service_');
   for (const [key, value] of before) {

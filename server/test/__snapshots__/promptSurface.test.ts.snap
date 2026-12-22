@@ -2850,7 +2850,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "list_processes",
     },
     {
-      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
+      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process. While it runs, running_seconds says how long it has run.",
       "effect": null,
       "input": {
         "properties": {
@@ -4158,7 +4158,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "list_processes",
     },
     {
-      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
+      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process. While it runs, running_seconds says how long it has run.",
       "effect": null,
       "input": {
         "properties": {

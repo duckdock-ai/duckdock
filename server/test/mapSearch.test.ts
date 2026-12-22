@@ -1,17 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { buildMap } from '../src/map/mapBuild.js';
 import { mapArea, mapExplain, mapSearch } from '../src/map/mapCommands.js';
 import { estimateTokens } from '../src/map/budget.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator: Actor = { kind: 'operator' };
 const SMALL_BUDGET = 200;
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-search-'));
+const repo = scratch('map-search');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const files: Record<string, string> = {
   'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src', 'test', 'test-d'] }),
@@ -24,7 +24,8 @@ const files: Record<string, string> = {
   ...Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`src/many/item${i}.ts`, `export function itemNumber${i}(): number {\n  return ${i};\n}\n`])),
 };
 for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); }
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Search', repo_path: repo, base_branch: 'main', slots: 1 });
 await buildMap(project, false);
 

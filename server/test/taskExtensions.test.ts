@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
@@ -23,12 +23,12 @@ const stateShape = z.object({
   task_actions: z.array(z.object({ id: z.string(), label: z.string(), command: z.string(), plugin: z.string(), icon: z.string() })),
 });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Ext' }, idShape)).id;
 }, TEST_WITHIN_MS);

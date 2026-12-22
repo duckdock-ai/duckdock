@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 120_000;
@@ -16,9 +16,9 @@ const taskShape = z.object({ id: z.string(), status: z.string(), gate: z.object(
 const eventShape = z.object({ kind: z.string(), actor: z.string(), text: z.string() });
 const decisionShape = z.array(z.object({ kind: z.string(), decider_kind: z.string(), decider: z.string(), rule_id: z.string().nullable() }));
 
-let dock: Instance;
+let dock: App;
 const repos: string[] = [];
-beforeAll(async () => { dock = await startInstance(); }, TEST_WITHIN_MS);
+beforeAll(async () => { dock = await startApp(); }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); for (const repo of repos) rmSync(repo, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', z.object({ tasks: z.array(taskShape) }))).tasks.find((one) => one.id === id);

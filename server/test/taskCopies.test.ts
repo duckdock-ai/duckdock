@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { createProject, createTask, getProject, getTask, listEvents, setTask, updateProject, type Task } from '../src/db.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
@@ -11,7 +10,7 @@ import { projectCopies, projectCopiesClean, removeFinishedCopies } from '../src/
 import { db } from '../src/db/connection.js';
 import { migration } from '../src/db/migrations/20261221185940_copy_days.js';
 import { KEEP_COPIES } from '../src/shapes/copies.shared.js';
-import { repository } from './kit/git.js';
+import { git, repository } from './kit/git.js';
 
 const operator: Actor = { kind: 'operator' };
 const BUILD_BYTES = 4096;
@@ -80,7 +79,7 @@ test('a task reopened while the sweep works keeps its copy, and a copy whose sta
   const first = await finishedTask('Swept first', false);
   const reopened = await finishedTask('Reopened during the sweep', false);
   const unreadable = await finishedTask('State unreadable', false);
-  const index = execFileSync('git', ['-C', unreadable.worktree, 'rev-parse', '--git-path', 'index'], { encoding: 'utf8' }).trim();
+  const index = git(unreadable.worktree, 'rev-parse', '--git-path', 'index');
   writeFileSync(isAbsolute(index) ? index : join(unreadable.worktree, index), 'not an index');
   const sweeping = removeFinishedCopies(later);
   setTask(reopened.id, { status: 'ready' });

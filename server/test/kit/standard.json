@@ -47,96 +47,15 @@
         "instance"
       ],
       "why": "a built-in part turned off stays off after the server process starts again"
+    },
+    "loopbackServers.test.ts": {
+      "rules": [
+        "serve"
+      ],
+      "why": "which listener gets a request when two servers share a port is what is tested, so it binds the ports itself"
     }
   },
   "notMovedYet": {
-    "acp.test.ts": [
-      "spawn",
-      "instance"
-    ],
-    "agentBlocks.test.ts": [
-      "tmpdir"
-    ],
-    "agentChecks.test.ts": [
-      "instance"
-    ],
-    "agentEngine.test.ts": [
-      "tmpdir"
-    ],
-    "agentFileLinks.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "agentProcesses.test.ts": [
-      "spawn",
-      "sleep",
-      "tmpdir"
-    ],
-    "agentTemplates.test.ts": [
-      "tmpdir"
-    ],
-    "agentsSkills.test.ts": [
-      "tmpdir"
-    ],
-    "allowedHosts.test.ts": [
-      "tmpdir"
-    ],
-    "autoMode.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "autoNetwork.test.ts": [
-      "tmpdir"
-    ],
-    "autonomyRights.test.ts": [
-      "tmpdir"
-    ],
-    "backgroundSpend.test.ts": [
-      "serve"
-    ],
-    "botPr.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "boundedRuns.test.ts": [
-      "sleep",
-      "tmpdir"
-    ],
-    "budgetMidRun.test.ts": [
-      "instance"
-    ],
-    "budgetRefusal.test.ts": [
-      "serve",
-      "sleep"
-    ],
-    "cache.test.ts": [
-      "sleep"
-    ],
-    "callLimits.test.ts": [
-      "tmpdir"
-    ],
-    "capabilities.test.ts": [
-      "instance"
-    ],
-    "changes.test.ts": [
-      "instance"
-    ],
-    "chatInputs.test.ts": [
-      "sleep"
-    ],
-    "chatStop.test.ts": [
-      "sleep"
-    ],
-    "chatTurnParts.test.ts": [
-      "sleep"
-    ],
-    "cheapestModel.test.ts": [
-      "serve"
-    ],
-    "checkConfinement.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "claimTask.test.ts": [
       "tmpdir"
     ],
@@ -152,48 +71,14 @@
     "claudeSandboxSize.test.ts": [
       "tmpdir"
     ],
-    "cliSetupRun.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "cliStarts.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "cliTransport.test.ts": [
-      "serve"
-    ],
     "codexRuntime.test.ts": [
       "tmpdir"
     ],
     "codexTools.test.ts": [
       "tmpdir"
     ],
-    "commandStep.test.ts": [
-      "instance"
-    ],
     "commitMessage.test.ts": [
       "tmpdir"
-    ],
-    "compiledServer.test.ts": [
-      "spawn",
-      "sleep",
-      "tmpdir"
-    ],
-    "connectionOwners.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "connectionStep.test.ts": [
-      "serve",
-      "instance"
-    ],
-    "contextPanel.test.ts": [
-      "instance"
-    ],
-    "conversationMoveLater.test.ts": [
-      "sleep"
     ],
     "conversationsPerPerson.test.ts": [
       "tmpdir"
@@ -201,24 +86,14 @@
     "dashboardOpener.test.ts": [
       "tmpdir"
     ],
-    "dataFolderModes.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "decisionWords.test.ts": [
       "tmpdir"
-    ],
-    "deliveries.test.ts": [
-      "serve"
     ],
     "denialPause.test.ts": [
       "tmpdir"
     ],
     "desktopHeldBack.test.ts": [
       "tmpdir"
-    ],
-    "desktopQuit.test.ts": [
-      "sleep"
     ],
     "desktopServer.test.ts": [
       "tmpdir"
@@ -227,19 +102,6 @@
       "tmpdir"
     ],
     "duckdockDeferral.test.ts": [
-      "tmpdir"
-    ],
-    "duckdockFiles.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "duckdockLoop.test.ts": [
-      "sleep",
-      "tmpdir"
-    ],
-    "duckdockMcp.test.ts": [
-      "serve",
-      "sleep",
       "tmpdir"
     ],
     "duckdockNative.test.ts": [
@@ -252,34 +114,6 @@
       "tmpdir"
     ],
     "duckdockRepeats.test.ts": [
-      "tmpdir"
-    ],
-    "duckdockRestart.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "duckdockSearch.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "duckdockShell.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "effort.test.ts": [
-      "instance"
-    ],
-    "engineRuns.test.ts": [
-      "serve",
-      "tmpdir",
-      "instance"
-    ],
-    "epics.test.ts": [
-      "instance"
-    ],
-    "evalExampleLeak.test.ts": [
-      "sleep",
       "tmpdir"
     ],
     "evalGrader.test.ts": [
@@ -300,45 +134,13 @@
     "evalSkills.test.ts": [
       "tmpdir"
     ],
-    "eventStart.test.ts": [
-      "serve",
-      "instance"
-    ],
-    "evidence.test.ts": [
-      "serve",
-      "instance"
-    ],
     "fileStartsClean.test.ts": [
-      "tmpdir"
-    ],
-    "files.test.ts": [
-      "instance"
-    ],
-    "firstRunSources.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "folderChooserNoDialog.test.ts": [
       "tmpdir"
     ],
     "forMeFreshness.test.ts": [
-      "tmpdir"
-    ],
-    "forkRun.test.ts": [
-      "serve",
-      "instance"
-    ],
-    "freshHomeModel.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "gitRefsSandbox.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "goals.test.ts": [
-      "sleep",
       "tmpdir"
     ],
     "guardFailsClosed.test.ts": [
@@ -353,24 +155,7 @@
     "holdRepeats.test.ts": [
       "tmpdir"
     ],
-    "homeReads.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "hostAccess.test.ts": [
-      "serve"
-    ],
     "hostEnv.test.ts": [
-      "tmpdir"
-    ],
-    "hosting.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir",
-      "instance"
-    ],
-    "importOpensNothing.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "improvements.test.ts": [
@@ -379,21 +164,7 @@
     "knowledgeNearFiles.test.ts": [
       "tmpdir"
     ],
-    "knowledgePictures.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "knowledgeSetup.test.ts": [
-      "tmpdir"
-    ],
-    "knowledgeSources.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "knowledgeVectors.test.ts": [
-      "spawn",
-      "serve",
-      "sleep",
       "tmpdir"
     ],
     "largeRules.test.ts": [
@@ -408,18 +179,11 @@
     "leadModes.test.ts": [
       "tmpdir"
     ],
-    "leadOwnRuntime.test.ts": [
-      "serve",
-      "sleep"
-    ],
     "leadProjects.test.ts": [
       "tmpdir"
     ],
     "leadReach.test.ts": [
       "tmpdir"
-    ],
-    "leadSessionMoved.test.ts": [
-      "sleep"
     ],
     "leadSkillSuggest.test.ts": [
       "tmpdir"
@@ -433,60 +197,11 @@
     "linuxSandbox.test.ts": [
       "tmpdir"
     ],
-    "localDownload.test.ts": [
-      "serve",
-      "sleep",
-      "tmpdir"
-    ],
-    "localEngine.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "localJobs.test.ts": [
-      "sleep"
-    ],
     "localPresets.test.ts": [
       "tmpdir"
     ],
-    "localServerLife.test.ts": [
-      "spawn",
-      "serve",
-      "sleep",
-      "tmpdir"
-    ],
-    "loopbackServers.test.ts": [
-      "serve"
-    ],
     "machineSlots.test.ts": [
       "tmpdir"
-    ],
-    "makeCheck.test.ts": [
-      "sleep",
-      "tmpdir"
-    ],
-    "mapDiagram.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapPathImpact.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapSearch.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapTaskOverlap.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapTour.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "mergeStep.test.ts": [
-      "instance"
     ],
     "modelConnect.test.ts": [
       "tmpdir"
@@ -494,25 +209,7 @@
     "modelErrors.test.ts": [
       "tmpdir"
     ],
-    "modelProxy.test.ts": [
-      "serve"
-    ],
-    "moduleLoadOrder.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "namedCommands.test.ts": [
-      "instance"
-    ],
     "networkAsk.test.ts": [
-      "tmpdir"
-    ],
-    "newProject.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "nodeCredentials.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "notify.test.ts": [
@@ -521,37 +218,14 @@
     "openCopy.test.ts": [
       "tmpdir"
     ],
-    "openaiApi.test.ts": [
-      "instance"
-    ],
     "openaiChat.test.ts": [
       "tmpdir"
-    ],
-    "operatorKeyStored.test.ts": [
-      "instance"
-    ],
-    "operatorMap.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "organizationCosts.test.ts": [
-      "serve"
-    ],
-    "outcomeRuns.test.ts": [
-      "serve",
-      "instance"
     ],
     "overlapPlanning.test.ts": [
       "tmpdir"
     ],
-    "overlapWatch.test.ts": [
-      "sleep"
-    ],
     "permissions.test.ts": [
       "tmpdir"
-    ],
-    "pipeline.test.ts": [
-      "instance"
     ],
     "pipelineNotes.test.ts": [
       "tmpdir"
@@ -559,64 +233,22 @@
     "placeContract.test.ts": [
       "tmpdir"
     ],
-    "placeDocker.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
     "placeThrough.test.ts": [
       "tmpdir"
     ],
-    "plainTokens.test.ts": [
-      "serve",
-      "sleep"
-    ],
-    "pluginDrop.test.ts": [
-      "instance"
-    ],
-    "pluginFields.test.ts": [
-      "instance"
-    ],
     "pluginFormats.test.ts": [
-      "tmpdir"
-    ],
-    "pluginInstall.test.ts": [
-      "tmpdir",
-      "instance"
-    ],
-    "pluginNames.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "pluginParity.test.ts": [
       "tmpdir"
     ],
-    "pluginStore.test.ts": [
-      "sleep"
-    ],
     "preservedThinking.test.ts": [
       "tmpdir"
-    ],
-    "processFile.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "processSync.test.ts": [
-      "instance"
-    ],
-    "processTree.test.ts": [
-      "spawn",
-      "sleep"
     ],
     "projectGraph.test.ts": [
       "tmpdir"
     ],
     "projectGuides.test.ts": [
-      "tmpdir"
-    ],
-    "projectMap.test.ts": [
-      "spawn",
-      "sleep",
       "tmpdir"
     ],
     "projectRules.test.ts": [
@@ -628,64 +260,14 @@
     "proposalChoice.test.ts": [
       "tmpdir"
     ],
-    "pullMerge.test.ts": [
-      "tmpdir",
-      "instance"
-    ],
-    "pullSetup.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "pullSync.test.ts": [
-      "serve",
-      "sleep",
-      "tmpdir",
-      "instance"
-    ],
-    "pullWatch.test.ts": [
-      "spawn",
-      "serve",
-      "sleep",
-      "tmpdir",
-      "instance"
-    ],
     "queueOverlaps.test.ts": [
       "tmpdir"
     ],
     "readOnlyRuns.test.ts": [
       "tmpdir"
     ],
-    "readyBatch.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "refreshStep.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "release.test.ts": [
-      "instance"
-    ],
-    "rememberCheap.test.ts": [
-      "serve"
-    ],
-    "rememberModes.test.ts": [
-      "serve",
-      "sleep"
-    ],
-    "repoSettingsBase.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "repoSettingsRun.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "repoSettingsTrust.test.ts": [
       "tmpdir"
-    ],
-    "requiredChecks.test.ts": [
-      "serve"
     ],
     "restartRecovery.test.ts": [
       "tmpdir"
@@ -693,97 +275,26 @@
     "reviewRounds.test.ts": [
       "tmpdir"
     ],
-    "routeFollowsOutcome.test.ts": [
-      "instance"
-    ],
     "routeNote.test.ts": [
       "tmpdir"
     ],
-    "rules.test.ts": [
-      "instance"
-    ],
     "runRecords.test.ts": [
-      "tmpdir"
-    ],
-    "runTemp.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "runtimeContract.test.ts": [
       "tmpdir"
     ],
-    "sandboxParents.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "sandboxPaths.test.ts": [
       "tmpdir"
     ],
-    "sandboxShutTask.test.ts": [
-      "tmpdir",
-      "instance"
-    ],
     "sandboxShuts.test.ts": [
-      "tmpdir"
-    ],
-    "sandboxSize.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "sandboxSockets.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "score.test.ts": [
       "tmpdir"
     ],
-    "searchBrief.test.ts": [
-      "instance"
-    ],
-    "servedFiles.test.ts": [
-      "instance"
-    ],
-    "serverPort.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "serverStop.test.ts": [
-      "spawn",
-      "serve",
-      "sleep",
-      "tmpdir"
-    ],
-    "serviceAction.test.ts": [
-      "instance"
-    ],
-    "serviceModels.test.ts": [
-      "serve"
-    ],
     "setupProbes.test.ts": [
       "tmpdir"
-    ],
-    "setupTermsModel.test.ts": [
-      "serve"
-    ],
-    "sharedPrefix.test.ts": [
-      "sleep",
-      "tmpdir"
-    ],
-    "shellPrograms.test.ts": [
-      "tmpdir"
-    ],
-    "shellReaper.test.ts": [
-      "spawn",
-      "sleep",
-      "tmpdir"
-    ],
-    "singleAgentEnd.test.ts": [
-      "serve",
-      "instance"
-    ],
-    "snooze.test.ts": [
-      "instance"
     ],
     "spendGuard.test.ts": [
       "tmpdir"
@@ -794,26 +305,11 @@
     "sseLoop.test.ts": [
       "tmpdir"
     ],
-    "standardPlugins.test.ts": [
-      "spawn",
-      "tmpdir",
-      "instance"
-    ],
     "startAtLogin.test.ts": [
-      "tmpdir"
-    ],
-    "startForm.test.ts": [
-      "instance"
-    ],
-    "starters.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "statusTrail.test.ts": [
       "tmpdir"
-    ],
-    "stepBriefShown.test.ts": [
-      "instance"
     ],
     "stepDeciders.test.ts": [
       "tmpdir"
@@ -826,9 +322,6 @@
     ],
     "stepOutput.test.ts": [
       "tmpdir"
-    ],
-    "streamClosed.test.ts": [
-      "instance"
     ],
     "subagents.test.ts": [
       "tmpdir"
@@ -845,16 +338,6 @@
     "taskContext.test.ts": [
       "tmpdir"
     ],
-    "taskCopies.test.ts": [
-      "spawn"
-    ],
-    "taskExtensions.test.ts": [
-      "instance"
-    ],
-    "taskHandoff.test.ts": [
-      "serve",
-      "instance"
-    ],
     "taskPlan.test.ts": [
       "tmpdir"
     ],
@@ -864,29 +347,11 @@
     "taskRoute.test.ts": [
       "tmpdir"
     ],
-    "taskThread.test.ts": [
-      "sleep"
-    ],
-    "testsNeverTouchLiveHome.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "thinkingBinding.test.ts": [
-      "tmpdir"
-    ],
-    "tickRest.test.ts": [
-      "sleep",
-      "tmpdir"
-    ],
-    "trial.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "triggerFires.test.ts": [
       "tmpdir"
-    ],
-    "triggers.test.ts": [
-      "instance"
     ],
     "undoChanges.test.ts": [
       "tmpdir"
@@ -894,21 +359,11 @@
     "undoWhatThePersonDid.test.ts": [
       "tmpdir"
     ],
-    "unfinishedWorkWaits.test.ts": [
-      "serve",
-      "instance"
-    ],
     "unknownFields.test.ts": [
       "tmpdir"
     ],
     "unsandboxed.test.ts": [
       "tmpdir"
-    ],
-    "unstartedTask.test.ts": [
-      "instance"
-    ],
-    "uploadLimit.test.ts": [
-      "instance"
     ],
     "waitUntil.test.ts": [
       "tmpdir"
@@ -916,21 +371,7 @@
     "webSearch.test.ts": [
       "tmpdir"
     ],
-    "webhooks.test.ts": [
-      "instance"
-    ],
-    "workWithPrs.test.ts": [
-      "spawn",
-      "serve",
-      "sleep",
-      "tmpdir",
-      "instance"
-    ],
     "workerSkill.test.ts": [
-      "tmpdir"
-    ],
-    "worktreeTurns.test.ts": [
-      "spawn",
       "tmpdir"
     ]
   }

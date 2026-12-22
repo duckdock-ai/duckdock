@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { git, repository, revision } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
 const TEST_WITHIN_MS = 240_000;
 const WAIT_MS = 100_000;
-const WATCH_SETTLES_MS = 2000;
+const CHECKS_POLL_MS = 100;
 const SITE = 'https://github.com';
 const REPO = 'duck/pond';
 const NUMBER = 31;
@@ -21,7 +21,7 @@ const eventsShape = z.array(z.object({ text: z.string() }));
 
 let origin = '';
 const hub = { open: false, merged: false, mergedSha: '', mergedMethod: '', head: 'duckdock', green: new Set<string>(), calls: [] as string[] };
-const headOf = (ref: string) => spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: origin, encoding: 'utf8' }).stdout.trim();
+const headOf = (ref: string) => revision(origin, ref);
 const pullBody = () => ({
   number: NUMBER, node_id: `PR_${NUMBER}`, title: 'Paddle', html_url: `${SITE}/${REPO}/pull/${NUMBER}`, state: hub.merged ? 'closed' : 'open', draft: false, merged_at: hub.merged ? new Date().toISOString() : null,
   user: { login: 'duckdock[bot]', type: 'Bot' }, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), body: '', maintainer_can_modify: true, author_association: 'NONE',
@@ -44,17 +44,15 @@ async function repos(request: Request, path: string): Promise<Response> {
   if (/^\/commits\/[0-9a-f]+\/status$/.test(path)) return Response.json({ state: 'pending', total_count: 0, statuses: [] });
   return Response.json({ message: 'Not Found' }, { status: 404 });
 }
-const host = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (request) => {
+const host = fakeServer(async (request) => {
     const url = new URL(request.url);
     hub.calls.push(`${request.method} ${url.pathname}`);
     if (url.pathname === '/user') return Response.json({ login: 'duckdock[bot]' });
     if (url.pathname === '/graphql') return Response.json({ data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
     if (url.pathname.startsWith(`/repos/${REPO}`)) return repos(request, url.pathname.slice(`/repos/${REPO}`.length));
     return Response.json({ message: 'Not Found' }, { status: 404 });
-  },
-});
+  }
+);
 
 const fakeHost = `#!/bin/sh
 case "$*" in
@@ -65,7 +63,7 @@ esac
 exit 1
 `;
 
-let dock: Instance;
+let dock: App;
 let repo = '';
 let fake = '';
 let projectId = '';
@@ -73,9 +71,9 @@ const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).
 const historyOf = async (id: string) => (await dock.get(`/api/tasks/${id}/events`, eventsShape)).map((one) => one.text).join('\n');
 
 beforeAll(async () => {
-  origin = mkdtempSync(join(tmpdir(), 'duckdock-prs-origin-'));
+  origin = scratch('prs-origin');
   git(origin, 'init', '-q', '--bare', '-b', 'main');
-  fake = mkdtempSync(join(tmpdir(), 'duckdock-prs-gh-'));
+  fake = scratch('prs-gh');
   mkdirSync(join(fake, 'bin'));
   writeFileSync(join(fake, 'bin', 'gh'), fakeHost);
   chmodSync(join(fake, 'bin', 'gh'), 0o755);
@@ -83,7 +81,7 @@ beforeAll(async () => {
   git(repo, 'remote', 'add', 'origin', `${SITE}/${REPO}.git`);
   git(repo, 'config', `url.${origin}.insteadOf`, `${SITE}/${REPO}.git`);
   git(repo, 'push', '-q', 'origin', 'main');
-  dock = await startInstance({ DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}`, PATH: `${join(fake, 'bin')}:${process.env.PATH ?? ''}`, FAKE_GH_DIR: fake });
+  dock = await startApp({ env: { DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}`, PATH: `${join(fake, 'bin')}:${process.env.PATH ?? ''}`, FAKE_GH_DIR: fake }, hosting: { checksPollMs: CHECKS_POLL_MS } });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
   await dock.call('service.connect', { service: 'github', name: 'GitHub', values: { token: 'made-up' }, for: 'shared' }, z.object({ ok: z.literal(true) }));
@@ -91,7 +89,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  await host.stop(true);
+  await host.stop();
   for (const folder of [repo, origin, fake]) rmSync(folder, { recursive: true, force: true });
 });
 
@@ -114,7 +112,7 @@ test('a task goes through PR, watch, refresh and the fresh gate, and only the he
   hub.open = true;
   const old = headOf('feat/paddle');
   await until(async () => ((await historyOf(task.id)).includes('until the checks are green') ? true : undefined), WAIT_MS, 'the watch to start');
-  await Bun.sleep(WATCH_SETTLES_MS);
+  await until(async () => (hub.calls.some((call) => call.endsWith('/check-runs')) ? true : undefined), WAIT_MS, 'the watch to read the checks');
   writeFileSync(join(repo, 'other.txt'), 'merged meanwhile\n');
   git(repo, 'add', '-A');
   git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Another request');

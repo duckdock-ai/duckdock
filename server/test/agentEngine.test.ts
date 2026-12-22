@@ -1,15 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConnection, deleteConnection } from '../src/db.js';
 import { seal } from '../src/agents/connections.js';
 import { agentEngine } from '../src/agents/agentCommands.js';
 import { runtimeInfo } from '../src/agents/adapters/index.js';
 import { run, type Actor } from '../src/platform/command.js';
+import { scratch } from './kit/temp.js';
 
 const operator: Actor = { kind: 'operator' };
-const programs = mkdtempSync(join(tmpdir(), 'engine-programs-'));
+const programs = scratch('engine-programs');
 const codex = join(programs, 'codex');
 writeFileSync(codex, '#!/bin/sh\necho "codex-cli 1.0.0"\n');
 chmodSync(codex, 0o755);

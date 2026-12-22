@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
@@ -14,12 +14,12 @@ const pipelineShape = z.object({ id: z.string() });
 const projectShape = z.object({ id: z.string() });
 const refusal = z.object({ error: z.string() });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Own commands' }, projectShape)).id;
 });

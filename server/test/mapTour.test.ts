@@ -1,7 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConnection, createProject, deleteConnection, forgetSettingsStartingWith, RUN_KIND, setConnection, setSetting } from '../src/db.js';
 import { seal } from '../src/agents/connections.js';
@@ -12,10 +10,13 @@ import { lessonOfAnswer } from '../src/map/mapLesson.js';
 import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
 import { orm } from '../src/db/connection.js';
 import { runs } from '../src/db/schema/index.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
 const operator: Actor = { kind: 'operator' };
 const MODEL = 'gpt-5-mini';
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-tour-'));
+const repo = scratch('map-tour');
 const write = (files: Record<string, string>) => { for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); } };
 write({
   'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src', 'test'] }),
@@ -24,23 +25,21 @@ write({
   'src/cli/main.ts': "import { runFlow } from '../flows/run.js';\n\nexport function main(args: string[]): string {\n  return runFlow(args.join(' '));\n}\n",
   'test/run.test.ts': "import { runFlow } from '../src/flows/run.js';\n\nexport function checkRun(): string {\n  return runFlow('x');\n}\n",
 });
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Tour', repo_path: repo, base_branch: 'main', slots: 1 });
 await buildMap(project, false);
 
 let answer = '';
-const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch(request) {
+const server = fakeServer((request) => {
     if (new URL(request.url).pathname.endsWith('/models')) return Response.json({ object: 'list', data: [{ id: MODEL, object: 'model', created: 0, owned_by: 'fake' }] });
     return Response.json({ id: 'c', object: 'chat.completion', created: 0, model: MODEL, choices: [{ index: 0, message: { role: 'assistant', content: answer }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 } });
-  },
 });
 const own = createConnection({ name: 'Lessons', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: MODEL, secret: seal('key') });
 setConnection(own.id, { ok: 1, checked: Date.now() });
 setSetting(serviceKeys('mapping').connection, own.id);
 setSetting(serviceKeys('mapping').model, MODEL);
-afterAll(() => { server.stop(true); deleteConnection(own.id); forgetSettingsStartingWith('service_mapping'); rmSync(repo, { recursive: true, force: true }); });
+afterAll(() => { server.stop(); deleteConnection(own.id); forgetSettingsStartingWith('service_mapping'); rmSync(repo, { recursive: true, force: true }); });
 
 test('the onboarding tour starts where nothing calls in and walks down to what is used, without the tests', async () => {
   const tour = await run(mapTour, { project_id: project.id }, operator);
@@ -89,7 +88,7 @@ test('a lesson is written on request through the lessons role, kept with the blo
   expect(tour.steps.find((step) => step.areas[0] === '·/db')?.lesson).toEqual(['src/db/store.ts']);
   expect(await run(mapExplain, { project_id: project.id, node: 'src/db/store.ts' }, operator)).toMatchObject({ lesson: 'fresh' });
   write({ 'src/db/store.ts': "export function saveOrder(value: string): string {\n  return value.trim().toLowerCase();\n}\n\nexport function loadOrder(id: string): string {\n  return id;\n}\n" });
-  execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm change', { cwd: repo });
+  commitAll(repo, 'change');
   await buildMap(project, false);
   expect((await run(mapLesson, { project_id: project.id, file: 'src/db/store.ts' }, operator)).lesson?.stale).toBe(true);
 });

@@ -8,6 +8,9 @@ import { hereOpen, hereTurnChanges, hereUndo } from '../src/here/hereCommands.js
 import { beginTurn, endTurn } from '../src/here/hereState.js';
 import { keepTurnStart } from '../src/here/turnUndo.js';
 import { git, repository } from './kit/git.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const operator = { kind: 'operator' } as const;
 

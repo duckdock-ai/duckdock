@@ -2,23 +2,23 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { api } from '../../cli/src/lib/http.js';
 import { remoteTools } from '../../cli/src/lib/remote.js';
 import { Transport } from '../../cli/src/lib/output.js';
+import { fakeServer, type FakeServer } from './kit/server.js';
 
 const LOOPBACK = '127.0.0.1';
-const ANY_PORT = 0;
 const SHORT_WAIT_MS = 200;
 const SLOW_LIMIT_MS = 5_000;
 
-let silent: ReturnType<typeof Bun.serve>;
+let silent: FakeServer;
 let closedPort = 0;
 const held: (() => void)[] = [];
 
 beforeAll(async () => {
-  silent = Bun.serve({ hostname: LOOPBACK, port: ANY_PORT, fetch: () => new Promise<Response>((resolve) => { held.push(() => resolve(new Response())); }) });
-  const probe = Bun.serve({ hostname: LOOPBACK, port: ANY_PORT, fetch: () => new Response() });
-  closedPort = probe.port ?? 0;
-  await probe.stop(true);
+  silent = fakeServer(() => new Promise<Response>((resolve) => { held.push(() => resolve(new Response())); }));
+  const probe = fakeServer(() => new Response());
+  closedPort = probe.port;
+  await probe.stop();
 });
-afterAll(async () => { for (const answer of held) answer(); await silent.stop(true); delete process.env.DUCKDOCK_URL; });
+afterAll(async () => { for (const answer of held) answer(); silent.stop(); delete process.env.DUCKDOCK_URL; });
 
 async function failure(url: string): Promise<Transport> {
   process.env.DUCKDOCK_URL = url;

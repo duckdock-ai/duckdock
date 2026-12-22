@@ -13,6 +13,9 @@ import { git, repository } from './kit/git.js';
 import { until } from './kit/wait.js';
 import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const operator = { kind: 'operator' } as const;
 const agentActor = { kind: 'agent', name: 'Coder', projectId: 'p', taskId: null } as const;
