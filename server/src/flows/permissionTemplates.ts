@@ -9,7 +9,6 @@ import { isPreset, type PermissionTemplate } from '../shapes/permissionTemplates
 
 export const readOnlyRules = (): TemplateRule[] => READ_ONLY_COMMANDS.map(allowCommand);
 export const DEFAULT_TEMPLATE: PermissionTemplate = 'auto';
-export const PLAIN_FOLDER_TEMPLATE: PermissionTemplate = 'ask';
 const REPLACED = 'template';
 export const SESSION_MODE_TEMPLATE = 'here-';
 

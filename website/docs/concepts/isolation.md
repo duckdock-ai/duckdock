@@ -220,9 +220,9 @@ question first. <Label>Agent isolation</Label> in <Label>Project settings › Ac
 DuckDock checks each call itself:
 
 - **A step that only reads** gets no tool that changes a file. Its shell runs on its own only read-only
-  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `git log`,
-  `git diff`, `git show` and the like, joined only by pipes, without redirections, substitutions or flags that
-  write files or start programs. Any other command, a command it can't read, and a path outside the project
+  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `sed -n 1,40p`, `git log`,
+  `git diff`, `git show` and the like, joined by pipes, `&&`, `||` or `;`, without substitutions, redirections
+  into files (`2>/dev/null` is fine) or flags that write files or start programs. Any other command, a command it can't read, and a path outside the project
   are asked first, the way a host is.
 - **A step that changes files** works in its own working copy, as everywhere. Nothing confines its shell to
   that copy, so the project's permission preset decides each command, as it does in a project with isolation
