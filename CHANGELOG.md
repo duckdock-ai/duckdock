@@ -17,6 +17,17 @@ version is cut is in `RELEASING.md`.
   `npm run dev` to type. Its brief now says it runs the project's named commands itself (`process.run`), adds a
   dev-server command from the project's scripts when there is none (as a draft you save), offers to run a finished
   app, and gives the address from the port the server really listens on.
+- **A task agent's summary no longer shows tool markup.** A model that closed the summary of its report with the
+  wrong tag sent the next field inside it, so For me showed `</summary> <parameter name="changed_files">[…]`. DuckDock
+  now reads such a leaked field out of the text where the tools of a task agent are called: the summary ends where the
+  markup starts, and the leaked field is kept as that field when the call left it out.
+- **Model checking finds its checker.** The lead agent could not attach a skill to a task it made, so a task for a
+  TLA+ model ran without the `model-check` skill, and its agent searched the disk for TLC with `which` and `find /`.
+  `create_task` now takes skills, and a model-checking task carries `model-check`. The skill and the `model_check`
+  tool say that the checker is DuckDock's own, run by `model_check`, and never to search the disk for it.
+- **The chat names settings and tasks in words.** A changed setting showed its key (`check_command`,
+  `prepare_command`, `commands`); it now shows its label (Check command, Prepare command, Project commands). A draft
+  that named a task by its id ("d0d47c24") now names it by its title.
 - **An open draft comes back after a page reload.** The interface held a draft of the lead agent only from the
   event that announced it, so a reload lost it while the lead still waited for the answer. The conversation now
   carries its open draft, and the draft shows again, filled in, where it was.

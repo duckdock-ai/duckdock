@@ -1,6 +1,6 @@
 ---
 name: model-check
-description: "Prove a rule of the code for every order of events, not only the cases a test lists: write a small TLA+ model of one promise the code makes, check it with model_check, and leave it in the repository so the pipeline's Model check step guards that promise on every task. Use for races, retries, state machines, queues, locks, joins, and whenever the task says to model, prove or verify a rule."
+description: "Prove a rule of the code for every order of events, not only the cases a test lists: write a small TLA+ model of one promise the code makes, check it with model_check, and leave it in the repository so the pipeline's Model check step guards that promise on every task. Use for races, retries, state machines, queues, locks, joins, and whenever the task says to model, prove or verify a rule. The checker is DuckDock's own and model_check runs it: never search the disk for it."
 ---
 
 # Check a rule with a model
@@ -74,7 +74,7 @@ DuckDock finds every broken rule in one check, not only the first: each gets a n
 
 ## When the checker is missing
 
-When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names what is missing, Java first: the person installs Java; DuckDock installs the checker with Install on the task or through the lead agent. Your model stays in the repository and the check runs once they have.
+The checker is DuckDock's own: `model_check` runs it and says what this machine lacks. Never look for TLC, `tla2tools.jar` or Java on the disk (`which`, `find`, Homebrew folders); run `model_check` first. When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names what is missing, Java first: the person installs Java; DuckDock installs the checker with Install on the task or through the lead agent. Your model stays in the repository and the check runs once they have.
 
 ## When you change code a model covers
 
