@@ -8,6 +8,9 @@ import { claudeLead } from './kit/lead.js';
 import { conversationRemember } from '../src/chat/remember.js';
 import { run } from '../src/platform/command.js';
 import { pricedOf, REFERENCE_MODEL } from '../src/agents/prices.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const CACHED_RUN = { tokens_in: 1_000_000, tokens_out: 20_000, cache_read: 900_000, cache_write: 40_000 };
 const WEIGHTED = 255_000;

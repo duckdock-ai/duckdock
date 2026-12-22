@@ -3,8 +3,9 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const STEP_WITHIN_MS = 20_000;
 const TEST_WITHIN_MS = 60_000;
@@ -13,15 +14,12 @@ const taskShape = z.object({ id: z.string(), status: z.string() });
 const stateShape = z.object({ tasks: z.array(taskShape), pipelines: z.array(z.object({ id: z.string(), stages: z.array(z.object({ settings: z.record(z.string(), z.string()).optional() })) })) });
 
 const asked: string[] = [];
-const desk = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  fetch: (request) => {
+const desk = fakeServer((request) => {
     const url = new URL(request.url);
     asked.push(url.pathname);
     return url.pathname === '/me' || url.pathname === '/ping' ? Response.json({ ok: true }) : new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 const plugin = `export default {
   id: 'desk',
   register(api) {
@@ -31,12 +29,12 @@ const plugin = `export default {
 };
 `;
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Connections' }, idShape)).id;
   const folder = join(dock.home, 'plugins', 'desk');
@@ -48,7 +46,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  await desk.stop(true);
+  await desk.stop();
   rmSync(repo, { recursive: true, force: true });
 });
 

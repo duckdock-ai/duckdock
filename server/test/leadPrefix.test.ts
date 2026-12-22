@@ -8,6 +8,9 @@ import { alwaysLoaded } from '../src/chat/leadTools.js';
 import { optionsFor } from '../src/agents/adapters/claude.js';
 import { listConnections, type Project } from '../src/db.js';
 import { present } from '../src/platform/present.shared.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 
 const project = createProject({ name: 'Prefix', repo_path: '/nowhere', base_branch: 'main', slots: 1 });

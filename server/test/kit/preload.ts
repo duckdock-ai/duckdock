@@ -19,10 +19,9 @@ const removeRootAfterExit = () => { Bun.spawn(['sh', '-c', REMOVE_AFTER_EXIT, St
 const { DATABASE_FILE } = await import('../../src/db/connection.js');
 const template = process.env[TEMPLATE_ENV];
 if (template) copyFileSync(template, join(home, DATABASE_FILE));
-const { createConnection, openDatabase, setSetting } = await import('../../src/db.js');
+const { openDatabase, setSetting } = await import('../../src/db.js');
 openDatabase();
 setSetting('service_terms_model', '');
-createConnection({ name: 'Claude Code', runtime: 'claude-code', provider: 'claude' });
 
 beforeEach(() => { markTest(true); });
 afterEach(() => {

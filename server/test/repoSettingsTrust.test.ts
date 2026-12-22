@@ -12,6 +12,9 @@ import { run } from '../src/platform/command.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
 import { present } from '../src/platform/present.shared.js';
 import { m } from '../src/platform/i18n.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-repo-settings-'));
 afterAll(() => rmSync(repo, { recursive: true, force: true }));

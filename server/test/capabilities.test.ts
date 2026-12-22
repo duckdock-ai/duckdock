@@ -2,19 +2,19 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });
 const listShape = z.object({ capabilities: z.array(z.object({ kind: z.string(), id: z.string(), source: z.string(), needs: z.array(z.object({ kind: z.string(), id: z.string(), met: z.boolean() })) })) });
 const lacksShape = z.object({ pipelines: z.array(z.object({ id: z.string(), lacks: z.array(z.string()) })) });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Caps' }, idShape)).id;
 }, TEST_WITHIN_MS);

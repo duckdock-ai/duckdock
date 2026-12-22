@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { errorText } from './kit/errorText.js';
 
 const TEST_WITHIN_MS = 60_000;
@@ -14,7 +14,7 @@ const stateShape = z.object({
 });
 const eventsShape = z.array(z.object({ kind: z.string(), detail: z.string().nullable() }));
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let code: string;
@@ -23,7 +23,7 @@ let agents: Record<string, string>;
 const refusal = (call: Promise<unknown>) => call.then(() => '', errorText);
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Outcomes' }, idShape)).id;
   code = (await dock.call('pipeline.save', { project_id: projectId, name: 'Code', purpose: 'A change to the code.', steps: [{ name: 'Build', type: 'work', agent: 'Coder' }, { name: 'Person', type: 'human' }, { name: 'Merge', type: 'merge' }] }, idShape)).id;

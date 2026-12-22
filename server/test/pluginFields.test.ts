@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
@@ -26,7 +26,7 @@ const sizes = (version: number) => `export default { id: 'sizes', register(api) 
 const taskShape = z.object({ id: z.string(), props: z.string(), fields_off: z.array(z.object({ key: z.string(), value: z.string() })) });
 const stateShape = z.object({ plugins: z.array(z.object({ id: z.string() })), tasks: z.array(taskShape) });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let folder: string;
@@ -38,7 +38,7 @@ const taskOf = async (id: string) => {
 };
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Fields' }, idShape)).id;
   folder = join(dock.home, 'plugins', 'sizes');

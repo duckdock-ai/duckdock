@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });
 const agentShape = z.object({ id: z.string(), name: z.string(), max_turns: z.number() });
 
-let dock: Instance;
+let dock: App;
 
-beforeAll(async () => { dock = await startInstance(); }, TEST_WITHIN_MS);
+beforeAll(async () => { dock = await startApp(); }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); });
 
 test('a second agent cannot take a name another agent has', async () => {

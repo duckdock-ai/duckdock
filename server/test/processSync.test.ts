@@ -3,17 +3,17 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_WITHIN_MS = 90_000;
 const FILE = '.duckdock/process.yaml';
 const idShape = z.object({ id: z.string() });
 const statusShape = z.object({ kept: z.boolean(), same: z.boolean(), file_changed: z.boolean(), settings_changed: z.boolean(), settings_by: z.object({ name: z.string(), command: z.string() }).nullable() });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 
-beforeAll(async () => { dock = await startInstance(); repo = repository({ 'README.md': 'x\n' }); }, TEST_WITHIN_MS);
+beforeAll(async () => { dock = await startApp(); repo = repository({ 'README.md': 'x\n' }); }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 const fileText = () => readFileSync(join(repo, FILE), 'utf8');

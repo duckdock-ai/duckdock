@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { z } from 'zod';
 import { git, repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
 const STEP_WITHIN_MS = 20_000;
 const TEST_WITHIN_MS = 60_000;
@@ -32,10 +33,8 @@ const CONCLUSIONS: Record<string, { status: string; conclusion: string | null }>
 let checks: { name: string; bucket: string }[] = [];
 let remotePath = '';
 let slug = '';
-const pushedHead = () => (Bun.spawnSync(['git', 'for-each-ref', '--format=%(objectname)', `refs/heads/duckdock/*/${slug}`], { cwd: remotePath }).stdout.toString().trim());
-const hub = Bun.serve({
-  port: 0, hostname: '127.0.0.1',
-  fetch: (request) => {
+const pushedHead = () => git(remotePath, 'for-each-ref', '--format=%(objectname)', `refs/heads/duckdock/*/${slug}`);
+const hub = fakeServer((request) => {
     const path = new URL(request.url).pathname;
     if (path === '/user') return Response.json({ login: 'duck' });
     if (path === '/repos/duck/pond/pulls/1') return Response.json({ number: 1, title: 'Goes out', html_url: PULL_URL, state: 'open', merged_at: null, user: { login: 'duck' }, created_at: '', updated_at: '', head: { ref: 'x', sha: pushedHead(), repo: null }, base: { ref: 'main' } });
@@ -44,10 +43,10 @@ const hub = Bun.serve({
     if (path.endsWith('/check-runs')) return Response.json({ total_count: checks.length, check_runs: checks.map((one, at) => ({ id: at + 1, name: one.name, details_url: `${PULL_URL}/checks`, app: { slug: 'github-actions', id: 1 }, output: { title: null, summary: null }, ...(CONCLUSIONS[one.bucket] ?? { status: 'queued', conclusion: null }) })) });
     if (path.endsWith('/status')) return Response.json({ state: 'pending', total_count: 0, statuses: [] });
     return new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let remote: string;
 let state: string;
@@ -56,12 +55,12 @@ let pipelineId: string;
 let stageIds: Record<string, string>;
 
 beforeAll(async () => {
-  state = mkdtempSync(join(tmpdir(), 'duckdock-hosting-'));
+  state = scratch('hosting');
   writeFileSync(join(state, 'gh'), HOSTING_TOOL);
   chmodSync(join(state, 'gh'), EXECUTABLE);
-  dock = await startInstance({ PATH: `${state}${delimiter}${process.env.PATH ?? ''}`, HOSTING_STATE: state, DUCKDOCK_GITHUB_API: `http://127.0.0.1:${hub.port}` });
+  dock = await startApp({ env: { PATH: `${state}${delimiter}${process.env.PATH ?? ''}`, HOSTING_STATE: state, DUCKDOCK_GITHUB_API: `http://127.0.0.1:${hub.port}` } });
   repo = repository({ 'README.md': 'A repository for tests\n' });
-  remote = mkdtempSync(join(tmpdir(), 'duckdock-remote-'));
+  remote = scratch('remote');
   git(remote, 'init', '-q', '--bare');
   remotePath = remote;
   git(repo, 'remote', 'add', 'origin', remote);
@@ -84,7 +83,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  void hub.stop(true);
+  void hub.stop();
   for (const folder of [repo, remote, state]) rmSync(folder, { recursive: true, force: true });
 });
 
@@ -104,7 +103,7 @@ test('the branch is pushed, a pull request is opened and passing checks let the 
 
 test('a person who may not write to the repository gets the branch pushed to their fork and the pull request opened from it', async () => {
   rmSync(join(state, 'open'), { force: true });
-  const hosts = mkdtempSync(join(tmpdir(), 'duckdock-github-'));
+  const hosts = scratch('github');
   for (const slug of ['duck/pond', 'duck-fork/pond']) git(hosts, 'init', '-q', '--bare', `${slug}.git`);
   const contributor = repository({ 'README.md': 'A repository a contributor cannot push to\n' });
   git(contributor, 'config', `url.${hosts}/.insteadOf`, 'https://github.com/');
