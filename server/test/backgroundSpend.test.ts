@@ -10,7 +10,7 @@ import { fillTerms } from '../src/knowledge/terms.js';
 import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
 import { BACKGROUND_KINDS, RUN_KIND } from '../src/db.js';
 import { weekOf } from '../src/notify/week.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { dollarsOf } from '../src/agents/prices.js';
 
 const MODEL = 'gpt-5-mini';

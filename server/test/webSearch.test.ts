@@ -13,7 +13,7 @@ import { shownSearch, webSearchTool } from '../src/agents/adapters/duckdock/webS
 import type { Answer, ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import { anthropicSearch, feeTokens, openaiSearch, withFee } from '../src/agents/webSearch.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
-import { fakeModel, json } from './fakeModel.js';
+import { fakeModel, json } from './kit/model.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'duckdock-search-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));

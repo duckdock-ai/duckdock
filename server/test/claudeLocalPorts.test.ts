@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { claudeCode, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { AgentEvent, RunSpec } from '../src/agents/adapters/types.js';
 import { guard, isolationOf, localReachOf } from '../src/flows/policy.js';
-import { fakeModel, type Reply } from './fakeModel.js';
+import { fakeModel, type Reply } from './kit/model.js';
 
 const RUN_WITHIN_MS = 120_000;
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'claude-ports-')));

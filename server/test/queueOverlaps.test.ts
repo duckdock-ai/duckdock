@@ -7,7 +7,7 @@ import { tick } from '../src/flows/dispatcher.js';
 import { run } from '../src/platform/command.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { queueWaitOf } from '../src/shapes/queueWait.shared.js';
 
 const STARTED_WITHIN_MS = 5000;

@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

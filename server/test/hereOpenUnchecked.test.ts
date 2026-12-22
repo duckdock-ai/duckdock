@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs';
 import { getConnection, listAgents, listConnections, setConnection } from '../src/db.js';
 import { hereOpen } from '../src/here/hereCommands.js';
 import { run } from '../src/platform/command.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 

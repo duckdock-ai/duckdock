@@ -3,7 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { outputsOf } from '../src/chat/outputs.shared.js';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const made = z.object({ id: z.string() });
 let dock: Instance;

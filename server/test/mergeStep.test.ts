@@ -2,7 +2,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 30_000;
 const TEST_WITHIN_MS = 90_000;

@@ -4,7 +4,9 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 import { MIN_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/compaction.js';
 import { m } from '../src/platform/i18n.js';
 

@@ -11,7 +11,7 @@ import { projectCopies, projectCopiesClean, removeFinishedCopies } from '../src/
 import { db } from '../src/db/connection.js';
 import { migration } from '../src/db/migrations/20261221185940_copy_days.js';
 import { KEEP_COPIES } from '../src/shapes/copies.shared.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator: Actor = { kind: 'operator' };
 const BUILD_BYTES = 4096;

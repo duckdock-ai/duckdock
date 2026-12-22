@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { catalogFromModelsDev, catalogModel, providerAt } from '../src/agents/modelCatalog.js';
 import { DEFAULT_WINDOW_TOKENS, OUTPUT_TOKENS_CAP, OUTPUT_SHARE_OF_WINDOW, llamaServerWindow, modelProfile, outputFor } from '../src/agents/modelLimits.js';
-import { fakeModel, json, type Reply } from './fakeModel.js';
+import { fakeModel, json, type Reply } from './kit/model.js';
 
 const OLLAMA_SET = 32_768;
 const OLLAMA_TRAINED = 131_072;

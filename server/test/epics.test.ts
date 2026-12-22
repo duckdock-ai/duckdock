@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const made = z.object({ id: z.string(), status: z.string(), kind: z.string(), parent_id: z.string().nullable() });
 const stateShape = z.object({ tasks: z.array(made) });

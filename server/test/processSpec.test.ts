@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +11,8 @@ import { run } from '../src/platform/command.js';
 
 import '../src/tasks/taskCommands.js';
 import { seedRuleSets } from '../src/flows/ruleCommands.js';
-import { repository } from './instance.js';
-import { errorText } from './errorText.js';
+import { repository } from './kit/git.js';
+import { errorText } from './kit/errorText.js';
 
 const operator = { kind: 'operator' } as const;
 const SPEC = join(import.meta.dir, '..', '..', 'spec', 'process');

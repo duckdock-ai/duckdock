@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, startInstance, type Instance } from './instance.js';
+import { git } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const TEST_WITHIN_MS = 60_000;
 const SHA_CHARS = 40;

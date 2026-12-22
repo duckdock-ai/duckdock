@@ -4,7 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;

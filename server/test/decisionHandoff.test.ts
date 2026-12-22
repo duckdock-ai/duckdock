@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import '../src/flows/dispatcher.js';
@@ -7,7 +8,8 @@ import { END, PASS, START } from '../src/shapes/pipeline.shared.js';
 import { run } from '../src/platform/command.js';
 import { taskApprove } from '../src/tasks/reviewCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
-import { repository, until } from './instance.js';
+import { repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 
 const WAIT_MS = 10_000;
 const FORM = JSON.stringify({ type: 'object', properties: { choice: { type: 'string', title: 'Chosen option' }, why: { type: 'string', title: 'Why' } }, required: ['choice'] });

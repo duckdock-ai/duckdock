@@ -4,7 +4,7 @@ import '../src/flows/dispatcher.js';
 import { addChat, createProject, createTask, currentConversation, endRunRow, getProject, listChat, newId, projectSpentSince, RUN_KIND, startRunRow, updateProject } from '../src/db.js';
 import { overBudget } from '../src/projects/budget.js';
 import { answer } from '../src/chat/chat.js';
-import { claudeLead } from './leadRun.js';
+import { claudeLead } from './kit/lead.js';
 import { conversationRemember } from '../src/chat/remember.js';
 import { run } from '../src/platform/command.js';
 import { pricedOf, REFERENCE_MODEL } from '../src/agents/prices.js';

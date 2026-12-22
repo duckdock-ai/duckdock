@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Engine } from '../src/local/engine.js';
 import { runtimesDir } from '../src/local/localHome.js';
 import { RESTART_FIRST_MS, serverView, startEngineServer, stopEngineServer } from '../src/local/server.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 const ENGINE_SCRIPT = `
 const [mode, pids] = [process.argv[2], process.argv[3]];

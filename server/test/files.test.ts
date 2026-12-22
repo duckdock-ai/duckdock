@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const folder = z.object({ entries: z.array(z.object({ name: z.string(), path: z.string(), dir: z.boolean() })) });
 const fileText = z.object({ text: z.string(), lines: z.number(), binary: z.boolean() });

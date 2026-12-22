@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { NEWER_DATA_EXIT } from '../src/db/migrate.js';
-import { PORT_TAKEN_EXIT, noteListening } from '../src/platform/listening.js';
+import { NEWER_DATA_EXIT } from '../../src/db/migrate.js';
+import { PORT_TAKEN_EXIT, noteListening } from '../../src/platform/listening.js';
 
 const asked = Number(process.env.DUCKDOCK_PORT);
 const home = process.env.DUCKDOCK_HOME;

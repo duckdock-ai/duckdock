@@ -6,7 +6,8 @@ import { m } from '../platform/i18n.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { RESULT, ends, holds, isHeld, waitsInPlace, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { CHECKS_POLL_MS, checksStep, livePull } from './checksStep.js';
+import { checksStep, livePull } from './checksStep.js';
+import { hostingTiming } from './timing.js';
 import { readPull, type PullRead } from './github.js';
 import { asHostConnection } from './repos.js';
 import { watchLimitsOf } from './watch.js';
@@ -43,7 +44,7 @@ async function mergeFreshBase(task: Task, pull: PullRequestRow, stage: Stage): P
   if (up.kind === UP_TO_BASE.conflict) return ends(REFRESH_CONFLICT, { note: m().refreshConflict(stage.name, pull.base_ref), input: m().watchFixConflict(pull.base_ref, up.files.join(', ')) });
   if (up.kind === UP_TO_BASE.refused) return holds(up.text);
   addEvent(task.id, 'system', 'dock', m().refreshMerged(pull.base_ref, (await headOf(task)).slice(0, SHORT_SHA)));
-  return waitsInPlace(Date.now() + CHECKS_POLL_MS);
+  return waitsInPlace(Date.now() + hostingTiming().checksPollMs);
 }
 
 export interface RefreshAt { project: Project; since: number; withinMs: number }

@@ -10,7 +10,7 @@ import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT, type StepResult } from '../src/shapes/stepResult.shared.js';
-import { git } from './instance.js';
+import { git } from './kit/git.js';
 
 const SERVICE = 'test.refresh';
 const SITE = 'https://refresh.test';

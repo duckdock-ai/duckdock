@@ -8,8 +8,8 @@ import { ends, holds, isHeld, waits, type Held, type StepResult } from '../shape
 import { readPull } from './github.js';
 import { ChecksUnread, allCheckRuns, allStatuses, checksVerdict, requiredChecks, type ChecksVerdict, type SeenCheck } from './githubChecks.js';
 import { actingConnection, asHostConnection } from './repos.js';
+import { hostingTiming } from './timing.js';
 
-export const CHECKS_POLL_MS = 30_000;
 export const CHECKS_SCOPES = ['required', 'all'] as const;
 export const WITHOUT_RULES = ['all', 'hold'] as const;
 const MINUTE_MS = 60_000;
@@ -45,7 +45,7 @@ async function headOf(task: Task): Promise<string> {
 
 interface Reading { c: ReturnType<typeof asHostConnection>; pull: PullRequestRow; since: number; withinMs: number }
 const timedOut = (stage: Stage, at: Reading, seen: string): StepResult => holds(m().checksTimedOut(stage.name, Math.round(at.withinMs / MINUTE_MS), seen));
-const later = (stage: Stage, at: Reading, seen: string): StepResult => (Date.now() - at.since > at.withinMs ? timedOut(stage, at, seen) : waits(Date.now() + CHECKS_POLL_MS));
+const later = (stage: Stage, at: Reading, seen: string): StepResult => (Date.now() - at.since > at.withinMs ? timedOut(stage, at, seen) : waits(Date.now() + hostingTiming().checksPollMs));
 
 async function readChecks(task: Task, stage: Stage, at: Reading): Promise<StepResult> {
   const { c, pull } = at;

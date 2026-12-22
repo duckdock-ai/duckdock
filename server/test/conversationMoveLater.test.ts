@@ -1,7 +1,7 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
-import { listingModels } from './claudeModelList.js';
+import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
 let streaming: () => void = () => undefined;
@@ -23,7 +23,7 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: listingModels(fakeQuery) }));
 
 const { createProject, currentConversation, deleteProject, getConversation, listChat } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy, sendChat } = await import('../src/chat/chat.js');
 const { conversationMove } = await import('../src/chat/chatCommands.js');

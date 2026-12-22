@@ -12,7 +12,7 @@ import { STEP } from '../shapes/steps.shared.js';
 import { GITHUB, readPull, type HostConnection, type PullRead } from './github.js';
 import { replyToThread, rerunJob, resolveThread } from './githubWatch.js';
 import { actingConnection, asHostConnection } from './repos.js';
-import { CHECKS_POLL_MS } from './checksStep.js';
+import { hostingTiming } from './timing.js';
 import { allCheckRuns, allStatuses, checksVerdict } from './githubChecks.js';
 import { limitsOf, protectedOf, watchSpan, type WatchLimits } from './watchLimits.js';
 import { matchWords, replaceTemplateRules, type TemplateRule } from '../flows/permissionTemplates.js';
@@ -134,7 +134,7 @@ export async function watchStep(task: Task, stage: Stage): Promise<StepResult> {
   const conflict = conflicting(fresh) && !seen.reacted.includes(`conflict@${fresh.head.sha}`) ? await baseConflict(task, pull, fresh, limits) : null;
   for (const one of [...checks.found, ...(await openThreads(seen)), ...(conflict ? [conflict] : [])]) await reactTo(task, seen, one, at);
   changeWatch(task.id, { problems: at.problems, reacted: at.reacted.slice(-REACTED_KEPT) });
-  if (!at.fix.length && limits.untilGreen) return (await greenNow(seen, at.problems)) ? ended(task, stage, 'green') : waitsInPlace(Math.min(w.until, Date.now() + CHECKS_POLL_MS));
+  if (!at.fix.length && limits.untilGreen) return (await greenNow(seen, at.problems)) ? ended(task, stage, 'green') : waitsInPlace(Math.min(w.until, Date.now() + hostingTiming().checksPollMs));
   if (!at.fix.length) return waits(w.until);
   setTask(task.id, { loops: 0 }, false);
   return ends(FIX_OUTCOME, { input: fixInput(at.fix, limits), note: m().watchSentFix(stage.name, at.fix.length) });

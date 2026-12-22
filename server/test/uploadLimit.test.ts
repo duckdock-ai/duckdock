@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { MAX_INPUT_FILE_BYTES, MAX_INPUT_FILE_MIB, MAX_REQUEST_BYTES } from '../src/fields/uploads.shared.js';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const TEST_MS = 120_000;
 const PICTURE_TOO_LARGE_BYTES = 6_000_000;

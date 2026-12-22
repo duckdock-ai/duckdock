@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
-import { scriptedModel, type ScriptedModel } from './fakeTurns.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { scriptedModel, type ScriptedModel } from './kit/model.js';
+import { repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;

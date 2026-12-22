@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { DUCKDOCK_HOME, OWNER_ONLY, ensureHome } from '../platform/home.js';
 import { lastWhenServerStops } from '../platform/serverStop.js';
 
-const DATABASE_FILE = 'duckdock.db';
+export const DATABASE_FILE = 'duckdock.db';
 const NOT_OPEN = 'The database is not open: the entry point opens it with openDatabase before anything reads or writes data';
 
 const ormOf = (client: Database) => drizzle({ client });

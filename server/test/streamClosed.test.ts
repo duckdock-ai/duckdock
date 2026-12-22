@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { startInstance, type Instance } from './instance.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const STREAMS_PAST_THE_LISTENER_LIMIT = 110;
 const TEST_MS = 60_000;

@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import '../src/flows/dispatcher.js';
@@ -7,7 +8,8 @@ import { CommandError, run, type Actor } from '../src/platform/command.js';
 import { ACCEPT_UNDO_MS, acceptDue, taskAcceptNow, taskAcceptUndo, taskApprove } from '../src/tasks/reviewCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { shown } from '../src/tasks/taskView.js';
-import { repository, until } from './instance.js';
+import { repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 
 const WAIT_MS = 10_000;
 const person: Actor = { kind: 'operator', person: { id: 'p1', name: 'Ann', effects: ['read', 'write', 'destructive'], manage: true } };

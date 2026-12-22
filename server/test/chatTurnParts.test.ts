@@ -84,7 +84,7 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery, getSessionMessages: async () => [] }));
 
 const { createProject, listChat } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy, chatQueue, sendChat } = await import('../src/chat/chat.js');
 const { liveTurnOf } = await import('../src/chat/liveTurn.js');
@@ -95,7 +95,7 @@ const { onAnnounced } = await import('../src/platform/bus.js');
 const { outcomeOf } = await import('../src/chat/turnParts.shared.js');
 const { planOf } = await import('../src/agents/plan.shared.js');
 
-const { until } = await import('./instance.js');
+const { until } = await import('./kit/wait.js');
 const DRAFT_WITHIN_MS = 2000;
 const operator = { kind: 'operator' } as const;
 const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };

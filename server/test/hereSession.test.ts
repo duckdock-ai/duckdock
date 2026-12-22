@@ -9,7 +9,8 @@ import { digestOf } from '../src/here/digest.js';
 import { hereGet, hereOpen, hereSet, hereStop } from '../src/here/hereCommands.js';
 import { hereGuard } from '../src/here/hereGuard.js';
 import { askOf, endTurn } from '../src/here/hereState.js';
-import { git, repository, until } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 

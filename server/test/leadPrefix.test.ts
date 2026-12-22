@@ -1,7 +1,7 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, setSystemTime, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
-import { leadOptions } from './leadRun.js';
+import { leadOptions } from './kit/lead.js';
 import { addChat, createProject, currentConversation } from '../src/db.js';
 import { LEAD_HOUR_AFTER_MS } from '../src/shapes/tokens.shared.js';
 import { alwaysLoaded } from '../src/chat/leadTools.js';

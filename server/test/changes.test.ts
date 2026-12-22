@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const made = z.object({ id: z.string() });
 const changes = z.object({ branch: z.string(), base: z.string(), files: z.array(z.object({ path: z.string(), status: z.string(), additions: z.number(), deletions: z.number() })) });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { startInstance, type Instance } from './instance.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
 const TEST_WITHIN_MS = 30_000;
 const SHORT_LIVED_S = 30;

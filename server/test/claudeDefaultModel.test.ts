@@ -4,7 +4,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { listingModels, SHOWN_DEFAULT } from './claudeModelList.js';
+import { listingModels, SHOWN_DEFAULT } from './kit/claudeModels.js';
 
 const CLI_DEFAULT = 'claude-fable-5-2';
 const started: string[] = [];

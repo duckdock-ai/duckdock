@@ -6,7 +6,7 @@ import { anthropicTurn } from '../src/agents/anthropicTurn.js';
 import { openaiTurn } from '../src/agents/openaiTurn.js';
 import { RETRY_TIMING, retryDelay, steadyTurn, type RetryTiming } from '../src/agents/modelRetry.js';
 import { ModelError, ModelLimited, type TurnEvent } from '../src/agents/adapters/duckdock/transcript.js';
-import { anthropicAnswer, anthropicError, anthropicStreamError, drained, fakeModel, inTurn, json, stalled, turnRequest, type Reply } from './fakeModel.js';
+import { anthropicAnswer, anthropicError, anthropicStreamError, drained, fakeModel, inTurn, json, stalled, turnRequest, type Reply } from './kit/model.js';
 
 const OUTPUT = 1000;
 const QUICK_MS = 5;

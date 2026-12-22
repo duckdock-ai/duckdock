@@ -12,7 +12,7 @@ import { refreshDocuments } from '../src/knowledge/documents.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import { run } from '../src/platform/command.js';
 import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
-import { scriptedModel } from './fakeTurns.js';
+import { scriptedModel } from './kit/model.js';
 import { pngOf } from '../src/knowledge/png.js';
 
 setSetting('service_terms_model', '');
@@ -22,7 +22,7 @@ const connection = createConnection({ name: 'Sees pictures', runtime: 'duckdock'
 setConnection(connection.id, { ok: 1, checked: Date.now() });
 afterAll(() => { model.stop(); deleteConnection(connection.id); forgetSettingsStartingWith('service_pictures'); forgetSettingsStartingWith('knowledge_pictures'); });
 
-const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
+const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
 const git = (cwd: string, ...args: string[]) => { const ran = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], { cwd }); if (ran.exitCode !== 0) throw new Error(ran.stderr.toString()); };
 function repoWith(files: Record<string, string>): string {

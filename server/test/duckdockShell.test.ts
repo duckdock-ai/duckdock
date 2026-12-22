@@ -12,7 +12,7 @@ import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { FETCH_BYTES, pageText, webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
 import type { LoopTool, ToolAnswer } from '../src/agents/adapters/duckdock/loop.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 
 const SHORT_TIMEOUT_MS = 300;
 const LONG_REPEAT = 40_000;

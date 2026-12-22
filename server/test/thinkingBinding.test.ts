@@ -14,7 +14,7 @@ import { memoryStore, type SessionStore } from '../src/agents/adapters/duckdock/
 import type { ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { setSetting } from '../src/db.js';
-import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './fakeTurns.js';
+import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './kit/model.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });

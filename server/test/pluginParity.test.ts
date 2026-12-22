@@ -9,7 +9,7 @@ import { hooksConfig, hookHash } from '../src/agents/adapters/codexHooks.js';
 import { codexRoles } from '../src/agents/adapters/codexTools.js';
 import type { AgentEvent, RunSpec } from '../src/agents/adapters/types.js';
 import { runPartsOf } from '../src/plugins/standard/runParts.js';
-import { scriptedModel } from './fakeTurns.js';
+import { scriptedModel } from './kit/model.js';
 
 const made: string[] = [];
 const folder = (prefix: string) => { const one = mkdtempSync(join(tmpdir(), prefix)); made.push(one); return one; };

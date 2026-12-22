@@ -49,7 +49,7 @@ mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery,
 
 const { SUMMARY_SYSTEM } = await import('../src/agents/adapters/duckdock/compaction.js');
 const { addChat, createConnection, createProject, currentConversation, deleteConnection, deleteProject, getConversation, listChat, listConnections, updateConversation } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy, sendChat } = await import('../src/chat/chat.js');
 const { m } = await import('../src/platform/i18n.js');

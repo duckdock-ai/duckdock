@@ -34,7 +34,7 @@ const History = z.object({
 type Answer = z.infer<typeof Answer>;
 type Question = z.infer<typeof Question>;
 
-const HERE = new URL('../../test/fixtures/search-eval/', import.meta.url);
+const HERE = new URL('../../test/kit/fixtures/search-eval/', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, HERE), 'utf8');
 const { questions, starts, hints } = parseJson(read('questions.json'), Questions);
 const pages = parseJson(read('pages.json'), Pages);

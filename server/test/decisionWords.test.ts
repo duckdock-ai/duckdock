@@ -1,9 +1,10 @@
+import './kit/core.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
 import '../src/flows/dispatcher.js';
 import { createProject, currentConversation, getTask, listAgents, listChat, setTask, taskThreadOf } from '../src/db.js';
 import { taskDetails } from '../src/chat/leadDesk.js';

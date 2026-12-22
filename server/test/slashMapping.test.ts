@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { commands } from '../src/platform/command.js';
 
 const SOURCE = join(import.meta.dir, '..', 'src');
 const LOADED_BY_THE_SERVER = /^import '\.\/(.+)';$/gm;
-for (const [, module] of readFileSync(join(SOURCE, 'index.ts'), 'utf8').matchAll(LOADED_BY_THE_SERVER)) await import(join(SOURCE, module ?? ''));
+for (const [, module] of readFileSync(join(SOURCE, 'server.ts'), 'utf8').matchAll(LOADED_BY_THE_SERVER)) await import(join(SOURCE, module ?? ''));
 for (const route of readdirSync(join(SOURCE, 'routes'))) await import(join(SOURCE, 'routes', route));
 for (const area of ['chat/goals.js', 'evals/evalCommands.js', 'tasks/triggers.js']) await import(join(SOURCE, area));
 const NOT_LANDED = ['task.catch_up', 'attention.snooze'];

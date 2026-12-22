@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createProject, getProject, updateProject, type Stage } from '../src/db.js';
 import { routeLine } from '../src/flows/stepBrief.js';

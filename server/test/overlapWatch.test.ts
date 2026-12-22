@@ -11,7 +11,8 @@ import { watchOverlaps } from '../src/tasks/overlapWatch.js';
 import { editedPath } from '../src/flows/agentEvents.js';
 import { mailbox } from '../src/chat/mailbox.js';
 import { NOTE } from '../src/flows/stepNotes.js';
-import { repository, until } from './instance.js';
+import { repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 5000;
 const READ_APART_MS = 5;

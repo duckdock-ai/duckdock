@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -8,7 +9,7 @@ import type { Skill } from '../src/knowledge/skills.js';
 import '../src/tasks/taskTools.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/improve/problems.js';
-import { errorText } from './errorText.js';
+import { errorText } from './kit/errorText.js';
 
 const base: ToolContext = { projectId: 'p', taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 const reviewer: ToolContext = { ...base, readOnly: true, role: 'review' };
