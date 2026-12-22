@@ -1979,6 +1979,9 @@ export interface Dict {
     stepsExplored: string;
     stepsWorked: string;
     workingNow: string;
+    stepNow: Record<string, string>;
+    stepNowCommand: string;
+    stepNowOther: (tool: string) => string;
     workedSeconds: (seconds: number) => string;
     workedMinutes: (minutes: number, seconds: number) => string;
     stepSaid: {

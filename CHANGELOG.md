@@ -7,6 +7,16 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **An open draft comes back after a page reload.** The interface held a draft of the lead agent only from the
+  event that announced it, so a reload lost it while the lead still waited for the answer. The conversation now
+  carries its open draft, and the draft shows again, filled in, where it was.
+- **The chat's running line says what the lead is doing in plain words.** It showed the tool name and its input in
+  a code font ("draft I split…", "Delete a task"); it now reads "Preparing a draft", "Looking over the tasks",
+  "Reading a file" and so on, in the font of the chat.
+- **Statecharts read at a glance.** Steps between the same two states are one arrow: a step back and forth gets a
+  head at each end with each letter beside the head it belongs to, steps one way with different letters share one
+  arrow with the letters together, and a step that stays in its state is one compact loop. Arrows no longer merge
+  into shared trunks. The todo chart went from 30 arrows with about 70 crossings to 15 arrows with one.
 - **Deleting a conversation while the lead answers no longer stops DuckDock.** The answer was stopped, but its last
   lines were still written to the conversation that was gone, and the server ended. A line for a conversation that
   no longer exists is now dropped, so the answer ends quietly; the same holds when the whole project is deleted

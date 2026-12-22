@@ -12,6 +12,7 @@ import { keyOf, shownOf, type PartOf, type WorkGroup } from './worked';
 import { PlanList } from '../platform/PlanList';
 import { ActionCard } from './ActionCard';
 import { ProposalCard } from './ProposalCard';
+import { stepNowSaid } from './stepWords';
 
 export type AnswerPart = PartOf<ChatLine>;
 const THINKING_PREVIEW_LINES = 3;
@@ -49,8 +50,6 @@ export function LivePart({ part }: { part: DraftPart }) {
 const linesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : [part.line]));
 const toolLinesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : []));
 
-const COMMAND_TOOL = 'command';
-const stepNow = (t: ReturnType<typeof useT>, step: { name: string; target: string }) => (step.name === COMMAND_TOOL ? Object.entries(t.drafts.commands).find(([name]) => name === step.target)?.[1] : undefined) ?? [step.name, step.target].filter(Boolean).join(' ');
 
 function WorkedHead({ parts, going, live }: { parts: AnswerPart[]; going: boolean; live: boolean }) {
   const t = useT();
@@ -61,7 +60,7 @@ function WorkedHead({ parts, going, live }: { parts: AnswerPart[]; going: boolea
     <>
       {going && <Spinner size="sm" shade="subtle" aria-hidden="true" />}
       <b>{going ? t.chat.workingNow : t.chat.worked(workedTime(workedMs(linesOf(parts)), t))}</b>
-      {now && <code>{stepNow(t, now)}</code>}
+      {now && <span className="steps-now">{stepNowSaid(t, now)}</span>}
       {failed > 0 && <span className="steps-failed">{t.chat.stepsFailed(failed)}</span>}
     </>
   );
