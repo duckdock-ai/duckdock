@@ -1,6 +1,6 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
 import { recordsEvidence, stepType, PASS } from './steps.js';
-import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
+import { BLOCK, cutText, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
 import { addEvent, evidenceOfTask, getTask, inputAdded, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
 import { changeLookedAtAfter } from './route.js';
@@ -83,24 +83,28 @@ async function changedNothing(task: Task, run: AgentRun, writable: boolean): Pro
   return run.inPlace && changeLookedAtAfter(run.at.pipeline, run.at.stage) ? holds(m().noChanges) : null;
 }
 
-function reportedInText(task: Task, run: AgentRun) {
+async function reportedInText(task: Task, run: AgentRun): Promise<void> {
   const said = run.lastMessage.trim();
-  if (run.outcome.result || !said || stepType(run.at.stage.kind)?.readOnly) return;
-  run.outcome.result = { summary: said.slice(0, REPORT_SUMMARY_CHARS), checks: [], criteria: [], unfinished: '', unreported: true };
+  if (run.outcome.result || !said) return;
+  run.outcome.result = { summary: cutText(said, REPORT_SUMMARY_CHARS), checks: [], criteria: [], unfinished: '', unreported: true };
   addEvent(task.id, 'system', 'dock', m().reportedInText, { runId: run.state.runId });
+  await resultNoted(task, run);
+}
+
+async function resultNoted(task: Task, run: AgentRun): Promise<void> {
+  const { at: { stage }, state: { runId }, outcome: { result } } = run;
+  if (!result) return;
+  noteReport(task.id, { work: { by: stage.name, ts: Date.now(), ...result } });
+  addEvent(task.id, 'agent', stage.name, formatResult(result), { runId });
+  await goalsAnswered(task, run);
+  await reportLinksChecked(task, run);
 }
 
 const saidMore = (taskId: string): boolean => !!getTask(taskId)?.pending_input.trim();
 
 export async function conclude(task: Task, run: AgentRun): Promise<StepResult | null> {
-  reportedInText(task, run);
-  const { at: { stage }, state: { runId }, outcome, worktree } = run;
-  if (outcome.result) {
-    noteReport(task.id, { work: { by: stage.name, ts: Date.now(), ...outcome.result } });
-    addEvent(task.id, 'agent', stage.name, formatResult(outcome.result), { runId });
-    await goalsAnswered(task, run);
-    await reportLinksChecked(task, run);
-  }
+  const { at: { stage }, outcome, worktree } = run;
+  await resultNoted(task, run);
   if (outcome.review) noteReport(task.id, { review: { by: stage.name, ts: Date.now(), verdict: outcome.review.verdict, summary: outcome.review.summary, findings: outcome.review.findings.length } });
   if (saidMore(task.id)) { goAgain(task.id, run.at); return null; }
   const asked = heldForAsks(outcome);
@@ -108,6 +112,8 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
   if (outcome.question) return holds(m().agentAsks(outcome.question), true);
   if (outcome.blocked) return blockedResult(task, run, outcome.blocked);
   if (!stepType(stage.kind)?.readOnly) {
+    if (!outcome.result && !readsOnly(run) && asksAgain(task, run)) return null;
+    await reportedInText(task, run);
     const writable = !readsOnly(run) && !!worktree;
     const nothing = await changedNothing(task, run, writable);
     if (nothing) return nothing;

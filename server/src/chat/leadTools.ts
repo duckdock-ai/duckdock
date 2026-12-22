@@ -22,17 +22,17 @@ const MAX_COMMAND_INPUT_SHOWN = 600;
 const MAX_FIELD_SHOWN = 120;
 const PROJECT_ID = 'project_id';
 export const empty = (value: unknown) => value === undefined || value === null || value === '' || value === false || (Array.isArray(value) && !value.length);
-function shownInput(input: unknown, home: string): string {
+export function shownInput(input: unknown, home: string): string {
   if (!input || typeof input !== 'object') return '';
   const fields = Object.entries(input).filter(([key, value]) => !(key === PROJECT_ID && value === home) && !empty(value));
   const named = (id: string) => getTask(id)?.title ?? listAgents().find((agent) => agent.id === id)?.name ?? listProjects().find((project) => project.id === id)?.name;
-  const shown = (value: unknown) => {
-    const said = typeof value === 'string' ? value : JSON.stringify(value);
+  const shown = (key: string, value: unknown) => {
     const name = typeof value === 'string' ? named(value) : undefined;
-    if (name) return `«${name}» (${said})`;
-    return said.length > MAX_FIELD_SHOWN ? `${said.slice(0, MAX_FIELD_SHOWN)}…` : said;
+    if (name) return `«${name}»`;
+    const said = typeof value === 'string' ? value : JSON.stringify(value);
+    return `${key}: ${said.length > MAX_FIELD_SHOWN ? `${said.slice(0, MAX_FIELD_SHOWN)}…` : said}`;
   };
-  return fields.map(([key, value]) => `${key}: ${shown(value)}`).join('; ').slice(0, MAX_COMMAND_INPUT_SHOWN);
+  return fields.map(([key, value]) => shown(key, value)).join('; ').slice(0, MAX_COMMAND_INPUT_SHOWN);
 }
 const recordOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
 const titleOf = (command: string, input: Record<string, unknown>): string => (typeof input.title === 'string' && input.title ? input.title : command);
@@ -93,20 +93,20 @@ function placedInput(home: Project, command: Listed, input: Record<string, unkno
   const project = ref ? projectNamed(ref) : home;
   return project ? { input: { ...input, [PROJECT_ID]: project.id } } : { unknown: ref ?? '' };
 }
-const DRAFT_DESCRIPTION = 'Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person\'s language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.';
-const draftChange = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()), title: z.string().describe('A few words naming this change, as a list row'), project: z.string().optional().describe(PROJECT_FIELD) });
+const DRAFT_DESCRIPTION = 'Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person\'s language that say what you propose and why. A change that needs what an earlier change of the same draft makes, such as the epic of a task or a task to wait for, gives that change a ref and writes ref:<its ref> where the id goes; DuckDock puts in the id when it saves. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.';
+const draftChange = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()), title: z.string().describe('A few words naming this change, as a list row'), ref: z.string().optional().describe('A short name later changes of this draft use as ref:<name> in place of the id this change makes'), project: z.string().optional().describe(PROJECT_FIELD) });
 function draftTool(desk: Desk) {
   return desk.tool('draft', DRAFT_DESCRIPTION, {
     summary: z.string(), changes: z.array(draftChange).min(1).max(MAX_DRAFT_ITEMS),
   }, async ({ summary, changes }) => {
-    const checked = changes.map(({ command: name, input, title, project }): Change | { refused: unknown } => {
+    const checked = changes.map(({ command: name, input, title, ref, project }): Change | { refused: unknown } => {
       const command = commandNamed(name);
       if (!command || command.lead === 'never') return { refused: m().noSuchCommand(name) };
       if (command.effect === 'read') return { refused: m().draftNotNeeded(name) };
       const placed = placedInput(desk.project, command, input, project);
       if ('unknown' in placed) return { refused: unknownProject(placed.unknown) };
       const problem = command.problem(placed.input);
-      return problem ? { refused: { problem, shape: command.shape() } } : { command, input: placed.input, title };
+      return problem ? { refused: { problem, shape: command.shape() } } : { command, input: placed.input, title, ref };
     });
     const refused = checked.flatMap((one) => ('refused' in one ? [one.refused] : []));
     if (refused.length) return text(refused);
@@ -191,7 +191,7 @@ export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(na
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];
 export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
 const MIN_ASKED_CHARS = 2;
-const personAskedField = z.string().optional().describe('The words of the person\'s message that ask you to make this change, copied exactly (for example: add a timezone column, fix it, create a task for this, start it). A wish they only describe or consider, a choice among options, a question or a request for a plan is not asking for the change: leave it out then, and when the change is your own idea.');
+const personAskedField = z.string().optional().describe('The words of the person\'s message that ask you to make this change, copied exactly (for example: add a timezone column, fix it, create a task for this, start it). The epic and every task of a chain you make for such a request carry the words of that request. A wish they only describe or consider, a choice among options, a question or a request for a plan is not asking for the change: when the only words you could copy say what would be nice or what they think of (X would be nice, maybe Y), leave it out, as when the change is your own idea.');
 const plainWords = (said: string) => said.normalize('NFKC').toLowerCase().replace(/[\s"'«»“”.,!?;:]+/g, ' ').trim();
 export const saidInMessage = (words: string, message: string): boolean => { const plain = plainWords(words); return plain.length >= MIN_ASKED_CHARS && plainWords(message).includes(plain); };
 const notSaid = (words: string, said: Said): Said => ({ content: [{ type: 'text', text: m().personAskedNotSaid(words) }, ...said.content] });

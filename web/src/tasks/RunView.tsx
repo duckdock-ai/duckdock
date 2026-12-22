@@ -13,6 +13,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
 import type { RunFacts } from '../../../server/src/shapes/score.shared';
+import { stepMoved, stepWord } from '../platform/stepWord';
 
 const factsText = (t: Dict, facts: RunFacts, ms: string): string => [t.score.runSteps(facts.steps), facts.returns > 0 ? t.score.returns(facts.returns) : '', facts.failed > 0 ? t.score.runFailed(facts.failed) : '', facts.weighted > 0 ? weightedCount(t, facts.weighted) : '', ms].filter(Boolean).join(' · ');
 
@@ -79,6 +80,8 @@ function StepActions({ task, step, notify }: { task: Task; step: RunStep; notify
   );
 }
 
+const laterThan = (run: Run, step: RunStep): boolean => run.steps.some((one) => one.seq > step.seq);
+const wordsOf = (t: Dict) => ({ stepStates: t.task.stepStates, stepResults: t.task.stepResults, outcomes: t.steps.outcomes });
 const agentsOf = (run: Run): string => [...new Set(run.steps.filter((step) => step.kind === 'work').map((step) => step.name))].join(', ');
 const lastFailed = (steps: RunStep[]): string | undefined => steps.findLast(fixable)?.id;
 const CLOCK_TICK_MS = 5000;
@@ -104,7 +107,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
           {run.steps.map((step) => {
             const empty = !step.input && !step.output && !step.note;
             return (
-              <details key={step.id} className="run-step" open={step.status === 'held' || step.status === 'failed' || (i === 0 && step.id === lastFailed(run.steps))}>
+              <details key={step.id} className="run-step" open={(step.status === 'held' && !laterThan(run, step)) || step.status === 'failed' || (i === 0 && step.id === lastFailed(run.steps))}>
                 <summary>
                   <Text color="secondary" hasTabularNumbers>{step.seq}</Text>
                   <span className="run-step-name" title={step.name}>{step.name}</span>
@@ -112,7 +115,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
                   <span className="spacer" />
                   {tokensOf(step) > 0 && <span title={tokensDetail(t, step)}><Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, tokensOf(step))}</Text></span>}
                   <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(step.started, step.ended ?? now, t)}</Text>
-                  <Badge variant={fixable(step) ? 'red' : variantOf(step.status)} label={step.status === 'done' && step.outcome ? t.steps.outcomes[step.outcome] ?? step.outcome : t.task.stepStates[step.status] ?? step.status} />
+                  <Badge variant={fixable(step) ? 'red' : stepMoved(step, laterThan(run, step)) ? 'neutral' : variantOf(step.status)} label={stepWord(wordsOf(t), step, laterThan(run, step))} />
                 </summary>
                 <div className="run-step-body">
                   {empty && <Text type="supporting" color="secondary">{t.task.stepNothing}</Text>}

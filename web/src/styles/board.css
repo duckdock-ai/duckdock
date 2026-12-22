@@ -162,7 +162,7 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 .task-table:has(tr.group) { --row-on: color-mix(in srgb, var(--color-background-surface), var(--color-text-primary) 5%); }
 .task-table:has(tr.group) tbody tr:not(.group, .none) { background: var(--color-background-surface); }
 .task-table:has(tr.group) tbody tr:not(.group, .none):is(:hover, .open, .picked) { background: var(--row-on); }
-.task-table:has(tr.group) tr:is(:hover, :focus-within) td.quick { background: linear-gradient(to right, transparent, var(--row-on) var(--spacing-4)); }
+.task-table:has(tr.group) tr:is(:hover, :focus-within) td.quick .task-quick { background: linear-gradient(to right, transparent, var(--row-on) var(--spacing-4)); }
 .task-table:has(tr.group) tbody tr:not(.group) td:first-child { border-inline-start: var(--border-width) solid var(--color-border); }
 .task-table:has(tr.group) tbody tr:not(.group) td:last-child { border-inline-end: var(--border-width) solid var(--color-border); }
 .task-table:has(tr.group) tbody tr:not(.group):is(:has(+ tr.group), :last-child) td:first-child { border-end-start-radius: var(--radius-container); }
@@ -172,10 +172,11 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 .step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container records (max-width: 720px) { .board-wrap .task-table .step-name { display: none; } }
 .task-quick { display: inline-flex; align-items: center; gap: var(--spacing-1); }
-.task-table td.quick { position: sticky; inset-inline-end: 0; width: 1%; padding-inline: var(--spacing-4) 4px; text-align: end; }
+.task-table td.quick { position: sticky; inset-inline-end: 0; width: 0; padding: 0; }
+.task-table td.quick .task-quick { position: absolute; inset-inline-end: 4px; top: 50%; translate: 0 -50%; padding-inline-start: var(--spacing-4); white-space: nowrap; }
 .task-table td.pick, .task-table th.pick { width: 1%; padding-inline: 10px 0; }
 .task-table td.quick .task-quick, .task-table td.pick > *, .task-table th.pick > *, .card .task-quick { opacity: 0; transition: opacity .12s ease; }
-.task-table tr:is(:hover, :focus-within) td.quick { background: linear-gradient(to right, transparent, var(--color-background-card) var(--spacing-4)); }
+.task-table tr:is(:hover, :focus-within) td.quick .task-quick { background: linear-gradient(to right, transparent, var(--color-background-card) var(--spacing-4)); }
 .task-table tr:is(:hover, :focus-within) td.quick::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 100%; width: var(--table-edge); background: var(--color-background-card); }
 .task-table tr:is(:hover, :focus-within) td.quick .task-quick, .task-table tr:is(:hover, :focus-within, .picked) td.pick > *, .task-table:has(tr.picked) :is(td, th).pick > *, .task-table thead:hover th.pick > *, .card:is(:hover, :focus-within) .task-quick { opacity: 1; }
 .card .card-title { position: relative; }
