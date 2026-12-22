@@ -4,19 +4,18 @@ import { seal } from '../src/agents/connections.js';
 import { createConnection, deleteConnection, setConnection, type Connection } from '../src/db.js';
 import { KeyStaysOut, lendModel, MODEL_PROXY_PATH, modelProxy } from '../src/places/modelProxy.js';
 import { serverPort } from '../src/platform/http.js';
+import { fakeServer } from './kit/server.js';
 
 const REAL_KEY = 'sk-real-key-of-the-company';
 const seen: { path: string; auth: string | null; key: string | null }[] = [];
-const upstream = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: (request) => {
+const upstream = fakeServer((request) => {
     seen.push({ path: new URL(request.url).pathname, auth: request.headers.get('authorization'), key: request.headers.get('x-api-key') });
     return Response.json({ id: 'msg', type: 'message', content: [] });
-  },
-});
+  }
+);
 const made: Connection[] = [];
 const connection = (fields: Parameters<typeof createConnection>[0]): Connection => { const one = createConnection(fields); made.push(one); return one; };
-afterAll(() => { void upstream.stop(true); for (const one of made) deleteConnection(one.id); });
+afterAll(() => { void upstream.stop(); for (const one of made) deleteConnection(one.id); });
 const app = new Hono();
 app.all(`${MODEL_PROXY_PATH}/:token/*`, modelProxy);
 

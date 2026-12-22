@@ -4,6 +4,7 @@ import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
 
 claudeCodeConnection();
 
@@ -34,7 +35,7 @@ const { changeUndo } = await import('../src/admin/changeCommands.js');
 const { run } = await import('../src/platform/command.js');
 
 const operator = { kind: 'operator' } as const;
-const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (id: string) => { await untilIdle(() => chatBusy(id), 'the chat to be idle'); };
 
 async function answering(projectId: string): Promise<string> {
   streamed = new Promise<void>((resolve) => { streaming = resolve; });

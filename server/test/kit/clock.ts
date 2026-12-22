@@ -1,4 +1,4 @@
-import { jest, setSystemTime } from 'bun:test';
+import { jest } from 'bun:test';
 
 export interface FakeClock { advance: (ms: number) => void; restore: () => void }
 
@@ -7,5 +7,4 @@ export function fakeClock(): FakeClock {
   return { advance: (ms) => { jest.advanceTimersByTime(ms); }, restore: () => { jest.useRealTimers(); } };
 }
 
-export function moveDate(ms: number): void { setSystemTime(new Date(Date.now() + ms)); }
-export function realDate(): void { setSystemTime(); }
+export const letTimePass = (ms: number): Promise<void> => Bun.sleep(ms);

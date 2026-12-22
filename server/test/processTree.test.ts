@@ -1,19 +1,16 @@
 import { expect, test } from 'bun:test';
-import { spawn } from 'node:child_process';
 import { startCommand, startedAt, startOutputAt } from '../src/platform/processStarted.js';
 import { killTree, treeKillCommand } from '../src/platform/serverStop.js';
 import { birthOf, endGroup, groupAlive } from '../src/processes/processIdentity.js';
+import { until } from './kit/wait.js';
+import { eachLine, startProcess } from './kit/process.js';
 
 const WINDOWS_PID = 4321;
 const GONE_WITHIN_MS = 3_000;
 const POLL_MS = 50;
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-async function goneWithin(pid: number, ms: number): Promise<boolean> {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) { if (!alive(pid)) return true; await Bun.sleep(POLL_MS); }
-  return !alive(pid);
-}
+const goneWithin = (pid: number, ms: number): Promise<boolean> => until(() => (alive(pid) ? undefined : true), ms, 'the process to end', POLL_MS).catch(() => false);
 
 test('on Windows a process tree is ended with taskkill over the whole tree, elsewhere by its process group', () => {
   expect(treeKillCommand(WINDOWS_PID, 'win32')).toEqual(['taskkill', '/T', '/F', '/PID', String(WINDOWS_PID)]);
@@ -32,16 +29,16 @@ test('on Windows the start time of a process is read from PowerShell, elsewhere 
 });
 
 test('killing a tree ends the child and what it started', async () => {
-  const parent = spawn('sh', ['-c', 'sleep 30 & echo $!; wait'], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
-  const grandchild = Number(await new Promise<string>((resolve) => { parent.stdout.once('data', (chunk: Buffer) => resolve(chunk.toString().trim())); }));
+  const parent = startProcess(['sh', '-c', 'sleep 30 & echo $!; wait'], { detached: true, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' });
+  const grandchild = Number(await new Promise<string>((resolve) => { void eachLine(parent.stdout, resolve); }));
   expect(alive(grandchild)).toBe(true);
-  expect(killTree(parent.pid ?? 0)).toBe(true);
+  expect(killTree(parent.pid)).toBe(true);
   expect(await goneWithin(grandchild, GONE_WITHIN_MS)).toBe(true);
 });
 
 test('a process started by DuckDock is known by its start time and ended with its group', async () => {
-  const child = spawn('sh', ['-c', 'sleep 30 & wait'], { detached: true, stdio: 'ignore' });
-  const pid = child.pid ?? 0;
+  const child = startProcess(['sh', '-c', 'sleep 30 & wait'], { detached: true, stdio: ['ignore', 'ignore', 'ignore'] });
+  const pid = child.pid;
   const birth = birthOf(pid);
   expect(birth).toBe(String(startedAt(pid)));
   expect(groupAlive(pid)).toBe(true);

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { DownloadPaused } from '../src/local/download.js';
 import { listJobs, pauseJob, rateOf, registerRunner, removeJob, resumeJob, startJob, type JobControl } from '../src/local/jobs.js';
+import { until } from './kit/wait.js';
 
 const TOTAL = 100;
 const HALF = 50;
@@ -11,15 +12,7 @@ const BYTES_PER_SECOND = 25;
 const SECONDS_LEFT = 2;
 const SETTLE_TIMEOUT_MS = 5_000;
 
-async function settled(id: string, status: string) {
-  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
-  for (;;) {
-    const job = (await listJobs()).find((one) => one.id === id);
-    if (job?.status === status) return job;
-    if (Date.now() > deadline) throw new Error(`job ${id} did not become ${status}`);
-    await Bun.sleep(1);
-  }
-}
+const settled = (id: string, status: string) => until(async () => (await listJobs()).find((one) => one.id === id && one.status === status), SETTLE_TIMEOUT_MS, `job ${id} to become ${status}`, 1);
 
 test('a speed and a time left appear only when they can be measured honestly', () => {
   expect(rateOf([[WINDOW_START, 0]], HALF, TOTAL)).toEqual({ rate: null, left: null });

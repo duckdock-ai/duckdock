@@ -5,22 +5,21 @@ import { addChat, createConnection, createProject, currentConversation, deleteCo
 import { savedOf } from '../src/chat/saved.shared.js';
 import { run } from '../src/platform/command.js';
 import { conversationRemember } from '../src/chat/remember.js';
+import { fakeServer } from './kit/server.js';
 
 const SMALL = 'small-model';
 const asked = z.object({ model: z.string(), system: z.string(), messages: z.array(z.object({ content: z.string() })) });
 const reviews: z.infer<typeof asked>[] = [];
 const answer = JSON.stringify({ person_add: ['Prefers answers in one line.'], person_remove: [], project: [{ kind: 'decision', title: 'Releases go out on Fridays', text: 'Chosen so the week is free for fixes.' }] });
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     const path = new URL(req.url).pathname;
     if (path === '/v1/models') return Response.json({ data: [{ type: 'model', id: SMALL, display_name: 'Small', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: SMALL, last_id: SMALL });
     const body = asked.parse(await req.json());
     const review = body.system.startsWith('You keep what DuckDock remembers');
     if (review) reviews.push(body);
     return Response.json({ id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: review ? answer : 'ru: x\nen: x' }], usage: { input_tokens: 900, output_tokens: 60 } });
-  },
-});
+  }
+);
 const TERMS_KEYS = ['service_memory_model', 'service_memory_connection'];
 const termsBefore = TERMS_KEYS.map((key) => [key, getSetting(key)] as const);
 const endpoint = createConnection({ name: 'Local', runtime: 'claude-code', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}` });
@@ -29,7 +28,7 @@ setSetting('service_memory_model', SMALL);
 setSetting('service_memory_connection', endpoint.id);
 const project = createProject({ name: 'Remember', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 afterAll(() => {
-  model.stop(true);
+  model.stop();
   deleteConnection(endpoint.id);
   for (const [key, value] of termsBefore) {
     if (value === undefined) forgetSettingsStartingWith(key);

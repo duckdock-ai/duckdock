@@ -1,15 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Hono } from 'hono';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveMcp, type McpTool } from '../src/flows/bridge.js';
 import { MCP_CALL_MS, mcpName, mcpTools, objectSchema } from '../src/agents/adapters/duckdock/mcpTools.js';
+import { answerLate, fakeServer } from './kit/server.js';
+import { scratch } from './kit/temp.js';
 
 const served: McpTool[] = [
   { name: 'echo', description: 'Say it back', effect: 'read', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }, run: (args) => `you said ${String(args.text)}` },
   { name: 'explode', description: 'Always fails', effect: 'write', inputSchema: { type: 'object', properties: {} }, run: () => { throw new Error('boom'); } },
-  { name: 'hang', description: 'Never answers in time', effect: 'read', inputSchema: { type: 'object', properties: {} }, run: () => new Promise((done) => setTimeout(() => done('late'), HANG_MS)) },
+  { name: 'hang', description: 'Never answers in time', effect: 'read', inputSchema: { type: 'object', properties: {} }, run: () => answerLate(HANG_MS).then(() => 'late') },
 ];
 const HANG_MS = 2000;
 const CALL_MS = 200;
@@ -26,8 +27,8 @@ const odd: McpTool[] = [
   { name: LONG, description: 'A long name', effect: 'read', inputSchema: { type: 'object', properties: {} }, run: () => 'long' },
 ];
 const app = new Hono().all('/mcp', (c) => serveMcp(c, served, 'tester', 'outside')).all('/odd', (c) => serveMcp(c, odd, 'tester', 'outside'));
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch });
-afterAll(() => server.stop(true));
+const server = fakeServer(app.fetch);
+afterAll(() => server.stop());
 
 test('a tool server of the step reaches the loop under the mcp name, with its errors, and its read-only hint is not trusted', async () => {
   const link = await mcpTools({ outside: { type: 'http', url: `http://127.0.0.1:${server.port}/mcp`, headers: {} }, dead: { type: 'http', url: 'http://127.0.0.1:9/mcp', headers: {} } }, {});
@@ -75,7 +76,7 @@ test('a listed schema always becomes an object root, keeping what it says and dr
 });
 
 test('a command tool server starts in the working copy of the run, so the files it writes by a relative name land there', async () => {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-mcp-cwd-')));
+  const folder = realpathSync(scratch('mcp-cwd'));
   const link = await mcpTools({ where: { command: process.execPath, args: [join(import.meta.dir, 'kit', 'fixtures', 'stdio-mcp', 'server.ts')], env: {} } }, { PATH: process.env.PATH ?? '' }, MCP_CALL_MS, folder);
   try {
     expect(link.failed).toEqual([]);

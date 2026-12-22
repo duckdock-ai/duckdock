@@ -10,6 +10,7 @@ import { deliverDigest } from '../src/notify/digest.js';
 import { run, type PersonRef } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const SETTLE_MS = 10_000;
 const SERVICE = 'test-chat';
@@ -17,15 +18,13 @@ const CHANNEL = 'C1';
 const SENT_TS = '1700000000.000100';
 const said: string[] = [];
 let answer: () => Response = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL });
-const chat = Bun.serve({
-  port: 0, hostname: '127.0.0.1',
-  fetch: async (request) => {
+const chat = fakeServer(async (request) => {
     const url = new URL(request.url);
     if (url.pathname === '/api/auth.test') return Response.json({ ok: true, user: 'bot' });
     said.push(String((await request.json() as { text?: unknown }).text ?? ''));
     return answer();
-  },
-});
+  }
+);
 const address = `http://127.0.0.1:${chat.port}`;
 const removeService = addService({ ...slack, id: SERVICE, base: address, test: { ...slack.test, url: `${address}/api/auth.test` } });
 const connection = createServiceConnection({ service: SERVICE, name: 'Team chat', fields: seal(JSON.stringify({ bot_token: 'xoxb-made-up-token' })), person_id: '' });
@@ -39,7 +38,7 @@ afterAll(() => {
   for (let at = 1; at <= subjects; at += 1) settle(`deliveries:${at}`);
   deleteServiceConnection(connection);
   removeService();
-  void chat.stop(true);
+  void chat.stop();
 });
 beforeEach(() => { said.length = 0; answer = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL }); });
 

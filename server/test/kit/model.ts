@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { fakeServer } from './server.js';
 export type Reply = (request: Request) => Response | Promise<Response>;
 
-export interface FakeModel { url: string; seen: { path: string; body: unknown }[]; stop(): void }
+export interface FakeModel { url: string; seen: { path: string; body: unknown }[]; stop(): Promise<void> }
 
 export function fakeModel(replies: Reply[], fallback?: Reply): FakeModel {
   const seen: FakeModel['seen'] = [];
@@ -64,7 +64,7 @@ export interface FakeFailure { status: number; type: string; message: string }
 export interface FakeTurn { fail?: FakeFailure; transformations?: FakeTransformation[]; thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
 export type Protocol = 'anthropic' | 'responses' | 'chat';
 export interface Received { protocol: Protocol; body: Record<string, unknown>; beta: string | null }
-export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; stop(): void }
+export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; stop(): Promise<void> }
 
 interface Frame { event?: string; data: unknown }
 const DEFAULT_INPUT = 100;

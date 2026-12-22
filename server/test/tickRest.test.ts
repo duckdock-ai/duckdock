@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { rmSync } from 'node:fs';
 import { NO_RUN, createAgent, createProject, createTask, getTask, setTask } from '../src/db.js';
 import { tick } from '../src/flows/dispatcher.js';
 import { measureMemoryWith, sampleMemory } from '../src/flows/machineSlots.js';
 import { availableMemory } from '../src/platform/machine.js';
 import { GIB } from '../src/platform/units.js';
+import { letTimePass } from './kit/clock.js';
+import { scratch } from './kit/temp.js';
 
 const PLENTY = 64 * GIB;
 const WATCH_MS = 200;
 const PAST_MS = 1_000;
 const RUN_TOKEN = 'held-by-a-run';
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-tick-'));
+const folder = scratch('tick');
 const realTimeout = globalThis.setTimeout;
 let ticksAtOnce = 0;
 
@@ -37,7 +37,7 @@ test('a task that waits in place past its wake time with no free slot does not m
   setTask(waiting.id, { status: 'running', stage_id: '$agent', run_token: NO_RUN, wake: Date.now() - PAST_MS });
   globalThis.setTimeout = Object.assign(countingTimeout, realTimeout);
   tick();
-  await Bun.sleep(WATCH_MS);
+  await letTimePass(WATCH_MS);
   globalThis.setTimeout = realTimeout;
   expect(getTask(waiting.id)?.run_token).toBe(NO_RUN);
   expect(ticksAtOnce).toBe(0);

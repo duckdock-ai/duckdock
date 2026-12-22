@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BWRAP_MODE } from '../src/agents/adapters/duckdock/bwrapRun.js';
 import { listeningIn } from '../src/platform/listening.js';
+import { runProgram, startProcess, stopProcess } from './kit/process.js';
+import { scratch } from './kit/temp.js';
+import { until } from './kit/wait.js';
 
 const ENTRY = join(import.meta.dir, '../../desktop/src/server/entry.ts');
 const LOOPBACK = '127.0.0.1';
@@ -14,14 +16,14 @@ const START_MS = 90_000;
 const USAGE_FAILED = 1;
 const ANY_PORT = 0;
 
-const place = mkdtempSync(join(tmpdir(), 'duckdock-compiled-'));
+const place = scratch('compiled');
 const executable = join(place, 'duckdock-server');
 const files = join(place, 'files');
 
 beforeAll(() => {
   mkdirSync(files);
-  const built = Bun.spawnSync([process.execPath, 'build', '--compile', ENTRY, '--outfile', executable], { stderr: 'pipe' });
-  if (built.exitCode !== 0) throw new Error(built.stderr.toString());
+  const built = runProgram([process.execPath, 'build', '--compile', ENTRY, '--outfile', executable]);
+  if (built.code !== 0) throw new Error(built.err);
 }, COMPILE_MS);
 
 afterAll(() => rmSync(place, { recursive: true, force: true }));
@@ -30,24 +32,21 @@ const answers = async (url: string) => { try { return (await fetch(url)).ok; } c
 
 test('the server compiled into one file starts and answers, with every file it reads inside it', async () => {
   const home = mkdtempSync(join(place, 'home-'));
-  const server = Bun.spawn([executable], {
+  const server = startProcess([executable], {
     cwd: files, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
     env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(ANY_PORT), DUCKDOCK_WEB_DIST: files, DUCKDOCK_SERVER_FILES: files },
   });
-  const deadline = Date.now() + READY_WAIT_MS;
-  let healthy = false;
-  while (!healthy && server.exitCode === null && Date.now() < deadline) {
+  const healthy = await until(async () => {
+    if (server.exitCode !== null) return false;
     const port = listeningIn(home, server.pid);
-    healthy = port !== null && (await answers(`http://${LOOPBACK}:${port}/healthz`));
-    if (!healthy) await Bun.sleep(READY_POLL_MS);
-  }
-  server.kill();
-  await server.exited;
+    return port !== null && (await answers(`http://${LOOPBACK}:${port}/healthz`)) ? true : undefined;
+  }, READY_WAIT_MS, 'the compiled server to answer', READY_POLL_MS).catch(() => false);
+  await stopProcess(server);
   expect(healthy ? '' : await new Response(server.stderr).text()).toBe('');
 }, START_MS);
 
 test('the compiled server runs the sandbox runner itself, without its source beside it', () => {
-  const ran = Bun.spawnSync([executable, BWRAP_MODE], { cwd: files, stderr: 'pipe', stdout: 'pipe', env: { PATH: process.env.PATH ?? '' } });
-  expect(ran.exitCode).toBe(USAGE_FAILED);
-  expect(ran.stderr.toString()).toContain(`usage: ${BWRAP_MODE} outer`);
+  const ran = runProgram([executable, BWRAP_MODE], { cwd: files, env: { PATH: process.env.PATH ?? '' } });
+  expect(ran.code).toBe(USAGE_FAILED);
+  expect(ran.err).toContain(`usage: ${BWRAP_MODE} outer`);
 });

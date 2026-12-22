@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { CONTINUE_AFTER_CUT, EMPTY_ANSWER_NOTE, MAX_LENGTH_CUTS, runLoop, STOPPED_TOOL, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
@@ -11,14 +10,15 @@ import { contextOf, INTERRUPTED_TOOL, memoryStore, RESTART_NOTE } from '../src/a
 import { ModelLimited, PERSON_WAIT_CACHE_TTL, textOf, type Answer, type Message, type ModelPort, type Part, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { m } from '../src/platform/i18n.js';
+import { nextTurn } from './kit/wait.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const TOKENS = { input: 100, output: 20, cacheRead: 40, cacheWrite: 0 };
 const TURNS = 10;
 const RESET_AT = 123;
-const PARALLEL_WAIT_MS = 50;
 
 type Script = (messages: Message[]) => Answer;
 const says = (text: string): Answer => ({ message: { role: 'assistant', parts: [{ type: 'text', text }] }, stop: 'done', refusal: '', usage: TOKENS });
@@ -77,7 +77,7 @@ function concurrency() {
   const run: LoopTool['run'] = async () => {
     running += 1;
     most = Math.max(most, running);
-    await new Promise((resolve) => setTimeout(resolve, PARALLEL_WAIT_MS));
+    await nextTurn();
     running -= 1;
     return { text: 'ok' };
   };
