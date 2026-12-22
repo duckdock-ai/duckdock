@@ -24,6 +24,13 @@ version is cut is in `RELEASING.md`.
 - **The title DuckDock gives a new conversation no longer offers Undo.** The first message names the conversation by
   itself; that title was kept as the person's own change, so "Changed title of …" covered the draft and the board.
   Only a title the person sets is a change they can undo.
+- **A draft's fields fill in as the lead agent plays them.** The pointer moved on to the next field before it had
+  written the one it stood on whenever its stay there was shorter than its travel, so at the Instant pace every
+  field stayed empty until "Show all now". It now leaves a field only after filling it, and at the Instant pace the
+  form shows filled in at once.
+- **The draft bar fits a narrow panel.** At 900 and 1024 pixels the note was squeezed to one letter per line and the
+  buttons were cut ("Fast…", "Do not sa…"). The buttons now keep their whole labels and go to a row of their own
+  when the note and they do not fit side by side.
 - **A download cut off by the server now fails in the sandbox instead of looking whole.** When the server reset
   the connection partway through, the sandbox proxy closed the agent's side as if the download had finished. A
   package manager then saw a short file, reported "Integrity check failed for tarball", and could hang. The proxy
