@@ -44,7 +44,14 @@ export const REPORT_SUMMARY_CHARS = 1200;
 export const REPORT_TEXT_CHARS = 1200;
 export const REPORT_LIST_ITEMS = 12;
 export const CLAIMS_LISTED = 100;
-const cutText = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)}…` : text);
+const SPACE = /\s/;
+const LAST_WORD = /\s\S*$/;
+export function cutText(text: string, chars: number): string {
+  if (text.length <= chars) return text;
+  const head = text.slice(0, chars);
+  const lastSpace = SPACE.test(text.charAt(chars)) ? chars : head.search(LAST_WORD);
+  return `${(lastSpace > 0 ? head.slice(0, lastSpace) : head).trimEnd()}…`;
+}
 const capOf = (data: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, capped(value)]));
 function capped(value: unknown): unknown {
   if (typeof value === 'string') return cutText(value, REPORT_TEXT_CHARS);

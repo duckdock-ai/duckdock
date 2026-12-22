@@ -18,7 +18,7 @@ const chartShape: z.ZodType<Statechart> = z.object({
 });
 
 type Row = typeof statecharts.$inferSelect;
-export type KeptChart = Omit<StoredChart, 'stale' | 'covers'>;
+export type KeptChart = Omit<StoredChart, 'stale' | 'covers' | 'outcome' | 'lacks'>;
 function read(row: Row): KeptChart {
   return { id: row.id, project_id: row.project_id, task_id: row.task_id, path: row.path, title: row.title, passed: row.passed === 1, checked: row.checked, chart: readJson(row.chart, chartShape) ?? null, output: row.output };
 }

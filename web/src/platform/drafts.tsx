@@ -6,13 +6,15 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ownForm, shownDraftKeys, SAVE_FIELD, type Draft, type DraftEnd, type DraftItem, type DraftPlace, type DraftShown, type TextChange } from '../../../server/src/platform/draft.shared';
+import { ownForm, refOf, shownDraftKeys, SAVE_FIELD, type Draft, type DraftEnd, type DraftItem, type DraftPlace, type DraftShown, type TextChange } from '../../../server/src/platform/draft.shared';
 import { diffLines } from './diffLines';
 import { isMarked, pointAt, pointClear, pointMark } from './AgentPointer';
 import { DRAFT_PACES, FASTER, fieldPlay, paceFrom, type DraftPace } from './pace';
 import { api } from './api';
 import { draftWalk } from './draftWalk';
-import { useT } from './i18n';
+import { useT, type Dict } from './i18n';
+import { linesOf, listOf, namesOf, sentenceOf, shapeOf, type FieldSpec, type Namer } from './draftFields';
+import type { State } from './api';
 import { ProjectBadge, projectInput } from './projectBadge';
 
 const WAIT_MS = 2600;
@@ -55,25 +57,30 @@ export function showAllNow() {
 
 function hold(draft: Draft, shown: boolean) { held = { draft, ended: null, shown }; playing = { draftId: draft.id, speed: 1, open: 0 }; }
 
-interface Replay { draft: Draft; open: () => void }
+interface Replay { draft: Draft; open: () => void; answers: number | undefined }
 const REPLAY_PREFIX = 'replay-';
 let replays: Replay[] = [];
 let replayCount = 0;
+let playingAnswers: number | undefined;
+const skippedAnswers = new Set<number>();
 function nextReplay() {
   const [first, ...rest] = replays;
   if (!first || held.draft) return;
   replays = rest;
+  playingAnswers = first.answers;
   hold(first.draft, true);
   tell();
   first.open();
 }
 let missed: Replay[] = [];
-function replayOf(projectId: string, item: DraftItem, open: () => void): Replay {
+function replayOf(projectId: string, item: DraftItem, open: () => void, answers?: number): Replay {
   replayCount += 1;
-  return { draft: { id: `${REPLAY_PREFIX}${replayCount}`, project_id: projectId, summary: '', items: [item], done: true }, open };
+  return { draft: { id: `${REPLAY_PREFIX}${replayCount}`, project_id: projectId, summary: '', items: [item], done: true }, open, answers };
 }
-export function replay(projectId: string, item: DraftItem, open: () => void) {
-  replays = [...replays, replayOf(projectId, item, open)];
+export const replaySkipped = (answers: number) => skippedAnswers.has(answers);
+export const replayingAnswer = (answers: number) => !!held.draft?.done && playingAnswers === answers;
+export function replay(projectId: string, item: DraftItem, open: () => void, answers: number) {
+  replays = [...replays, replayOf(projectId, item, open, answers)];
   nextReplay();
 }
 export function missReplay(projectId: string, item: DraftItem, open: () => void): number {
@@ -108,8 +115,12 @@ export function replayDone(id: string) {
   tell();
   nextReplay();
 }
-export const replaying = () => !!held.draft?.done || replays.length > 0;
-export function skipReplay(draft: Draft) { showAllNow(); replayDone(draft.id); }
+export function skipReplay(draft: Draft) {
+  for (const one of [playingAnswers, ...replays.map((queued) => queued.answers)]) if (one !== undefined) skippedAnswers.add(one);
+  replays = [];
+  showAllNow();
+  replayDone(draft.id);
+}
 
 export function draftArrived(event: DraftShown, shown: boolean) {
   if (event.draft) {
@@ -271,7 +282,6 @@ export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (
   );
 }
 
-interface FieldSpec { type?: string; enum?: unknown[]; description?: string }
 const specOf = (shape: unknown, key: string): FieldSpec => {
   if (!shape || typeof shape !== 'object' || !('properties' in shape)) return {};
   const all = shape.properties;
@@ -280,28 +290,56 @@ const specOf = (shape: unknown, key: string): FieldSpec => {
   if (!spec || typeof spec !== 'object') return {};
   const type = 'type' in spec && typeof spec.type === 'string' ? spec.type : undefined;
   const choices = 'enum' in spec && Array.isArray(spec.enum) ? spec.enum : undefined;
-  const description = 'description' in spec && typeof spec.description === 'string' ? spec.description : undefined;
-  return { ...(type ? { type } : {}), ...(choices ? { enum: choices } : {}), ...(description ? { description } : {}) };
+  return { ...(type ? { type } : {}), ...(choices ? { enum: choices } : {}) };
 };
-const labelOf = (key: string) => key.replace(/_/g, ' ');
-const isText = (value: unknown, spec: FieldSpec) => typeof value === 'string' || spec.type === 'string';
+const named = (words: Record<string, string>, key: string): string | undefined => Object.entries(words).find(([one]) => one === key)?.[1];
+const labelOf = (t: Dict, key: string) => named(t.drafts.fields, key) ?? sentenceOf(key);
+function valueLabel(t: Dict, key: string, value: string): string {
+  const status = key === 'status' ? Object.entries(t.status).find(([one]) => one === value)?.[1].title : undefined;
+  return status ?? named(t.drafts.values[key] ?? {}, value) ?? sentenceOf(value);
+}
 const shownJson = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, JSON_INDENT));
 
-function DraftField({ name, spec, value, onChange }: { name: string; spec: FieldSpec; value: unknown; onChange: (value: unknown) => void }) {
-  const label = labelOf(name);
-  const hint = spec.description;
-  if (spec.enum) return <Selector label={label} description={hint} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} options={spec.enum.map((one) => ({ value: String(one), label: String(one) }))} />;
-  if (typeof value === 'boolean' || spec.type === 'boolean') return <Switch label={label} value={value === true} onChange={onChange} />;
-  if (typeof value === 'number' || spec.type === 'number' || spec.type === 'integer') return <NumberInput label={label} description={hint} value={typeof value === 'number' ? value : 0} onChange={onChange} />;
-  if (isText(value, spec)) {
-    const text = typeof value === 'string' ? value : '';
-    const lines = text.split('\n').length;
-    return text.length > LONG_TEXT || lines > 1 ? <TextArea label={label} description={hint} value={text} rows={lines > TEXT_ROWS ? LONG_ROWS : TEXT_ROWS} onChange={onChange} /> : <TextInput label={label} description={hint} value={text} onChange={onChange} />;
-  }
-  return <JsonField label={label} hint={hint} value={value} onChange={onChange} />;
+interface FieldProps { name: string; spec: FieldSpec; value: unknown; namer: Namer; onChange: (value: unknown) => void }
+function TextField({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown) => void }) {
+  const text = typeof value === 'string' ? value : '';
+  const lines = text.split('\n').length;
+  return text.length > LONG_TEXT || lines > 1 ? <TextArea label={label} value={text} rows={lines > TEXT_ROWS ? LONG_ROWS : TEXT_ROWS} onChange={onChange} /> : <TextInput label={label} value={text} onChange={onChange} />;
+}
+function NamesField({ label, names }: { label: string; names: string[] }) {
+  return (
+    <div className="draft-names">
+      <Text type="label">{label}</Text>
+      <span className="draft-names-list">{names.map((one, i) => <Text key={`${i}:${one}`} className="draft-name">{one}</Text>)}</span>
+    </div>
+  );
+}
+function GroupField({ t, value, onChange }: { t: Dict; value: Record<string, string>; onChange: (value: unknown) => void }) {
+  return <div className="draft-group">{Object.entries(value).map(([key, text]) => <TextField key={key} label={labelOf(t, key)} value={text} onChange={(next) => onChange({ ...value, [key]: next })} />)}</div>;
+}
+function DraftField({ name, spec, value, namer, onChange }: FieldProps) {
+  const t = useT();
+  const label = labelOf(t, name);
+  const shape = shapeOf(value, spec, namer);
+  if (shape === 'names') return <NamesField label={label} names={namesOf(value, namer) ?? []} />;
+  if (shape === 'choice') return <Selector label={label} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} options={(spec.enum ?? []).map((one) => ({ value: String(one), label: valueLabel(t, name, String(one)) }))} />;
+  if (shape === 'switch') return <Switch label={label} value={value === true} onChange={onChange} />;
+  if (shape === 'number') return <NumberInput label={label} value={typeof value === 'number' ? value : 0} onChange={onChange} />;
+  if (shape === 'text') return <TextField label={label} value={value} onChange={onChange} />;
+  if (shape === 'list') return <ListField label={label} hint={t.drafts.listHint} value={listOf(value) ?? []} onChange={onChange} />;
+  if (shape === 'group' && value && typeof value === 'object' && !Array.isArray(value)) return <GroupField t={t} value={Object.fromEntries(Object.entries(value).map(([key, one]) => [key, String(one)]))} onChange={onChange} />;
+  return <JsonField label={label} value={value} onChange={onChange} />;
 }
 
-function JsonField({ label, hint, value, onChange }: { label: string; hint: string | undefined; value: unknown; onChange: (value: unknown) => void }) {
+function ListField({ label, hint, value, onChange }: { label: string; hint: string; value: string[]; onChange: (value: unknown) => void }) {
+  const [text, setText] = useState(value.join('\n'));
+  const [was, setWas] = useState(value);
+  if (was.join('\n') !== value.join('\n')) { setWas(value); setText(value.join('\n')); }
+  const write = (next: string) => { setText(next); const items = linesOf(next); setWas(items); onChange(items); };
+  return <TextArea label={label} description={hint} value={text} rows={Math.max(TEXT_ROWS, value.length + 1)} onChange={write} />;
+}
+
+function JsonField({ label, value, onChange }: { label: string; value: unknown; onChange: (value: unknown) => void }) {
   const [text, setText] = useState(shownJson(value));
   const [was, setWas] = useState(value);
   if (was !== value) { setWas(value); setText(shownJson(value)); }
@@ -309,7 +347,7 @@ function JsonField({ label, hint, value, onChange }: { label: string; hint: stri
     setText(next);
     try { const parsed: unknown = JSON.parse(next); setWas(parsed); onChange(parsed); } catch { setWas(value); }
   };
-  return <TextArea label={label} description={hint} value={text} rows={TEXT_ROWS} onChange={write} />;
+  return <TextArea label={label} value={text} rows={TEXT_ROWS} onChange={write} />;
 }
 
 export function ChangeShown({ change }: { change: TextChange }) {
@@ -323,8 +361,9 @@ export function ChangeShown({ change }: { change: TextChange }) {
   );
 }
 
-interface ItemProps { draft: Draft; item: DraftItem; index: number; last: boolean; take: boolean; onTake: (take: boolean) => void; values: Record<string, unknown>; onValue: (key: string, value: unknown) => void }
-function DraftItemFields({ draft, item, index, last, take, onTake, values, onValue }: ItemProps) {
+interface ItemProps { draft: Draft; item: DraftItem; index: number; last: boolean; take: boolean; onTake: (take: boolean) => void; values: Record<string, unknown>; onValue: (key: string, value: unknown) => void; namer: Namer }
+function DraftItemFields({ draft, item, index, last, take, onTake, values, onValue, namer }: ItemProps) {
+  const t = useT();
   const mark = (key: string) => `${index}.${key}`;
   const several = draft.items.length > 1;
   useDraftFill({ fill: `${draft.id}:${index}`, input: item.input, mark, last }, onValue);
@@ -333,20 +372,28 @@ function DraftItemFields({ draft, item, index, last, take, onTake, values, onVal
     <section className={`draft-item${take ? '' : ' left'}`} aria-label={item.title}>
       <header>
         {several ? <Switch label={item.title} value={take} onChange={onTake} /> : <Text weight="medium">{item.title}</Text>}
-        <span className="draft-item-where"><Text type="supporting" color="secondary">{item.command}</Text><ProjectBadge id={projectInput(item.input)} home={draft.project_id} /></span>
+        <span className="draft-item-where"><Text type="supporting" color="secondary">{named(t.drafts.commands, item.command) ?? ''}</Text><ProjectBadge id={projectInput(item.input)} home={draft.project_id} /></span>
       </header>
       {take && change && (values[change.field] !== undefined || !(change.field in item.input)) && <ChangeShown change={change} />}
       {take && proposed(item.input, []).map((key) => (
         <div key={key} className="draft-field" {...fieldMark(mark(key))}>
-          <DraftField name={key} spec={specOf(item.shape, key)} value={values[key]} onChange={(value) => onValue(key, value)} />
+          <DraftField name={key} spec={specOf(item.shape, key)} value={values[key]} namer={namer} onChange={(value) => onValue(key, value)} />
         </div>
       ))}
     </section>
   );
 }
 
-function DraftFields({ draft, notify }: { draft: Draft; notify: (m: string) => void }) {
+function draftNamer(refs: Record<string, string>, known: (id: string) => string | null): Namer {
+  return (value) => { const ref = refOf(value); return ref === null ? known(value) : refs[ref] ?? null; };
+}
+function knownName(state: State): (id: string) => string | null {
+  const names = new Map<string, string>([...state.tasks.map((x): [string, string] => [x.id, x.title]), ...state.agents.map((x): [string, string] => [x.id, x.name]), ...state.projects.map((x): [string, string] => [x.id, x.name]), ...state.pipelines.map((x): [string, string] => [x.id, x.name])]);
+  return (id) => names.get(id) ?? null;
+}
+function DraftFields({ draft, state, notify }: { draft: Draft; state: State; notify: (m: string) => void }) {
   const t = useT();
+  const namer = draftNamer(Object.fromEntries(draft.items.flatMap((item) => (item.ref ? [[item.ref, item.title]] : []))), knownName(state));
   const [values, setValues] = useState<Record<string, unknown>[]>(() => draft.items.map(() => ({})));
   const [takes, setTakes] = useState<boolean[]>(() => draft.items.map(() => true));
   const chosen = () => draft.items.map((item, i) => ({ take: takes[i] ?? true, input: { ...item.input, ...values[i], ...finishedValues(`${draft.id}:${i}`, item.input) } }));
@@ -359,7 +406,7 @@ function DraftFields({ draft, notify }: { draft: Draft; notify: (m: string) => v
         <DraftItemFields
           key={i} draft={draft} item={item} index={i} last={i === draft.items.length - 1}
           take={takes[i] ?? true} onTake={(take) => setTakes((was) => was.map((x, j) => (j === i ? take : x)))}
-          values={values[i] ?? {}} onValue={(key, value) => setValues((was) => was.map((x, j) => (j === i ? { ...x, [key]: value } : x)))}
+          values={values[i] ?? {}} onValue={(key, value) => setValues((was) => was.map((x, j) => (j === i ? { ...x, [key]: value } : x)))} namer={namer}
         />
       ))}
       <DraftNote draft={draft} notify={notify}>
@@ -369,8 +416,8 @@ function DraftFields({ draft, notify }: { draft: Draft; notify: (m: string) => v
   );
 }
 
-export function DraftCard({ notify }: { notify: (m: string) => void }) {
+export function DraftCard({ state, notify }: { state: State; notify: (m: string) => void }) {
   const draft = useDraft();
   if (!draft || ownForm(draft)) return null;
-  return <DraftFields key={draft.id} draft={draft} notify={notify} />;
+  return <DraftFields key={draft.id} draft={draft} state={state} notify={notify} />;
 }

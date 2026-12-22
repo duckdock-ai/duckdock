@@ -49,7 +49,8 @@ function passedText(manifest: Manifest, verdict: { distinct: number }, rules: st
   ].join('\n');
 }
 
-function faults(root: string, model: Model): string[] {
+export const driftText = (drift: Drift[]): string => ['The model may no longer describe the code:', ...drift.map((d) => `- ${d.file}: ${WHY[d.why]}`), 'Read each of these files, bring the model in line with them, then confirm with model_confirm. A pass on a model that describes old code proves nothing.'].join('\n');
+export function faults(root: string, model: Model): string[] {
   const { manifest, dir } = model;
   const out: string[] = [];
   for (const name of [manifest.spec, manifest.config]) if (!existsSync(join(dir, name))) out.push(`There is no file ${name} beside ${model.path}.`);
@@ -59,7 +60,7 @@ function faults(root: string, model: Model): string[] {
   for (const rule of checked) if (!manifest.rules[rule]) out.push(`Rule ${rule} is checked but "rules" has no plain sentence for it.`);
   for (const rule of Object.keys(manifest.rules)) if (rule !== DEADLOCK && !checked.includes(rule)) out.push(`"rules" describes ${rule}, but ${manifest.config} does not check it.`);
   const drift = driftOf(root, manifest);
-  if (drift.length) out.push(['The model may no longer describe the code:', ...drift.map((d) => `- ${d.file}: ${WHY[d.why]}`), 'Read each of these files, bring the model in line with them, then confirm with model_confirm. A pass on a model that describes old code proves nothing.'].join('\n'));
+  if (drift.length) out.push(driftText(drift));
   return out;
 }
 

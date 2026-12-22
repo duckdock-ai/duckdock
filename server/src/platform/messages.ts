@@ -139,7 +139,10 @@ export interface Messages {
   licenseBad: string;
   licenseExpired: string;
   licenseFromEnv: string;
-  leadAsks: (name: string, input: string) => string;
+  leadAsks: (act: string, input: string) => string;
+  leadActs: Record<string, string>;
+  leadAllow: string;
+  leadDeny: string;
   leadAsksHeader: string;
   leadRefusedWhy: (why: string) => string;
   leadRefused: string;
@@ -291,6 +294,7 @@ export interface Messages {
     checker: (_needs: number, _has: number, checker: string) => string;
   };
   modelToolMissing: (lacks: string) => string;
+  chartValue: { none: string; items: (n: number) => string; fields: (n: number) => string; yes: string; no: string };
   modelNotSet: (step: string) => string;
   modelsNotFound: (step: string, folder: string) => string;
   modelsPassed: (step: string, count: number) => string;

@@ -1308,6 +1308,12 @@ export interface Dict {
     changes: string;
     taken: (taken: number, all: number) => string;
     saveTaken: (count: number) => string;
+    fields: Record<string, string>;
+    values: Record<string, Record<string, string>>;
+    commands: Record<string, string>;
+    listHint: string;
+    yes: string;
+    no: string;
   };
   review: {
     tab: string;
@@ -1336,6 +1342,11 @@ export interface Dict {
     broken: (n: number) => string;
     failed: string;
     stale: string;
+    outcomes: { unconfirmed: string; faulty: string; failed: string };
+    lacks: { java: string; newerJava: string; checker: string };
+    notDrawn: { unconfirmed: string; faulty: string; tool: string };
+    whatToDo: string;
+    stepKeys: string;
     staleHint: string;
     size: (model: number, drawn: number) => string;
     checked: (when: string) => string;
@@ -1680,6 +1691,7 @@ export interface Dict {
       currentLine: string;
       later: string;
     };
+    none: { title: string; line: string; add: string; model: string; agents: string; settings: string };
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
     looking: string;
     found: string;
@@ -2522,6 +2534,7 @@ export interface Dict {
     waitingIn: (project: string, n: number) => string;
     needs: string;
     going: string;
+    after: string;
     recent: string;
     where: { pullTitle: (n: number) => string; merged: (into: string, files: number) => string };
     needsEmpty: string;
@@ -2782,6 +2795,7 @@ export interface Dict {
     evidenceOutdated: string;
     evidenceOutdatedTip: string;
     evidenceMissingTip: string;
+    evidenceExplain: Record<string, Record<string, string>>;
     evidenceGoals: Record<string, string>;
     evidenceSaid: Record<string, Record<string, string>>;
     evidenceSources: Record<string, string>;
@@ -2855,6 +2869,7 @@ export interface Dict {
     runTitle: (n: number, when: string) => string;
     runStates: Record<string, string>;
     stepStates: Record<string, string>;
+    stepResults: Record<string, string>;
     stepIn: string;
     stepOut: string;
     stepNote: string;

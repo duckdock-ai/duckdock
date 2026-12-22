@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import type { ChartBug, Statechart } from '../../../server/src/shapes/statechart.shared';
+import { STEP_JOIN, type ChartBug, type Statechart } from '../../../server/src/shapes/statechart.shared';
+import { keyedSteps, type StepKey } from './stepKeys';
 import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
 import { PanZoom } from '../platform/PanZoom';
@@ -19,7 +20,6 @@ const FRAME = 28;
 const FRAME_HEAD = 40;
 const HALF = 2;
 const TEXT_SHIFT = 4;
-const SMALLEST = 0.72;
 
 const between = (a: Point, b: Point, far: number): Point => {
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -107,7 +107,7 @@ function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; lai
   const order = [BOX.region, BOX.parent, BOX.state, BOX.start];
   const boxes = [...laid.boxes].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return (
-    <svg className={`statechart${shown ? ' tracing' : ''}`} viewBox={`0 0 ${width} ${height}`} style={{ width, minWidth: Math.round(width * SMALLEST), aspectRatio: `${width} / ${height}` }} role="img" aria-label={chart.title}>
+    <svg className={`statechart${shown ? ' tracing' : ''}`} viewBox={`0 0 ${width} ${height}`} style={{ maxWidth: width, aspectRatio: `${width} / ${height}` }} role="img" aria-label={chart.title}>
       <defs>
         <marker id="sc-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="sc-head" d="M0 0 10 5 0 10z" /></marker>
         <marker id="sc-head-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="sc-head hot" d="M0 0 10 5 0 10z" /></marker>
@@ -127,12 +127,24 @@ function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; lai
   );
 }
 
-function Legend({ chart, shown, onShow }: { chart: Statechart; shown: ChartBug | null; onShow: (bug: ChartBug | null) => void }) {
+function StepKeys({ keys }: { keys: StepKey[] }) {
+  const t = useT();
+  if (!keys.length) return null;
+  return (
+    <div className="sc-keys" aria-label={t.review.stepKeys}>
+      <Text type="label" color="secondary">{t.review.stepKeys}</Text>
+      <dl>{keys.map((one) => <div key={one.key}><dt>{one.key}</dt><dd><Text type="supporting">{one.text}</Text></dd></div>)}</dl>
+    </div>
+  );
+}
+
+function Legend({ chart, keys, shown, onShow }: { chart: Statechart; keys: StepKey[]; shown: ChartBug | null; onShow: (bug: ChartBug | null) => void }) {
   const t = useT();
   const names = useMemo(() => new Map(chart.regions.flatMap((r) => r.states.map((s): [string, string] => [s.id, s.path.at(-1) ?? '']))), [chart]);
   const phases = Object.entries(chart.phases);
   return (
     <div className="sc-legend">
+      <StepKeys keys={keys} />
       {phases.length > 0 && <div className="sc-phases">{phases.map(([name, colour]) => <span key={name} className={`sc-phase ${colour}`}>{name}</span>)}</div>}
       {chart.bugs.length > 0 && (
         <ol className="sc-bugs">
@@ -154,8 +166,9 @@ function Legend({ chart, shown, onShow }: { chart: Statechart; shown: ChartBug |
   );
 }
 
-export function StatechartView({ chart, plain = false, picking }: { chart: Statechart; plain?: boolean; picking?: Picking }) {
+export function StatechartView({ chart: given, plain = false, picking }: { chart: Statechart; plain?: boolean; picking?: Picking }) {
   const t = useT();
+  const { chart, keys } = useMemo(() => { const keyed = keyedSteps(given.regions, STEP_JOIN); return { chart: { ...given, regions: keyed.regions }, keys: keyed.keys }; }, [given]);
   const laid = useLayout(chart, plain ? FLOW.right : FLOW.down);
   const [shown, setShown] = useState<ChartBug | null>(null);
   const [full, setFull] = useState(false);
@@ -164,13 +177,13 @@ export function StatechartView({ chart, plain = false, picking }: { chart: State
     <div className="sc">
       <div className="sc-canvas">{drawn ?? <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}</div>
       {drawn && <span className="sc-expand"><ExpandButton full={false} onFull={setFull} /></span>}
-      <Legend chart={chart} shown={shown} onShow={setShown} />
+      <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
       {laid && (
         <FullScreen isOpen={full} onClose={() => setFull(false)} label={chart.title}>
           <div className="sc full">
             <span className="sc-expand"><ExpandButton full onFull={setFull} /></span>
             <PanZoom size={chartFrame(chart, laid, plain)} label={chart.title}>{drawn}</PanZoom>
-            <Legend chart={chart} shown={shown} onShow={setShown} />
+            <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
           </div>
         </FullScreen>
       )}

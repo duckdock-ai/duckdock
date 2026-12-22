@@ -213,6 +213,10 @@ button.run-row:hover b { color: var(--color-accent); }
 .project-badge { flex: none; display: inline-flex; max-width: 100%; }
 .draft-item-where { display: inline-flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
 .draft-change { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.draft-names { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.draft-names-list { display: flex; flex-wrap: wrap; gap: var(--spacing-1-5); min-width: 0; }
+.draft-name { max-width: 100%; padding: 2px var(--spacing-2); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-group { display: flex; flex-direction: column; gap: var(--spacing-3); padding-inline-start: var(--spacing-3); border-inline-start: 2px solid var(--color-border); }
 .draft-change .memory-diff { max-height: 320px; overflow: auto; }
 
 .pull-state { display: inline-grid; place-items: center; flex: none; color: var(--color-text-secondary); }
