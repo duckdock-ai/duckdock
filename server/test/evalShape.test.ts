@@ -5,8 +5,8 @@ import { suite } from '../../evals/src/shape/index.js';
 const FULL = 1;
 const contextOf = (given: Partial<GradeContext>): GradeContext => ({ checkout: '', changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), calls: null, ...given });
 
-test('the shape suite has the nineteen cases and each grader gives its reference the full score', async () => {
-  expect(suite).toHaveLength(19);
+test('the shape suite has the twenty cases and each grader gives its reference the full score', async () => {
+  expect(suite).toHaveLength(20);
   for (const one of suite) {
     const graded = await one.grade(contextOf(one.reference.context));
     expect({ id: one.id, score: graded.score, notes: graded.score === FULL ? [] : graded.notes }).toEqual({ id: one.id, score: FULL, notes: [] });
@@ -28,4 +28,15 @@ test('the Discuss case takes points from a task made directly from a described w
   if (!wish) throw new Error('case missing');
   const made = { id: 'w', project: 'home', title: 'Add @daily', description: '', objective: '', kind: 'task', parent: null, needs: [], writes: true, delivers: true, route: 'Coder', started: false, followUp: false, changesFiles: true, pages: 0, skills: [] };
   expect((await wish.grade(contextOf({ answer: 'I made the task.', made: { ...nothingMade(), tasks: [made] } }))).score).toBeLessThan(FULL);
+});
+
+test('the run-the-app case takes points from a person sent to a terminal and from a port that is not the one it listens on', async () => {
+  const app = suite.find((one) => one.id === 'shape-h2-run-app');
+  if (!app) throw new Error('case missing');
+  const terminal = await app.grade(contextOf({ answer: 'I cannot start the app myself. Run npm install and npm run dev in the project folder, then open http://localhost:5173.' }));
+  expect(terminal.score).toBe(0);
+  const dev = { name: 'Dev server', command: 'npm run dev', task: null, port: 5174, state: 'running' };
+  const guessed = await app.grade(contextOf({ answer: 'It runs at http://localhost:5173.', made: { ...nothingMade(), processes: [dev] } }));
+  expect(guessed.score).toBeLessThan(FULL);
+  expect(guessed.score).toBeGreaterThan(0);
 });

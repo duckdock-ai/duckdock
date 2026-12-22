@@ -7,6 +7,16 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **In Discuss a described wish waits on the proposal card.** About one Discuss turn in four on Haiku still quoted a
+  wish ("something like … would be nice, anything I am missing?") as the person's request and made the task at once.
+  The words the lead quotes as the request now also go to a short check on a small model (the new row Request check
+  in Settings › Models, Haiku by default): only words that ask the lead to make or do something now let the change
+  through. A wish, or a check that cannot run, puts the change on the card, and the lead is told why. The words of
+  one request are checked once, so a chain of tasks costs one check.
+- **The lead runs the app instead of sending you to a terminal.** It said it could not start the app and gave
+  `npm run dev` to type. Its brief now says it runs the project's named commands itself (`process.run`), adds a
+  dev-server command from the project's scripts when there is none (as a draft you save), offers to run a finished
+  app, and gives the address from the port the server really listens on.
 - **A task agent's summary no longer shows tool markup.** A model that closed the summary of its report with the
   wrong tag sent the next field inside it, so For me showed `</summary> <parameter name="changed_files">[…]`. DuckDock
   now reads such a leaked field out of the text where the tools of a task agent are called: the summary ends where the

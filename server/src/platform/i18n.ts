@@ -166,6 +166,8 @@ const en: Messages = {
   draftOnly: (name) => `"${name}" changes what belongs to the person. Propose it with draft: the person sees the filled form and saves it or says what to change.`,
   draftNobody: 'Nobody is at the screen to look at a draft, so nothing was proposed or saved. Say in your answer what you would propose.',
   personAskedNotSaid: (words: string) => `person_asked «${words}» is not in the person's message, so this was handled as your own idea. Give their exact words, or leave person_asked out.`,
+  personAskedNotRequest: (words: string) => `person_asked «${words}» does not ask you to make or do something now: in this message it describes or considers a wish, asks a question or asks for a plan. So this was handled as your own idea. Do not call it again with other words: tell the person what you propose and that it waits on the card for Do it.`,
+  personAskedUnchecked: (words: string) => `DuckDock could not check that person_asked «${words}» asks for the change (the model of the request check did not answer), so this was handled as your own idea. Tell the person it waits on the card for Do it.`,
   draftNotNeeded: (name) => `"${name}" only reads; run it with command, there is nothing to save.`,
   draftDiscarded: 'The person did not save the draft. Nothing was saved; ask what they want instead, do not save it another way.',
   draftChange: (answer) => `The person did not save the draft yet and wrote: "${answer}". Change the draft accordingly and propose it again with draft.`,
