@@ -66,7 +66,7 @@ describe('the address verdict of DuckDock\'s own commands follows the project\'s
 });
 
 test('the proxy of a command names the hosts it refused', async () => {
-  const proxy = await startProxy(async (host) => ({ allow: !host.startsWith(REGISTRY) }));
+  const proxy = await startProxy(async (host) => ({ allow: host !== `${REGISTRY}:443` }));
   const answer = await new Promise<string>((resolve) => {
     const socket = connect(Number(new URL(proxy.url).port), '127.0.0.1', () => socket.write(`CONNECT ${REGISTRY}:443 HTTP/1.1\r\nHost: ${REGISTRY}:443\r\n\r\n`));
     let said = '';
