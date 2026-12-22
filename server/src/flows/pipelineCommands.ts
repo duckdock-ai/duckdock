@@ -63,8 +63,8 @@ function readPolicy(type: StepType, given: z.infer<typeof stepPolicy> | undefine
   return Object.keys(policy).length ? { policy } : {};
 }
 
-const PROBLEM: { [K in FlowProblem['kind']]: (p: Extract<FlowProblem, { kind: K }>) => string } = {
-  noStart: () => m().startNotConnected,
+const PROBLEM: { [K in FlowProblem['kind']]: (p: Extract<FlowProblem, { kind: K }>, stages: Stage[]) => string } = {
+  noStart: (_p, stages) => m().flowNoStart(stages[0]?.id ?? ''),
   unreached: (p) => m().flowStepUnreached(p.step),
   noLine: (p) => m().flowNoLine(p.step, p.outcome),
   noProof: (p) => m().flowNoProof(p.author, p.step),
@@ -74,7 +74,7 @@ const PROBLEM: { [K in FlowProblem['kind']]: (p: Extract<FlowProblem, { kind: K 
   forkLoops: (p) => m().flowForkLoops(p.step, p.outcome),
   joinShared: (p) => m().flowJoinShared(p.step),
 };
-const said = <K extends FlowProblem['kind']>(p: Extract<FlowProblem, { kind: K }>) => PROBLEM[p.kind as K](p);
+const said = <K extends FlowProblem['kind']>(p: Extract<FlowProblem, { kind: K }>, stages: Stage[]) => PROBLEM[p.kind as K](p, stages);
 const unconfirmedIn = (stages: Stage[], edges: PipelineEdge[]) => unconfirmedSteps(stages, edges).map((one) => m().flowUnconfirmed(one.step, one.command));
 function draftOf(name: string, stages: Stage[], edges: PipelineEdge[]): FlowDraft {
   const nameOf = (id: string) => stages.find((s) => s.id === id)?.name ?? id;
@@ -119,7 +119,7 @@ function refuseCallCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]) 
 const ownRules = (name: string, stages: Stage[], edges: PipelineEdge[]) => [...unconfirmedIn(stages, edges), ...connectionProblems(stages), ...extensionFlowProblems(draftOf(name, stages, edges))];
 function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
   const problems = flowProblems({ stages, edges }, stageWrites);
-  const all = [...problems.map(said), ...ownRules(name, stages, edges)];
+  const all = [...problems.map((p) => said(p, stages)), ...ownRules(name, stages, edges)];
   if (all.length) throw new CommandError('invalid', m().flowNotReady(all));
 }
 
@@ -289,7 +289,7 @@ function flowOfInput({ id, name, project_id, steps }: SavedFlowInput) {
   const edges = toEdges(steps, stages);
   refuseEndlessLoop(stages, edges);
   if (old) refuseCallCircle(old, stages);
-  const unconfirmed = [...flowProblems({ stages, edges }, stageWrites).filter((p) => p.kind === 'noWriter').map(said), ...ownRules(name, stages, edges)];
+  const unconfirmed = [...flowProblems({ stages, edges }, stageWrites).filter((p) => p.kind === 'noWriter').map((p) => said(p, stages)), ...ownRules(name, stages, edges)];
   if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
   return { old, stages, edges };
 }
@@ -325,7 +325,7 @@ export const graphStage = z.object({
   ...stepExtras,
   status: z.string().max(MAX_STATUS_CHARS).optional(), policy: stepPolicy.optional(), limits: stepLimits.optional(),
 });
-export const graphEdge = z.object({ from: z.string(), to: z.string(), on: z.string().default(PASS) });
+export const graphEdge = z.object({ from: z.string().describe('A stage id, or "$start" for where every task begins'), to: z.string().describe('A stage id, or "$end" to end the route'), on: z.string().default(PASS).describe('The outcome of the from stage this edge follows; from "$start" it is pass') });
 
 function graphToStage(s: z.infer<typeof graphStage>, i: number): Stage {
   const type = stepType(s.kind);
@@ -358,6 +358,10 @@ function graphToEdges(raw: z.infer<typeof graphEdge>[], stages: Stage[]): Pipeli
   const byId = new Map(stages.map((s) => [s.id, s]));
   const kinds = new Map(stages.map((s) => [s.id, s.kind]));
   const seen = new Set<string>();
+  for (const e of raw) {
+    const unknown = [e.from === START ? '' : e.from, e.to === END ? '' : e.to].find((end) => end && !byId.has(end));
+    if (unknown) throw new CommandError('invalid', m().edgeNamesNoStep(e.from, e.to, unknown, stages.map((s) => s.id)));
+  }
   return raw.filter((e) => {
     const from = byId.get(e.from);
     const okFrom = e.from === START ? e.on === PASS : !!from && outcomesOf(stepType(from.kind)?.outcomes, from).some((o) => o.id === e.on);
@@ -390,7 +394,7 @@ export const pipelineGraphSave = define({
   name: 'pipeline.graph',
   lead: 'draft',
   effect: 'write',
-  description: 'Create a pipeline, or change the draft of one (pass id), from its graph: stages, edges by outcome and the layout of nodes. Several edges may leave one outcome: the task then forks into branches that run at the same time and meet at the nearest step of the type join that every branch reaches. A new pipeline is published at once; a change to one waits for pipeline.publish.',
+  description: 'Create a pipeline, or change the draft of one (pass id), from its graph: stages, edges by outcome and the layout of nodes. An edge goes from a stage id to a stage id, or to "$end" to end the route. Every task begins at "$start": the graph needs the edge {"from": "$start", "to": "<id of the first stage>", "on": "pass"}, and a pipeline without it is refused. Several edges may leave one outcome: the task then forks into branches that run at the same time and meet at the nearest step of the type join that every branch reaches. A new pipeline is published at once; a change to one waits for pipeline.publish.',
   input: z.object({
     id: z.string().optional(), name: z.string().trim().max(MAX_PIPELINE_NAME_CHARS).optional(), purpose: purposeInput, max_loops: z.number().int().min(0).max(MAX_LOOPS).optional(),
     stages: z.array(graphStage).max(MAX_STEPS).optional(), edges: z.array(graphEdge).optional(), layout: storedLayout.optional().describe('Where each step stands on the canvas, {x, y} by step id in steps; the bends of the lines in bends: by line id ("<from step id>:<outcome>:<to step id>"), the alternating x and y of the line\'s segments, omit bends to draw lines straight; and sticky notes for people in notes: by note id, {x, y, w, h, text, color}, the text in Markdown and the color one of yellow, orange, red, green, blue, purple, gray; and frames around adjacent steps in groups: by group id, {name, description, steps} with step ids, by the rules of pipeline.group'),

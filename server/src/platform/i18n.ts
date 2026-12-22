@@ -275,6 +275,8 @@ const en: Messages = {
   leadMailbox: (lines, more) => `[From DuckDock, not from the person: what happened to tasks since your last answer:\n${lines}${more ? `\n…and ${more} more (waiting_tasks)` : ''}\nThe person sees them on their side. Mention them or look with task_details only when their message needs it.]`,
   archiveOnlyDone: 'Only finished tasks go to the archive',
   flowStepUnreached: (step) => `no line leads to the step "${step}"`,
+  flowNoStart: (first) => `no line leaves the start: in the editor draw a line from Start to the first step; in pipeline.graph add the edge {"from": "$start", "to": "${first}", "on": "pass"}`,
+  edgeNamesNoStep: (from, to, end, steps) => `The edge from "${from}" to "${to}" names no step: "${end}". An edge goes from a step id, or from "$start" (where every task begins, with on "pass"), to a step id or "$end". For example {"from": "$start", "to": "${steps[0] ?? '<first step id>'}", "on": "pass"}. The step ids are: ${steps.join(', ')}.`,
   flowNoLine: (step, outcome) => `the step "${step}" has no line for the outcome "${outcome}"`,
   chartTitle: (flow) => `How a task goes: ${flow}`,
   modelToolLacks: {
