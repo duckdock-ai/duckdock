@@ -9,6 +9,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { command, elapsed, type Pipeline, type State } from '../platform/api';
 import { runOutdated, withOutdated } from './flowTrial';
 import { useNow } from '../platform/clock';
+import { stepWord } from '../platform/stepWord';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { useDark } from '../platform/theme';
@@ -76,7 +77,7 @@ function RunStepPanel({ run, nodeId, onClose }: { run: RunShown; nodeId: string;
             <header>
               <Text weight="semibold">{t.canvas.pass(i + 1, passes.length)}</Text>
               <span className="spacer" />
-              <Badge variant={pass.status === 'failed' ? 'red' : pass.status === 'done' ? 'green' : 'neutral'} label={pass.status === 'done' && pass.outcome ? t.steps.outcomes[pass.outcome] ?? pass.outcome : t.task.stepStates[pass.status] ?? pass.status} />
+              <Badge variant={pass.status === 'failed' ? 'red' : pass.status === 'done' ? 'green' : 'neutral'} label={stepWord({ stepStates: t.task.stepStates, stepResults: t.task.stepResults, outcomes: t.steps.outcomes }, pass, i < passes.length - 1)} />
             </header>
             <Text type="supporting" color="secondary">{whenShort(t, pass.started)}{pass.ended ? ` · ${elapsed(pass.started, pass.ended, t)}` : ''}{tokensOf(pass) > 0 ? ` · ${tokensCount(t, tokensOf(pass))}` : ''}</Text>
             {pass.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{pass.note}</pre></>}

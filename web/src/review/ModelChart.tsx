@@ -8,9 +8,14 @@ export function ChartVerdict({ chart }: { chart: StoredChart }) {
   const t = useT();
   const broken = chart.chart?.bugs.length ?? 0;
   if (chart.stale) return <Badge variant="warning" label={t.review.stale} />;
-  if (chart.passed) return <Badge variant="success" label={t.review.holds} />;
-  return <Badge variant="error" label={broken ? t.review.broken(broken) : t.review.failed} />;
+  if (chart.outcome === 'holds') return <Badge variant="success" label={t.review.holds} />;
+  if (chart.outcome === 'broken') return <Badge variant="error" label={t.review.broken(broken)} />;
+  if (chart.outcome === 'tool') return <Badge variant="warning" label={chart.lacks.map((lack) => t.review.lacks[lack]).join(' · ')} />;
+  if (chart.outcome === 'unconfirmed') return <Badge variant="warning" label={t.review.outcomes.unconfirmed} />;
+  return <Badge variant="error" label={t.review.outcomes[chart.outcome]} />;
 }
+const notDrawn = (t: Dict, chart: StoredChart): string => (chart.outcome === 'tool' || chart.outcome === 'unconfirmed' || chart.outcome === 'faulty' ? t.review.notDrawn[chart.outcome] : t.review.noChart);
+const outputLabel = (t: Dict, chart: StoredChart): string => (chart.outcome === 'holds' || chart.outcome === 'broken' || chart.outcome === 'failed' ? t.review.output : t.review.whatToDo);
 
 const sizeOf = (t: Dict, chart: StoredChart) => (chart.chart ? t.review.size(chart.chart.distinct, chart.chart.regions.reduce((n, r) => n + r.states.length, 0)) : chart.path);
 
@@ -27,8 +32,8 @@ export function ModelChart({ chart, onOpenTask }: { chart: StoredChart; onOpenTa
         </Text>
         {chart.stale && <Text type="supporting" color="secondary">{t.review.staleHint}</Text>}
       </header>
-      {chart.chart ? <StatechartView chart={chart.chart} /> : <Text color="secondary">{t.review.noChart}</Text>}
-      <details className="model-chart-output"><summary>{t.review.output}</summary><pre>{chart.output}</pre></details>
+      {chart.chart ? <StatechartView chart={chart.chart} /> : <Text color="secondary">{notDrawn(t, chart)}</Text>}
+      <details className="model-chart-output"><summary>{outputLabel(t, chart)}</summary><pre>{chart.output}</pre></details>
     </section>
   );
 }
