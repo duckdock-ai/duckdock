@@ -2961,6 +2961,8 @@ export interface Dict {
     byMemory: (n: number) => string;
     ownSteps: string;
     ownStepsDefault: string;
+    checks: string;
+    checksHint: string;
     floor: string;
     floorDefault: (gb: string) => string;
     gb: string;

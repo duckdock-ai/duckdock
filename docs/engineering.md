@@ -506,8 +506,9 @@ folder (`server/test/kitPreload.test.ts`).
   (`TEST_WITHIN_MS`). A test file takes at most a few seconds; one that needs more is split or its work
   made smaller, and a long one is a finding.
 - **No retries.** A test that passes only sometimes is a bug in the test or the code: find which.
-  `bun run test` and CI run `scripts/test-ci.ts`: every test file in its own process, several at a time,
-  so a file starts with only what the preload made (`server/test/fileStartsClean.test.ts`). The files
+  `bun run test` and CI run `scripts/test-ci.ts`: every test file in its own process, several at a time
+  (locally a quarter of the cores, at least one; in CI every core; `DUCKDOCK_TEST_WORKERS` sets the number,
+  and the eval cells set it to 1), so a file starts with only what the preload made (`server/test/fileStartsClean.test.ts`). The files
   that failed run once more only to say which failures are flaky; the job fails either way.
 
 **Naming.** A file is named after the behaviour it covers (`pullWatch.test.ts`), a test after what a

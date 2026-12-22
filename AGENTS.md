@@ -25,7 +25,8 @@ Run from the repository root.
 - `bun run check:static` — every step of the gate except the tests. Before a pull request run it, plus the
   test files your change touches (`cd server && bun test test/<file>.test.ts`); the whole test suite runs in CI.
   A test is written on the kit in `server/test/kit` and keeps the test standard, `docs/engineering.md` §12.
-  Locally `bun run test` uses half the cores (`DUCKDOCK_TEST_WORKERS` sets the number), and the typecheck is
+  Locally `bun run test` runs a quarter of the cores at a time, at least one (`DUCKDOCK_TEST_WORKERS=<n> bun run test`
+  sets the number; CI uses every core), and the typecheck is
   incremental, so a second run reads its own cache instead of starting over.
 - `bun run start` — the server and the built interface. Only with your own ports and data folder (see below).
 

@@ -42,6 +42,8 @@ const AGENT_LOOPS = 'agent_max_loops';
 const MAX_OWN_STEPS = 32;
 const MACHINE_SLOTS = 'machine_slots';
 const MACHINE_OWN_STEPS = 'machine_own_steps';
+const MACHINE_CHECKS = 'machine_checks';
+const DEFAULT_MACHINE_CHECKS = 1;
 const MEMORY_FLOOR = 'memory_floor_mb';
 const MAX_MACHINE_SLOTS = 64;
 const HOLD_REPEATS = 'hold_repeat_limit';
@@ -51,6 +53,7 @@ const socketLines = (value: string): string[] => value.split('\n').map((line) =>
 const DEFAULT_HOLD_REPEATS = 2;
 const MAX_HOLD_REPEATS = 20;
 const MAX_MACHINE_OWN_STEPS = 128;
+const MAX_MACHINE_CHECKS = 64;
 const MAX_MEMORY_FLOOR_MB = 1_048_576;
 const countUpTo = (max: number) => z.string().trim().regex(/^\d*$/).refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= max), `empty or 1 to ${max}`);
 interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true; limitsQueue?: true; bookkeeping?: true }
@@ -70,6 +73,7 @@ export const SETTINGS: Setting[] = [
   { key: OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
   { key: MACHINE_SLOTS, limitsQueue: true, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
   { key: MACHINE_OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once on this whole machine, on top of own_step_slots of each project. Empty is twice the agents at once on the machine.", value: countUpTo(MAX_MACHINE_OWN_STEPS), fallback: '' },
+  { key: MACHINE_CHECKS, limitsQueue: true, description: `How many of DuckDock's check steps (the project check, a command step, a sync and a merge that run the project's tests and builds) run at once on this whole machine, across every project, 1 to ${MAX_MACHINE_CHECKS}. ${DEFAULT_MACHINE_CHECKS} by default, so the tests of one task do not take every core while the person works. The commands an agent runs inside its own step are not counted.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_MACHINE_CHECKS, `1 to ${MAX_MACHINE_CHECKS}`), fallback: String(DEFAULT_MACHINE_CHECKS) },
   { key: MEMORY_FLOOR, limitsQueue: true, description: 'Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says so in its feed. Empty is a tenth of the memory of the machine, at least 1024.', value: z.string().trim().regex(/^\d*$/).refine((v) => v === '' || Number(v) <= MAX_MEMORY_FLOOR_MB, `empty or 0 to ${MAX_MEMORY_FLOOR_MB}`), fallback: '' },
   { key: MODEL_PROXY_LOCAL, description: 'Whether agents on this machine reach their model through DuckDock\'s model proxy, so the model key stays in DuckDock and never enters the agent\'s process: on or off. Off by default: on this machine the key goes to the runtime as before. A place that is not this machine, such as a Docker container, always uses the proxy.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: SANDBOX_SOCKETS, description: 'Unix sockets a sandboxed agent may connect to, one absolute path per line, for example /var/run/docker.sock for Docker or the path in SSH_AUTH_SOCK for ssh-agent. Empty, the default, lets none: no task agent, check or command step reaches Docker, ssh-agent, gpg-agent or any other service of this machine over a socket. A socket listed here hands that service to every sandboxed run on this machine. On Linux the sandbox cannot tell sockets apart by path, so any line here opens every socket the run can see.', value: z.string().refine((v) => socketLines(v).every((line) => line.startsWith('/') && !line.includes('*')), 'absolute paths, one per line, no wildcards'), fallback: '' },
@@ -111,7 +115,7 @@ function write(s: Setting, value: string) {
 
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
 const chosenNumber = (key: string): number | null => { const value = read(find(key)); return value === '' ? null : Number(value); };
-export const machineSettings = (): { slots: number | null; ownSteps: number | null; floorMb: number | null } => ({ slots: chosenNumber(MACHINE_SLOTS), ownSteps: chosenNumber(MACHINE_OWN_STEPS), floorMb: chosenNumber(MEMORY_FLOOR) });
+export const machineSettings = (): { slots: number | null; ownSteps: number | null; checks: number; floorMb: number | null } => ({ slots: chosenNumber(MACHINE_SLOTS), ownSteps: chosenNumber(MACHINE_OWN_STEPS), checks: Number(read(find(MACHINE_CHECKS))) || DEFAULT_MACHINE_CHECKS, floorMb: chosenNumber(MEMORY_FLOOR) });
 export const grantedSockets = (): string[] => socketLines(read(find(SANDBOX_SOCKETS)));
 export const modelProxyHere = (): boolean => read(find(MODEL_PROXY_LOCAL)) === 'on';
 export const holdRepeatLimit = (): number => Number(read(find(HOLD_REPEATS))) || DEFAULT_HOLD_REPEATS;

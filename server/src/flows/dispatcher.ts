@@ -46,7 +46,7 @@ import { openPlaceFor } from '../places/places.js';
 import { present } from '../platform/present.shared.js';
 import { joinOpenProblem, runFailedOf } from './systemProblems.js';
 import { HOLDS_FORGOTTEN, noteHold } from './holdRepeats.js';
-import { MEMORY_RECHECK_MS, machineNow, machineWait, noteMachineLoad, type Machine, type MachineWait, type MachineWork } from './machineSlots.js';
+import { MEMORY_RECHECK_MS, machineNow, machineWait, noteMachineLoad, type Machine, type MachineTaken, type MachineWait } from './machineSlots.js';
 
 export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
 
@@ -71,13 +71,15 @@ function wakeAtNext() {
   if (next) wakeTimer = setTimeout(tick, Math.min(next - Date.now(), DAY_MS));
 }
 
-function workOf(task: Task): Performer {
+function stepTypeOf(task: Task): StepType | undefined {
   try {
     const pipeline = routeOf(task);
     const stage = task.status === 'running' ? stageAt(pipeline, task.stage_id) : stepFor(task, pipeline);
-    return (stage && stepType(stage.kind)?.performer) || PERFORMER.agent;
-  } catch { return PERFORMER.agent; }
+    return stage && stepType(stage.kind);
+  } catch { return undefined; }
 }
+const workOf = (task: Task): Performer => stepTypeOf(task)?.performer || PERFORMER.agent;
+const checksOf = (task: Task): boolean => stepTypeOf(task)?.runsChecks === true;
 const placesFor = (project: Project): Record<Performer, number> => ({ agent: project.slots, dock: ownStepSlots(), human: Infinity });
 
 function aloneAt(task: Task, running: boolean): string[] {
@@ -88,25 +90,27 @@ function aloneAt(task: Task, running: boolean): string[] {
   } catch { return []; }
 }
 
-interface Seat { project: Project; places: Record<Performer, number>; taken: Record<Performer, number>; held: Set<string> }
-interface Gate { machine: Machine; taken: Record<MachineWork, number>; waitsForMemory: number }
+interface Seat { project: Project; places: Record<Performer, number>; taken: Record<Performer, number>; checks: number; held: Set<string> }
+interface Gate { machine: Machine; taken: MachineTaken; waitsForMemory: number }
 let memoryTimer: ReturnType<typeof setTimeout> | undefined;
 
 function seatOf(project: Project): Seat {
   const taken: Record<Performer, number> = { agent: 0, dock: 0, human: 0 };
   const running = runningTasks(project.id);
-  for (const t of running.filter((one) => !waitsHere(one))) taken[workOf(t)] += 1;
-  return { project, places: placesFor(project), taken, held: new Set(running.flatMap((t) => aloneAt(t, true))) };
+  const busy = running.filter((one) => !waitsHere(one));
+  for (const t of busy) taken[workOf(t)] += 1;
+  return { project, places: placesFor(project), taken, checks: busy.filter(checksOf).length, held: new Set(running.flatMap((t) => aloneAt(t, true))) };
 }
 
 const machineLabels = () => [m().waitsForMemory, m().waitsForMachine];
 function waitForMachine(task: Task, wait: MachineWait, gate: Gate) {
-  if (wait !== 'slots') gate.waitsForMemory += 1;
-  const label = wait === 'slots' ? m().waitsForMachine : m().waitsForMemory;
+  const forPlace = wait === 'slots' || wait === 'checks';
+  if (!forPlace) gate.waitsForMemory += 1;
+  const label = forPlace ? m().waitsForMachine : m().waitsForMemory;
   if (task.activity === label) return;
   setTask(task.id, { activity: label }, false);
   const { machine } = gate;
-  say(task.id, null, wait === 'slots' ? m().waitsForMachineLine(machine.slots.agent) : wait === 'memory' ? m().waitsForMemoryLine(machine.free ?? 0, machine.floor) : m().memoryUnknown);
+  say(task.id, null, wait === 'slots' ? m().waitsForMachineLine(machine.slots.agent) : wait === 'checks' ? m().waitsForChecksLine(machine.checks) : wait === 'memory' ? m().waitsForMemoryLine(machine.free ?? 0, machine.floor) : m().memoryUnknown);
 }
 
 function roomWhy(task: Task, work: Performer, seat: Seat, gate: Gate): QueueWaitKind | null {
@@ -114,16 +118,17 @@ function roomWhy(task: Task, work: Performer, seat: Seat, gate: Gate): QueueWait
     if (machineLabels().includes(task.activity)) setTask(task.id, { activity: '' }, false);
     return 'slot';
   }
-  const wait = work === PERFORMER.human ? null : machineWait(gate.machine, gate.taken, work);
+  const wait = work === PERFORMER.human ? null : machineWait(gate.machine, gate.taken, { work, checks: checksOf(task) });
   if (!wait) return null;
   waitForMachine(task, wait, gate);
-  return wait === 'slots' ? 'machine' : 'memory';
+  return wait === 'slots' || wait === 'checks' ? 'machine' : 'memory';
 }
 const roomFor = (task: Task, work: Performer, seat: Seat, gate: Gate): boolean => roomWhy(task, work, seat, gate) === null;
 
-function seated(work: Performer, seat: Seat, gate: Gate) {
+function seated(task: Task, work: Performer, seat: Seat, gate: Gate) {
   seat.taken[work] += 1;
   if (work !== PERFORMER.human) gate.taken[work] += 1;
+  if (checksOf(task)) gate.taken.checks += 1;
 }
 
 function wakeHere(seat: Seat, gate: Gate) {
@@ -132,7 +137,7 @@ function wakeHere(seat: Seat, gate: Gate) {
     if (!roomFor(t, work, seat, gate)) continue;
     const woken = claimWaiting(t.id);
     if (!woken) continue;
-    seated(work, seat, gate);
+    seated(t, work, seat, gate);
     const stage = stageAt(routeIfAny(woken) ?? { stages: [] }, woken.stage_id);
     if (stage) addEvent(t.id, 'system', 'dock', m().wokeToCheck(stage.name));
     void runTask(woken, seat.project);
@@ -178,7 +183,7 @@ function startIfRoom(t: Task, seat: Seat, gate: Gate): QueueWaitKind | null {
   if (full) return full;
   const claimed = claimTask(t.id, m().preparingWorktree);
   if (!claimed) return null;
-  seated(work, seat, gate);
+  seated(t, work, seat, gate);
   for (const name of alone) seat.held.add(name);
   void runTask(claimed, seat.project);
   return null;
@@ -193,8 +198,8 @@ export function tick() {
   noAnswers();
   wakeAtNext();
   const seats = listProjects().map(seatOf);
-  const gate: Gate = { machine: machineNow(), taken: { agent: 0, dock: 0 }, waitsForMemory: 0 };
-  for (const seat of seats) { gate.taken.agent += seat.taken.agent; gate.taken.dock += seat.taken.dock; }
+  const gate: Gate = { machine: machineNow(), taken: { agent: 0, dock: 0, checks: 0 }, waitsForMemory: 0 };
+  for (const seat of seats) { gate.taken.agent += seat.taken.agent; gate.taken.dock += seat.taken.dock; gate.taken.checks += seat.checks; }
   for (const seat of seats) wakeHere(seat, gate);
   for (const { task, seat, after } of queued(seats)) noteWait(task, startIfRoom(task, seat, gate), after);
   noteNeeds(seats);

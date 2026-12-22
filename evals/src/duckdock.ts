@@ -22,6 +22,8 @@ export async function freePort(): Promise<number> {
   }
 }
 
+const CELL_TEST_WORKERS = '1';
+
 export async function startInstance(checkout: string, home: string): Promise<Instance> {
   if (home.startsWith(join(process.env.HOME ?? '', '.duckdock'))) throw new InfraError('refusing to use the operator data folder');
   if (!existsSync(join(checkout, 'server', 'src', 'index.ts'))) throw new InfraError(`not a DuckDock checkout: ${checkout}`);
@@ -31,7 +33,7 @@ export async function startInstance(checkout: string, home: string): Promise<Ins
   const log = openSync(logFile, 'a');
   const child = spawn('bun', ['src/index.ts'], {
     cwd: join(checkout, 'server'),
-    env: hostEnv({ DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_PORT: String(await freePort()), DUCKDOCK_NO_DIALOGS: '1' }),
+    env: hostEnv({ DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_PORT: String(await freePort()), DUCKDOCK_NO_DIALOGS: '1', DUCKDOCK_TEST_WORKERS: CELL_TEST_WORKERS }),
     stdio: ['ignore', log, log],
     detached: true,
   });

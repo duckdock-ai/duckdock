@@ -54,7 +54,7 @@ const started = Date.now();
 const files = testFiles();
 if (!dry) buildTemplate(template);
 process.on('exit', () => { rmSync(runRoot, { recursive: true, force: true }); });
-const LOCAL_SHARE = 2;
+const LOCAL_SHARE = 4;
 const asked = Number(process.env.DUCKDOCK_TEST_WORKERS);
 const workers = asked > 0 ? asked : process.env.CI ? availableParallelism() : Math.max(1, Math.floor(availableParallelism() / LOCAL_SHARE));
 process.stdout.write(`test-ci: ${files.length} file(s), each in its own process, ${workers} at a time\n`);

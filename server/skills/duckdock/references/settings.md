@@ -225,6 +225,7 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `own_step_slots` | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
 | `machine_slots` | empty | How many agents run at once on this whole machine, across every project, on top of each project's slots, 1 to 64. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8. |
 | `machine_own_steps` | empty | How many of DuckDock's own steps run at once on this whole machine, on top of `own_step_slots` of each project, 1 to 128. Empty is twice the agents at once on the machine. |
+| `machine_checks` | `1` | How many of DuckDock's check steps (the project check, a command step, a sync and a merge, which run the project's tests and builds) run at once on this whole machine, across every project, 1 to 64. One by default, so the tests of one task do not take every core while you work. The commands an agent runs inside its own step are not counted. |
 | `memory_floor_mb` | empty | Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says why in its feed. Empty is a tenth of the memory of the machine, at least 1024. |
 | `model_proxy_local` | `off` | Whether agents on this machine reach their model through DuckDock's model proxy, so the model key stays in DuckDock and never enters the agent's process: `on` or `off`. A place that is not this machine, such as a Docker container, always uses the proxy. |
 | `sandbox_sockets` | empty | Unix sockets a sandboxed agent, check or command step may connect to, one absolute path per line, such as `/var/run/docker.sock` for Docker or the path in `SSH_AUTH_SOCK` for ssh-agent. Empty lets none, so no run reaches Docker, ssh-agent, gpg-agent or another service of this machine over a socket. A socket listed here is open to every sandboxed run on this machine. On Linux the sandbox cannot tell sockets apart by path, so any line opens every socket the run can see. |
@@ -421,7 +422,9 @@ before.
 
 Agents and DuckDock's own steps queue separately. Agents take the project's `slots`. Checks, commands and
 merges take the DuckDock setting `own_step_slots` (4 by default), so a long check does not hold an agent's
-slot. A step that waits for a person takes no slot.
+slot. On top of that, only `machine_checks` check steps (the project check, commands, sync and
+merge, 1 by default) run at once on the whole machine, so tests do not take every core while you work. A step that
+waits for a person takes no slot.
 
 ### Facts from the repository
 
