@@ -1342,6 +1342,11 @@ export interface Dict {
     broken: (n: number) => string;
     failed: string;
     stale: string;
+    outcomes: { unconfirmed: string; faulty: string; failed: string };
+    lacks: { java: string; newerJava: string; checker: string };
+    notDrawn: { unconfirmed: string; faulty: string; tool: string };
+    whatToDo: string;
+    stepKeys: string;
     staleHint: string;
     size: (model: number, drawn: number) => string;
     checked: (when: string) => string;
@@ -2790,6 +2795,7 @@ export interface Dict {
     evidenceOutdated: string;
     evidenceOutdatedTip: string;
     evidenceMissingTip: string;
+    evidenceExplain: Record<string, Record<string, string>>;
     evidenceGoals: Record<string, string>;
     evidenceSaid: Record<string, Record<string, string>>;
     evidenceSources: Record<string, string>;
@@ -2863,6 +2869,7 @@ export interface Dict {
     runTitle: (n: number, when: string) => string;
     runStates: Record<string, string>;
     stepStates: Record<string, string>;
+    stepResults: Record<string, string>;
     stepIn: string;
     stepOut: string;
     stepNote: string;

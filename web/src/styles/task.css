@@ -160,7 +160,7 @@
 .report-unfound { display: flex; flex-direction: column; gap: var(--spacing-1-5); margin-top: var(--spacing-3); }
 .report-finding.is-spot { background: var(--color-background-yellow); border-radius: var(--radius-inner); outline: 2px solid var(--color-border-warning); outline-offset: 2px; }
 .decision-evidence-items { display: inline-flex; flex-wrap: wrap; gap: 0 var(--spacing-1-5); white-space: normal; }
-.decision-evidence-spot { text-decoration: underline dotted; text-underline-offset: 3px; }
+.decision-evidence-spot { display: inline-block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; text-decoration: underline dotted; text-underline-offset: 3px; }
 .decision-evidence-spot code { color: inherit; }
 .report-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .report-evidence { flex-basis: 100%; color: var(--color-text-secondary); overflow-wrap: anywhere; }
@@ -264,7 +264,7 @@
 .task-waiting-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .decision-bar .review-bar-text { gap: 0; }
 .decision-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-3); min-width: 0; }
-.decision-evidence-item { display: inline-flex; align-items: baseline; gap: var(--spacing-1); white-space: nowrap; }
+.decision-evidence-item { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-1); min-width: 0; max-width: 100%; white-space: nowrap; }
 .decision-evidence-mark { font-size: 12px; color: var(--color-text-secondary); }
 .decision-evidence-item:not(.is-passed) > * { color: var(--color-text-warning); }
 .decision-evidence-item.is-failed > * { color: var(--color-text-error); }
@@ -296,7 +296,7 @@
 .decision-sentence > .link { font: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--color-border-emphasized); }
 .decision-checks { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-3); min-width: 0; }
 .decision-checks > .decision-details[open] { flex-basis: 100%; }
-.decision-bar > .review-bar-text { flex-basis: 340px; }
+.decision-bar > .review-bar-text { flex: 1 1 340px; min-width: 0; }
 .task-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-1) var(--spacing-3); padding-block: var(--spacing-1); border-top: 1px solid var(--color-border); }
 .risk-places { display: flex; flex-direction: column; gap: var(--spacing-2); }
 .risk-place { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: var(--spacing-2); align-items: center; }
