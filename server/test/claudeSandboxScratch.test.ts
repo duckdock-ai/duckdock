@@ -2,16 +2,24 @@ import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { listingModels } from './kit/claudeModels.js';
+import { git, repository } from './kit/git.js';
 import { scratch } from './kit/temp.js';
 import type { Isolation, RunSpec } from '../src/agents/adapters/types.js';
 
 interface Held { cwd: string; until: Promise<void>; entered: () => void }
 let holding: Held | null = null;
 
+const mainCheckout = (cwd: string): string | null => {
+  try { const common = git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'); return basename(common) === '.git' ? dirname(common) : null; } catch { return null; }
+};
+function scratchLikeClaudeCode(cwd: string): void {
+  for (const place of [cwd, mainCheckout(cwd)]) if (place) mkdirSync(join(place, '.claude', '.cc-writes'), { recursive: true });
+}
+
 function sandboxedQuery({ options }: { prompt: unknown; options?: Options }) {
-  if (options?.sandbox && options.cwd) mkdirSync(join(options.cwd, '.claude', '.cc-writes'), { recursive: true });
+  if (options?.sandbox && options.cwd) scratchLikeClaudeCode(options.cwd);
   const held = holding?.cwd === options?.cwd ? holding : null;
   if (held) { holding = null; held.entered(); }
   const turn = (async function* () {
@@ -61,5 +69,14 @@ test('the scratch stays while another run in the same folder still works', async
   expect(existsSync(join(project, '.claude', '.cc-writes'))).toBe(true);
   until.resolve();
   await longer;
+  expect(existsSync(join(project, '.claude'))).toBe(false);
+});
+
+test('a run in a task\'s worktree leaves no scratch in the person\'s checkout either', async () => {
+  const project = realpathSync(repository({ 'README.md': 'shop\n' }));
+  const worktree = join(realpathSync(scratch('scratch-worktree')), 'copy');
+  git(project, 'worktree', 'add', '-q', worktree, '-b', 'task');
+  await ran(specIn(worktree, true));
+  expect(existsSync(join(worktree, '.claude'))).toBe(false);
   expect(existsSync(join(project, '.claude'))).toBe(false);
 });

@@ -301,7 +301,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
   yield { type: 'pulse', pulse: meter.pulse() };
   const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
   const opened = openedFor(spec, turns);
-  const scratchLeft = sandboxScratchOf(spec);
+  const scratchLeft = await sandboxScratchOf(spec);
   try {
     const session = query({ prompt: opened.prompt, options: { ...options, includePartialMessages: true } });
     spec.halt?.addEventListener('abort', () => { session.interrupt().catch(() => spec.abort.abort()); }, { once: true });
