@@ -281,7 +281,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
             <ProjectCommands project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} />
           </SettingGroup>
           {settingsParts('code').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}
-          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} notify={notify} /></div>
+          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} processes={state.processes ?? []} notify={notify} /></div>
           <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),

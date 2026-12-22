@@ -6,7 +6,7 @@ import { keyedSteps, type StepKey } from './stepKeys';
 import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
 import { PanZoom } from '../platform/PanZoom';
-import { BOX, FLOW, LINE_HEIGHT, layOut, SEPARATE_ARROWS, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
+import { BOX, FLOW, LABEL_PX, LINE_HEIGHT, layOut, SEPARATE_ARROWS, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
 
 const CORNER = 8;
 const BOX_RADIUS = 9;
@@ -20,6 +20,10 @@ const FRAME = 28;
 const FRAME_HEAD = 40;
 const HALF = 2;
 const TEXT_SHIFT = 4;
+const READABLE_PX = 11;
+const LEAST_ZOOM = READABLE_PX / LABEL_PX;
+const INLINE_ROOM = 64;
+const INLINE_MOST = '70vh';
 
 const between = (a: Point, b: Point, far: number): Point => {
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -101,6 +105,12 @@ function chartFrame(chart: Statechart, laid: Laid, plain: boolean) {
   return { together, pad, head, width: laid.width + pad * HALF, height: laid.height + pad + head };
 }
 
+function startOf(chart: Statechart, laid: Laid, plain: boolean): Point {
+  const { pad, head, width } = chartFrame(chart, laid, plain);
+  const start = laid.boxes.find((box) => box.kind === BOX.start);
+  return start ? { x: pad + start.x + start.width / HALF, y: head + start.y + start.height / HALF } : { x: width / HALF, y: 0 };
+}
+
 function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; laid: Laid; shown: ChartBug | null; plain: boolean; picking?: Picking }) {
   const t = useT();
   const { together, pad, head, width, height } = chartFrame(chart, laid, plain);
@@ -174,16 +184,20 @@ export function StatechartView({ chart: given, plain = false, picking }: { chart
   const [shown, setShown] = useState<ChartBug | null>(null);
   const [full, setFull] = useState(false);
   const drawn = laid ? <Canvas chart={chart} laid={laid} shown={shown} plain={plain} picking={picking} /> : null;
+  const frame = useMemo(() => (laid ? chartFrame(chart, laid, plain) : null), [chart, laid, plain]);
+  const start = useMemo(() => (laid ? startOf(chart, laid, plain) : null), [chart, laid, plain]);
   return (
     <div className="sc">
-      <div className="sc-canvas">{drawn ?? <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}</div>
+      {drawn && frame && start
+        ? <PanZoom size={frame} label={chart.title} least={LEAST_ZOOM} focus={start} wheel="pinch" height={`min(${frame.height + INLINE_ROOM}px, ${INLINE_MOST})`}>{drawn}</PanZoom>
+        : <div className="sc-canvas"><div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div></div>}
       {drawn && <span className="sc-expand"><ExpandButton full={false} onFull={setFull} /></span>}
       <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
       {laid && (
         <FullScreen isOpen={full} onClose={() => setFull(false)} label={chart.title}>
           <div className="sc full">
             <span className="sc-expand"><ExpandButton full onFull={setFull} /></span>
-            <PanZoom size={chartFrame(chart, laid, plain)} label={chart.title}>{drawn}</PanZoom>
+            {frame && start && <PanZoom size={frame} label={chart.title} least={LEAST_ZOOM} focus={start}>{drawn}</PanZoom>}
             <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
           </div>
         </FullScreen>

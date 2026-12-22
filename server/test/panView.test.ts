@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fitted, panBy, ZOOM, zoomAround } from '../../web/src/platform/panView.js';
+import { fitted, panBy, readable, ZOOM, zoomAround } from '../../web/src/platform/panView.js';
 
 test('zooming keeps the point under the pointer where it was', () => {
   const view = { x: 40, y: 10, zoom: 1 };
@@ -30,4 +30,23 @@ test('the picture opens whole and centred, never larger than its own size', () =
   expect(small.zoom).toBe(1);
   expect(small.x).toBe(400);
   expect(small.y).toBe(350);
+});
+
+test('a picture that fits at a readable size opens whole and centred', () => {
+  const small = readable({ width: 400, height: 300 }, { width: 1000, height: 800 }, 20, 1, { x: 0, y: 0 });
+  expect(small).toEqual(fitted({ width: 400, height: 300 }, { width: 1000, height: 800 }, 20));
+});
+
+test('a picture too big to read whole opens at the readable size around its start', () => {
+  const big = readable({ width: 3000, height: 2000 }, { width: 1000, height: 600 }, 20, 1, { x: 1500, y: 10 });
+  expect(big.zoom).toBe(1);
+  expect(big.x).toBe(500 - 1500);
+  expect(big.y).toBe(20);
+});
+
+test('a picture narrower than its box but too tall stays centred across', () => {
+  const tall = readable({ width: 600, height: 3000 }, { width: 1000, height: 600 }, 20, 1, { x: 300, y: 1500 });
+  expect(tall.zoom).toBe(1);
+  expect(tall.x).toBe(200);
+  expect(tall.y).toBe(300 - 1500);
 });

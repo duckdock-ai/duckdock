@@ -12,7 +12,8 @@ export interface Arrow { id: string; from: string; to: string; both: boolean; po
 export interface Laid { width: number; height: number; boxes: Box[]; arrows: Arrow[] }
 
 export const STATE_FONT = '600 13px';
-export const LABEL_FONT = '500 11px';
+export const LABEL_PX = 11;
+export const LABEL_FONT = `500 ${LABEL_PX}px`;
 export const LINE_HEIGHT = 18;
 const MAX_TEXT_WIDTH = 200;
 const STATE_PAD_X = 16;

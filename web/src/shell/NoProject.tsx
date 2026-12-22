@@ -7,7 +7,7 @@ import type { Section } from '../../../server/src/platform/screens.shared';
 
 const DUCK_SIZE = 56;
 
-export function NoProject({ state, onAddProject, onSettings, onAgents }: { state: State; onAddProject: () => void; onSettings: (section: Section) => void; onAgents: () => void }) {
+export function NoProject({ state, onAddProject, onSettings, onSettingsHome, onAgents }: { state: State; onAddProject: () => void; onSettings: (section: Section) => void; onSettingsHome: () => void; onAgents: () => void }) {
   const words = useT().firstRun;
   const connected = state.connections.some((c) => c.ok);
   return (
@@ -22,7 +22,7 @@ export function NoProject({ state, onAddProject, onSettings, onAgents }: { state
             <Button variant="primary" label={words.none.add} onClick={onAddProject} />
             {!connected && <Button variant="secondary" label={words.none.model} onClick={() => onSettings('models')} />}
             <Button variant="ghost" label={words.none.agents} onClick={onAgents} />
-            <Button variant="ghost" label={words.none.settings} onClick={() => onSettings('general')} />
+            <Button variant="ghost" label={words.none.settings} onClick={onSettingsHome} />
           </>
         )}
       />
