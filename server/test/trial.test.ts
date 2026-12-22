@@ -1,8 +1,6 @@
 import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, createTask, getPipeline, getTask, type Stage } from '../src/db.js';
@@ -11,11 +9,14 @@ import { DUCKDOCK_HOME } from '../src/platform/home.js';
 import { pipelinePin, pipelineTrial, pipelineTrials, pipelineUnpin } from '../src/flows/trialCommands.js';
 import { END, PASS, START } from '../src/shapes/pipeline.shared.js';
 import { outdatedSteps } from '../src/shapes/trial.shared.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-trial-'));
+const repo = scratch('trial');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 writeFileSync(join(repo, 'README.md'), '# trial\n');
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Trial', repo_path: repo, base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };
 const checks = JSON.stringify([{ left: '{{task.title}}', operator: 'contains', right: 'Login' }]);

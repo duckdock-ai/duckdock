@@ -1,8 +1,6 @@
 import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, createTask, decisionsOfTask, END, getProject, getTask, noteReport, pendingAccept, setTask, START, updateProject, type Stage } from '../src/db.js';
@@ -13,12 +11,14 @@ import { EVIDENCE_KIND } from '../src/shapes/evidence.shared.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { taskAcceptReady, taskReadyToAccept } from '../src/tasks/readyBatch.js';
 import { decisionHold, decisionRelease, taskAcceptUndo, taskApprove } from '../src/tasks/reviewCommands.js';
+import { scratch } from './kit/temp.js';
+import { git as gitIn } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 const READY = 5;
 const folders: string[] = [];
 seedEvidenceKinds();
-const made = createProject({ name: 'Queue', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-queue-')), base_branch: 'main', slots: 1 });
+const made = createProject({ name: 'Queue', repo_path: scratch('queue'), base_branch: 'main', slots: 1 });
 updateProject(made.id, { risk_paths: JSON.stringify([{ pattern: 'db/**', level: 'high', why: 'migrations' }]) });
 const project = getProject(made.id) ?? made;
 const person: Stage = { id: 'person', name: 'Person', agent_id: '', kind: STEP.human };
@@ -26,9 +26,9 @@ const flow = createPipeline({ name: 'Person decides', stages: [person], edges: [
 afterAll(() => { for (const folder of [project.repo_path, ...folders]) rmSync(folder, { recursive: true, force: true }); });
 
 function copyWith(file: string): string {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-queue-task-'));
+  const folder = scratch('queue-task');
   folders.push(folder);
-  const git = (...args: string[]) => spawnSync('git', args, { cwd: folder, encoding: 'utf8' });
+  const git = (...args: string[]) => gitIn(folder, ...args);
   git('init', '-q', '-b', 'main');
   writeFileSync(join(folder, 'README.md'), 'x\n');
   git('add', '-A');

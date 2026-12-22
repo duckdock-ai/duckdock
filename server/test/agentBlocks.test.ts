@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { BLOCK, emptyOutcome, runTools } from '../src/flows/runtools.js';
 import '../src/tasks/taskTools.js';
 import { createProject, createTask, getTask, taskNeeds } from '../src/db.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-blocks-'));
+const copy = scratch('blocks');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const project = createProject({ name: 'Blocks', repo_path: copy, base_branch: 'main', slots: 1 });
 const block = (args: Record<string, unknown>, ctx: ToolContext) => { const found = runTools().find((one) => one.name === 'block_task'); if (!found) throw new Error('block_task'); return found.run(args, ctx); };

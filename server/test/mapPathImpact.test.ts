@@ -1,18 +1,18 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { buildMap } from '../src/map/mapBuild.js';
 import { mapDiff, mapImpact, mapPath, mapSeen } from '../src/map/mapCommands.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator: Actor = { kind: 'operator' };
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-path-'));
+const repo = scratch('map-path');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const write = (files: Record<string, string>) => { for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); } };
-const commit = (files: Record<string, string>) => { write(files); execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm change', { cwd: repo }); return execSync('git rev-parse HEAD', { cwd: repo }).toString().trim(); };
+const commit = (files: Record<string, string>) => { write(files); commitAll(repo, 'change'); return git(repo, 'rev-parse', 'HEAD'); };
 const PADDING = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`src/other/p${i}.ts`, `export const p${i} = ${i};\n`]));
 write({
   'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src', 'test'] }),
@@ -22,8 +22,9 @@ write({
   'test/run.test.ts': "import { runFlow } from '../src/flows/run.js';\n\nexport function checkRun(): string {\n  return runFlow('x');\n}\n",
   ...PADDING,
 });
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
-const first = execSync('git rev-parse HEAD', { cwd: repo }).toString().trim();
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
+const first = git(repo, 'rev-parse', 'HEAD');
 const project = createProject({ name: 'Paths', repo_path: repo, base_branch: 'main', slots: 1 });
 await buildMap(project, false);
 
@@ -82,13 +83,14 @@ test('a diff asked for drawing lists the changed declarations once, not their fi
 });
 
 test('a diff from before the first build says it knows only files', async () => {
-  const other = mkdtempSync(join(tmpdir(), 'duckdock-map-files-only-'));
+  const other = scratch('map-files-only');
   try {
     writeFileSync(join(other, 'a.ts'), 'export const a = 1;\n');
-    execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm one', { cwd: other });
-    const before = execSync('git rev-parse HEAD', { cwd: other }).toString().trim();
+    git(other, 'init', '-q', '-b', 'main');
+    commitAll(other, 'one');
+    const before = git(other, 'rev-parse', 'HEAD');
     writeFileSync(join(other, 'b.ts'), 'export const b = 2;\n');
-    execSync('git add . && git -c user.email=t@t -c user.name=t commit -qm two', { cwd: other });
+    commitAll(other, 'two');
     const later = createProject({ name: 'Later', repo_path: other, base_branch: 'main', slots: 1 });
     await buildMap(later, false);
     const diff = await run(mapDiff, { project_id: later.id, since: before }, operator);

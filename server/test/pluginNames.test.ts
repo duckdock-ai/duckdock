@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { marketplaceAdd, standardInstall } from '../src/plugins/standard/library.js';
@@ -9,10 +8,12 @@ import { writtenSkills } from '../src/agents/adapters/pluginParts.js';
 import { codexRoles } from '../src/agents/adapters/codexTools.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { DUCKDOCK_HOME } from '../src/platform/home.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
 const made: string[] = [];
-const folder = (prefix: string) => { const one = mkdtempSync(join(tmpdir(), prefix)); made.push(one); return one; };
+const folder = (prefix: string) => { const one = scratch(prefix.replace(/-$/, '')); made.push(one); return one; };
 afterAll(() => { for (const one of made) rmSync(one, { recursive: true, force: true }); });
 function filled(root: string, files: Record<string, string>): string {
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
@@ -20,7 +21,8 @@ function filled(root: string, files: Record<string, string>): string {
 }
 function committed(files: Record<string, string>): string {
   const root = filled(folder('duckdock-names-repo-'), files);
-  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Start']]) Bun.spawnSync(['git', ...args], { cwd: root });
+  git(root, 'init', '-q', '-b', 'main');
+  commitAll(root, 'Start');
   return root;
 }
 const standardHome = join(DUCKDOCK_HOME, 'standard-plugins');

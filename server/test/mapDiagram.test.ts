@@ -1,7 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, getMemory, saveMemory, setPageData } from '../src/db.js';
 import { actorKey, run, type Actor } from '../src/platform/command.js';
@@ -9,9 +7,11 @@ import { lastUndoable, rowsOf } from '../src/db/changes.js';
 import { runMapPass } from '../src/map/mapQueue.js';
 import { mapDiagram, mapFlows } from '../src/map/mapCommands.js';
 import { parseDiagram } from '../src/knowledge/diagram.shared.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator: Actor = { kind: 'operator' };
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-diagram-'));
+const repo = scratch('map-diagram');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const write = (files: Record<string, string>) => { for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); } };
 write({
@@ -20,7 +20,8 @@ write({
   'src/flows/run.ts': "import { saveOrder } from '../db/store.js';\n\nexport function runFlow(input: string): string {\n  return saveOrder(input);\n}\n",
   'src/cli/main.ts': "import { runFlow } from '../flows/run.js';\n\nexport function main(args: string[]): string {\n  return runFlow(args.join(' '));\n}\n",
 });
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Diagram', repo_path: repo, base_branch: 'main', slots: 1 });
 await runMapPass(project.id);
 
@@ -45,7 +46,7 @@ test('an update of the map redraws the page and keeps the positions a person gav
   const drawn = await run(mapDiagram, { project_id: project.id, kind: 'area', target: '·/flows' }, operator);
   setPageData(drawn.page_id, { layout: '{"moved":true}' });
   write({ 'src/flows/more.ts': "import { saveOrder } from '../db/store.js';\n\nexport function moreFlow(input: string): string {\n  return saveOrder(input + '!');\n}\n" });
-  execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm more', { cwd: repo });
+  commitAll(repo, 'more');
   await runMapPass(project.id);
   expect(bodyOf(drawn.page_id).items.map((item) => item.title)).toContain('more.ts');
   expect(getMemory(drawn.page_id)?.layout).toBe('{"moved":true}');

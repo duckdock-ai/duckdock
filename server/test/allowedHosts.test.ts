@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
 
-const HOME = mkdtempSync(join(tmpdir(), 'duckdock-hosts-'));
+const HOME = scratch('hosts');
 const PLACED = { port: 4930, web_port: 4931, host: '0.0.0.0', allowed_hosts: 'dock.example.com' };
 
 test('the service DuckDock installs answers to the host names it was given', async () => {
