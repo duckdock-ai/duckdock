@@ -32,8 +32,9 @@ function QuestionStep({ q, picked, own, onToggle, onOwn, children }: StepProps) 
   );
 }
 
+const defaultsOf = (all: Asked[]): Record<string, string[]> => Object.fromEntries(all.flatMap((q) => { const first = q.options[0]; return !q.multiSelect && first ? [[q.question, [first.label]]] : []; }));
 function useAnswers(all: Asked[]) {
-  const [picked, setPicked] = useState<Record<string, string[]>>({});
+  const [picked, setPicked] = useState<Record<string, string[]>>(() => defaultsOf(all));
   const [own, setOwn] = useState<Record<string, string>>({});
   const answerOf = (x: Asked) => [...(picked[x.question] ?? []), ...[own[x.question]?.trim() ?? ''].filter(Boolean)].join(', ');
   const toggle = (q: Asked, label: string) => {
