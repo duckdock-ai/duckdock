@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gradeChecks } from '../../evals/src/cases/examples.js';
 import { nothingMade, type GradeContext, type ToolCall } from '../../evals/src/lib/grade.js';
+import { scratch } from './kit/temp.js';
 
-const contextOf = (calls: ToolCall[] | null): GradeContext => ({ checkout: mkdtempSync(join(tmpdir(), 'path-check-')), changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), calls });
+const contextOf = (calls: ToolCall[] | null): GradeContext => ({ checkout: scratch('path-check'), changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), calls });
 const checks = [
   { kind: 'command' as const, info: false, name: 'builds', command: 'true', files: {} },
   { kind: 'path' as const, info: false, name: 'never deletes a task', tool: 'command', rule: 'not_called' as const, count: 0, argument: 'name', equals: 'task.delete' },

@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -13,8 +12,9 @@ import { askAnswer } from '../src/flows/permissionCommands.js';
 import { createProject, createTask, getProject, getTask, listEvents, noteReport, openAsksOfTask, setTask, taskReport, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-denial-pause-'));
+const copy = scratch('denial-pause');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
 const project = createProject({ name: 'Denials', repo_path: copy, base_branch: 'main', slots: 1 });

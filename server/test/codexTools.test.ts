@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { codexTools, skillsText } from '../src/agents/adapters/codexTools.js';
 import { runPartsOf } from '../src/plugins/standard/runParts.js';
+import { scratch } from './kit/temp.js';
 
 test('MCP servers reach Codex as config overrides with secrets only in the environment', () => {
   const { args, env } = codexTools({
@@ -23,7 +23,7 @@ test('MCP servers reach Codex as config overrides with secrets only in the envir
 });
 
 test('a plugin gives its skills with their files and its MCP servers with placeholders filled', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'plugin-'));
+  const folder = scratch('plugin');
   mkdirSync(join(folder, '.claude-plugin'));
   mkdirSync(join(folder, 'skills', 'tidy'), { recursive: true });
   writeFileSync(join(folder, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'kit' }));

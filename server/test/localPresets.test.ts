@@ -1,15 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_CATALOG } from '../src/local/catalog.js';
 import { fitOf, WINDOW_FLOOR_TOKENS } from '../src/local/fit.js';
 import { readHeader } from '../src/local/gguf.js';
 import { entryFromHeader, presetKeys, renderPresets } from '../src/local/presets.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const roots: string[] = [];
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
-const scratch = () => { const root = mkdtempSync(join(tmpdir(), 'local-presets-')); roots.push(root); return root; };
+const scratch = () => { const root = scratchFolder('local-presets'); roots.push(root); return root; };
 
 const VALUE_U32 = 4;
 const VALUE_STRING = 8;

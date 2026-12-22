@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAgent, createConnection, deleteAgent, deleteConnection, getConnection, listConnections } from '../src/db.js';
 import { placeLead } from '../src/chat/leadSetup.js';
@@ -12,12 +11,13 @@ import { setupRead } from '../src/admin/setup.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { fakeModel, type FakeModel, type Reply } from './kit/model.js';
+import { scratch } from './kit/temp.js';
 
 const operator: Actor = { kind: 'operator' };
 const GOOD_KEY = 'good-key';
 const QUICK_MS = 15_000;
 
-const brokenPrograms = mkdtempSync(join(tmpdir(), 'broken-programs-'));
+const brokenPrograms = scratch('broken-programs');
 const leftoverCodex = join(brokenPrograms, 'codex');
 writeFileSync(leftoverCodex, `#!/bin/sh\necho "Error: spawn /usr/lib/node_modules/@openai/codex/vendor/codex/codex ENOENT { spawnargs: [ '$1' ] }" >&2\nexit 1\n`);
 chmodSync(leftoverCodex, 0o755);

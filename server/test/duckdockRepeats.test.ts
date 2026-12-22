@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import '../src/flows/dispatcher.js';
@@ -16,8 +15,9 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-repeats-'));
+const copy = scratch('repeats');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const project = createProject({ name: 'Repeats', repo_path: copy, base_branch: 'main', slots: 1 });
 const stage: Stage = { id: 's1', name: 'Coder', agent_id: '', kind: 'work' };

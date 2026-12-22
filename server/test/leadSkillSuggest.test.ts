@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, currentConversation, listAgents } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -13,8 +11,9 @@ import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { commandNamed, run } from '../src/platform/command.js';
 import { onAnnounced } from '../src/platform/bus.js';
 import type { Draft } from '../src/platform/draft.shared.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Game', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-suggest-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Game', repo_path: scratch('suggest'), base_branch: 'main', slots: 1 });
 const conversationId = currentConversation(project.id, signedBy()).id;
 const lead = { kind: 'lead' as const, projectId: project.id, conversationId, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = { project, turn: { text: '', images: [], asked: true }, signal: new AbortController().signal, lead, tool: plainTool };

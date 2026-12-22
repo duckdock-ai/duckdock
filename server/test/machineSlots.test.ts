@@ -1,7 +1,6 @@
 import './kit/core.js';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { END, START, createAgent, createPipeline, createProject, createTask, getTask, listEvents, listProjects, readyTasks, runningTasks, setSetting, setTask, type Stage, type Task } from '../src/db.js';
 import { tick } from '../src/flows/dispatcher.js';
@@ -14,6 +13,7 @@ import { GIB } from '../src/platform/units.js';
 import { until } from './kit/wait.js';
 import { run } from '../src/platform/command.js';
 import { configSet } from '../src/settings/config.js';
+import { scratch } from './kit/temp.js';
 
 const SETTLE_MS = 30_000;
 const PLENTY = 64 * GIB;
@@ -43,7 +43,7 @@ afterEach(async () => {
 
 const agent = createAgent({ name: 'Worker', runtime: 'claude-code' });
 function projectWith(name: string, slots: number) {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-machine-'));
+  const folder = scratch('machine');
   folders.push(folder);
   return createProject({ name, repo_path: folder, base_branch: 'main', slots });
 }

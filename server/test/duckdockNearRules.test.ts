@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { runLoop, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, Message, ModelPort, Part, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import { AGENT_RULES, nearRules, READS_ITSELF } from '../src/agents/adapters/projectRules.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-near-'));
+const repo = scratch('near');
 afterAll(() => { rmSync(repo, { recursive: true, force: true }); });
 mkdirSync(join(repo, '.git'));
 mkdirSync(join(repo, 'web', 'src'), { recursive: true });

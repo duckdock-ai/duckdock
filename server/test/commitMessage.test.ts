@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { fitMessage, stepCommitWriter } from '../src/flows/commitMessage.js';
 import { commitWork, git } from '../src/platform/git.js';
 import { run } from '../src/platform/command.js';
 import { configSet, serviceRun } from '../src/settings/config.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-commit-'));
+const repo = scratch('commit');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
 test('a written commit message is kept only when it passes the commit message check', () => {

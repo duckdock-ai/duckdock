@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, getSetting } from '../src/db.js';
 import { notifySave } from '../src/notify/notifyCommands.js';
@@ -14,8 +12,9 @@ import { commands, consentedTo, ConsentNeeded, run, type Actor } from '../src/pl
 import { settingsSet } from '../src/admin/systemCommands.js';
 import { projectCreate } from '../src/admin/projectSetup.js';
 import { commandShape, commandsPage } from '../src/chat/leadTools.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-consent-'));
+const repo = scratch('consent');
 const project = createProject({ name: 'Consent', repo_path: repo, base_branch: 'main', slots: 1 });
 const lead = (mode: 'auto' | 'ask'): Actor => ({ kind: 'lead', projectId: project.id, mode });
 const HOST = 'host';

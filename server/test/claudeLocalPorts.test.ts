@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { platform, tmpdir } from 'node:os';
+import { platform } from 'node:os';
 import { join } from 'node:path';
 import { claudeCode, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { AgentEvent, RunSpec } from '../src/agents/adapters/types.js';
 import { guard, isolationOf, localReachOf } from '../src/flows/policy.js';
 import { fakeModel, type Reply } from './kit/model.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const RUN_WITHIN_MS = 120_000;
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'claude-ports-')));
+const root = realpathSync(scratchFolder('claude-ports'));
 const work = join(root, 'work');
 const scratch = join(root, 'scratch');
 const user = join(root, 'home');

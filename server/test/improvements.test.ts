@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { addEvent, addSkillChange, createAgent, createPipeline, createProject, endRunRow, flowStore, getAgent, getPipeline, getTask, listTasks, newId, RUN_KIND, startRunRow } from '../src/db.js';
@@ -9,8 +8,9 @@ import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
 import { signalsOf } from '../src/improve/signals.js';
 import { improvementAccept, improvementEvalSeed, improvementJudge, improvementList, improvementPropose, improvementReject } from '../src/improve/improvements.js';
 import { answerOf, asked, dueForReview, SYSTEM } from '../src/improve/review.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-improve-'));
+const copy = scratch('improve');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const project = createProject({ name: 'Improve', repo_path: copy, base_branch: 'main', slots: 1 });
 const coder = createAgent({ name: 'Builder', prompt: 'Build it.' });

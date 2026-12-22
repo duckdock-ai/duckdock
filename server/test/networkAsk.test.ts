@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -16,8 +15,9 @@ import { m } from '../src/platform/i18n.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-network-ask-'));
+const copy = scratch('network-ask');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
 const project = createProject({ name: 'Research', repo_path: copy, base_branch: 'main', slots: 1 });

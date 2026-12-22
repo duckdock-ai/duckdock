@@ -1,15 +1,14 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, saveMemory, setSetting } from '../src/db.js';
 import { knowledgeNear } from '../src/knowledge/nearFiles.js';
 import { knowledgeOnce } from '../src/agents/adapters/projectRules.js';
+import { scratch } from './kit/temp.js';
 
 setSetting('service_terms_model', '');
 
 const OVERVIEW_PATHS = 14;
-const root = mkdtempSync(join(tmpdir(), 'duckdock-near-'));
+const root = scratch('near');
 const project = createProject({ name: 'Near files', repo_path: root, base_branch: 'main', slots: 1 });
 const gotcha = saveMemory({ project_id: project.id, kind: 'gotcha', title: 'Fees are rounded once', body: 'Round the fee only in `src/billing/fees.ts:12`; rounding twice lost a cent per order.', author: 'operator', origin: 'person' });
 const folderNote = saveMemory({ project_id: project.id, kind: 'note', title: 'Exports are slow', body: 'Everything under `src/exports/` streams rows; do not load a whole table.', author: 'worker', origin: 'agent' });
