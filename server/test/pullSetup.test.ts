@@ -1,26 +1,27 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, createServiceConnection, deleteServiceConnection, listServiceConnections, setServiceConnection } from '../src/db.js';
 import { pullSetup } from '../src/hosting/pullCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { seal } from '../src/agents/connections.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
+import { runProgram } from './kit/process.js';
 
 const operator: Actor = { kind: 'operator' };
 const member: Actor = { kind: 'operator', person: { id: 'p1', name: 'Anna', manage: false, effects: ['read', 'write'] } };
-const place = mkdtempSync(join(tmpdir(), 'duckdock-pull-setup-'));
+const place = scratch('pull-setup');
 const tools = join(place, 'bin');
 const path = process.env.PATH;
-const git = (folder: string, ...args: string[]) => { const ran = Bun.spawnSync(['git', '-C', folder, ...args]); if (ran.exitCode !== 0) throw new Error(ran.stderr.toString()); };
 function repository(name: string, remotes: Record<string, string>) {
   const folder = join(place, name);
-  Bun.spawnSync(['git', 'init', '-q', folder]);
+  runProgram(['git', 'init', '-q', folder]);
   for (const [remote, url] of Object.entries(remotes)) git(folder, 'remote', 'add', remote, url);
   return createProject({ name, repo_path: folder, base_branch: 'main', slots: 1 }).id;
 }
 function fakeGh(login: string) {
-  Bun.spawnSync(['mkdir', '-p', tools]);
+  mkdirSync(tools, { recursive: true });
   const file = join(tools, 'gh');
   writeFileSync(file, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "gh version 2.0.0"; exit 0; fi\nif [ "$1" = "api" ]; then ${login ? `echo ${login}; exit 0` : 'exit 1'}; fi\nexit 1\n`);
   chmodSync(file, 0o755);

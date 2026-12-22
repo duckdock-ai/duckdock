@@ -50,10 +50,18 @@ export async function ignoredOf(root: string, paths: string[]): Promise<Set<stri
   return new Set(said.split('\n').filter(Boolean));
 }
 
+const firstName = (inner: string): string => inner.split('/', 1)[0] ?? inner;
+async function carriedIn(root: string, path: string): Promise<Set<string> | null> {
+  const prefix = path ? `${path.replace(/\/+$/, '')}/` : '';
+  const said = await git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', prefix || '.').catch(() => null);
+  if (said === null) return null;
+  return new Set(said.split('\0').filter((file) => file.startsWith(prefix) && file.length > prefix.length).map((file) => firstName(file.slice(prefix.length))));
+}
+
 export const projectFiles = define({
   name: 'project.files',
   effect: 'read',
-  description: 'List one folder of a project (or of a task\'s working copy): the folders and files directly in it, without what git ignores. path is relative to the project folder; empty for its top.',
+  description: 'List one folder of a project (or of a task\'s working copy): the folders and files directly in it that git tracks or would track: nothing git ignores and no folder that holds none of them. path is relative to the project folder; empty for its top.',
   input: z.object({ ...place, path: z.string().default('') }),
   run: async ({ project_id, task_id, path }): Promise<Folder> => {
     const root = rootOf(project_id, task_id);
@@ -61,8 +69,8 @@ export const projectFiles = define({
     if (!statSync(folder).isDirectory()) throw new CommandError('invalid', m().fileNotFolder(path));
     const names = readdirSync(folder, { withFileTypes: true }).filter((e) => !isGitFolderName(e.name) && (e.isDirectory() || e.isFile()));
     const listed = names.slice(0, MAX_ENTRIES).map((e) => ({ name: e.name, path: path ? `${path.replace(/\/+$/, '')}/${e.name}` : e.name, dir: e.isDirectory() }));
-    const ignored = await ignoredOf(root, listed.map((e) => e.path));
-    const entries = listed.filter((e) => !ignored.has(e.path)).map((e) => ({ ...e, size: e.dir ? 0 : statSync(join(folder, e.name)).size }));
+    const carried = await carriedIn(root, path);
+    const entries = listed.filter((e) => !carried || carried.has(e.name)).map((e) => ({ ...e, size: e.dir ? 0 : statSync(join(folder, e.name)).size }));
     entries.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
     return { path, entries, cut: names.length > MAX_ENTRIES };
   },

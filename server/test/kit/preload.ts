@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeEach } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { removedAtExit } from './cleanup.js';
-import { endDescendants, endStarted, markTest } from './process.js';
+import { REMOVE_ALSO_FILE } from './cleanup.js';
+import { endDescendants, endStarted, keepOwn, markTest } from './process.js';
 import { FILE_ROOT_PREFIX, RUN_ROOT_ENV, TEMPLATE_ENV } from './run.js';
 
 const OWNER_ONLY = 0o700;
@@ -14,8 +14,10 @@ mkdirSync(home, { mode: OWNER_ONLY });
 mkdirSync(temp);
 process.env.DUCKDOCK_HOME = home;
 process.env.TMPDIR = temp;
-const REMOVE_AFTER_EXIT = 'pid="$0"; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; rm -rf "$@"';
-const removeRootAfterExit = () => { Bun.spawn(['sh', '-c', REMOVE_AFTER_EXIT, String(process.pid), root, ...removedAtExit()], { stdio: ['ignore', 'ignore', 'ignore'] }).unref(); };
+const REMOVE_AFTER_EXIT = 'pid="$0"; root="$1"; while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done; if [ -f "$root/$2" ]; then while IFS= read -r one; do rm -rf "$one"; done < "$root/$2"; fi; rm -rf "$root"';
+const remover = Bun.spawn(['sh', '-c', REMOVE_AFTER_EXIT, String(process.pid), root, REMOVE_ALSO_FILE], { stdio: ['ignore', 'ignore', 'ignore'] });
+remover.unref();
+keepOwn(remover.pid);
 
 const { DATABASE_FILE } = await import('../../src/db/connection.js');
 const template = process.env[TEMPLATE_ENV];
@@ -33,7 +35,6 @@ afterEach(() => {
 afterAll(async () => {
   const started = endStarted(false);
   const left = await endDescendants();
-  removeRootAfterExit();
   const named = [...started, ...left.map((one) => `${one.pid} ${one.command}`)];
   if (named.length) throw new Error(`the test file left processes running: ${named.join('; ')}`);
 });

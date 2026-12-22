@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { endRunRow, newId, NOTHING_SPENT, RUN_KIND, startRunRow, type Connection } from '../db.js';
-import { pricedOf } from './prices.js';
+import { pricedOf, servedHere } from './prices.js';
 import type { Billed } from '../shapes/tokens.shared.js';
 
 export const CHECK_AGENT = 'Connection check';
 export interface Checked { spent: Billed; model: string }
 
-export async function checkRun(c: Pick<Connection, 'id'>, runtime: string, model: string, probe: () => Promise<Checked>): Promise<void> {
+export async function checkRun(c: Pick<Connection, 'id' | 'provider' | 'base_url' | 'runs_here'>, runtime: string, model: string, probe: () => Promise<Checked>): Promise<void> {
   const id = newId();
   startRunRow({ id, kind: RUN_KIND.check, projectId: '', agent: CHECK_AGENT, runtime, model, connectionId: c.id });
   let done: Checked = { spent: NOTHING_SPENT, model };
@@ -17,7 +17,7 @@ export async function checkRun(c: Pick<Connection, 'id'>, runtime: string, model
     ok = true;
   } finally {
     const ran = done.model || model;
-    endRunRow(id, ok ? 'ok' : 'error', pricedOf(ran, done.spent), ran);
+    endRunRow(id, ok ? 'ok' : 'error', pricedOf(ran, done.spent, servedHere(c)), ran);
   }
 }
 

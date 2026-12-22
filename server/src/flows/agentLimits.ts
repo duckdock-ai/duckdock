@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { effortOf } from '../platform/effort.shared.js';
 import { INTERNET_OFF } from '../agents/internet.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
@@ -201,7 +202,7 @@ function denialCount() {
 const malformedCall = z.object({ tool: z.string(), raw: z.string() });
 function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, told: (tool: string, v: GuardVerdict) => GuardVerdict): GuardVerdict {
   const call = malformedCall.parse(input);
-  const repeat = repeats.check(call.tool, { malformed: call.raw });
+  const repeat = repeats.check(call.tool, { malformed: call.raw }, '');
   if (repeat.stop) return told(call.tool, repeat.stop);
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
@@ -215,7 +216,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const { task, state: { runId }, worktree } = run;
   const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [], ...(isolation?.shut ? { shut: isolation.shut } : {}), localPorts: runPorts(run, port) };
   const agent = run.at.stage.name;
-  const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
+  const repeats = repeatsOf(run);
   const subagents = subagentGuard(run);
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
@@ -233,10 +234,9 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
     if (run.outcome.pausedFor.length) return { allow: false, reason: m().denialsPaused };
     const parked = counted ? spentOut(run) : '';
     if (parked) return told(tool, { allow: false, reason: parked, end: parked });
-    const repeat = counted ? repeats.check(tool, toolInput) : {};
-    const verdict = repeat.stop ? told(tool, repeat.stop) : await judged(tool, toolInput, counted);
+    const verdict = await judged(tool, toolInput, counted);
     if (!counted || run.outcome.asks.length) return verdict;
-    if (verdict.allow) { denials.allowed(); return repeat.note ? { ...verdict, note: repeat.note } : verdict; }
+    if (verdict.allow) { denials.allowed(); return verdict; }
     const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
     if (!paused) return verdict;
     if (nobodyToAsk(run)) { const ended = m().unattendedRefused(paused.join('\n')); return { allow: false, reason: ended, end: ended }; }
@@ -257,9 +257,26 @@ export function spentOut(run: AgentRun): string {
   return spent;
 }
 
+const runRepeats = new WeakMap<AgentRun, RepeatGuard>();
+function repeatsOf(run: AgentRun): RepeatGuard {
+  const known = runRepeats.get(run);
+  if (known) return known;
+  const made = repeatGuard((tool, times) => addEvent(run.task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId: run.state.runId, detail: JSON.stringify({ tool, agent: run.at.stage.name, repeat: times }) }));
+  runRepeats.set(run, made);
+  return made;
+}
+const joined = (verdicts: AfterVerdict[]): AfterVerdict => {
+  const note = verdicts.map((one) => one.note ?? '').filter(Boolean).join('\n\n');
+  const end = verdicts.find((one) => one.end)?.end;
+  return { ...(note ? { note } : {}), ...(end ? { end } : {}) };
+};
 export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {
   const failures = failureStreak((tool, times) => addEvent(run.task.id, 'guardrail', 'dock', m().failuresNote(tool, times), { runId: run.state.runId, detail: JSON.stringify({ tool, agent: run.at.stage.name, failures: times }) }));
-  return (outcome) => failures.check(outcome);
+  const repeats = repeatsOf(run);
+  return (outcome) => {
+    const repeat = repeats.check(outcome.tool, outcome.input, outcome.output);
+    return joined([failures.check(outcome), { ...(repeat.note ? { note: repeat.note } : {}), ...(repeat.stop?.end ? { end: repeat.stop.end } : {}) }]);
+  };
 }
 
 export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(port ? [port] : []), ...runningPorts(run.task.id)()];
@@ -287,9 +304,9 @@ type RepeatGuard = ReturnType<typeof repeatGuard>;
 function repeatGuard(note: (tool: string, times: number) => void) {
   const seen = new Map<string, number>();
   return {
-    check(tool: string, input: Record<string, unknown>): Repeat {
+    check(tool: string, input: Record<string, unknown>, result: string): Repeat {
       if (CHANGES_STATE.has(tool)) { seen.clear(); return {}; }
-      const key = `${tool} ${JSON.stringify(input)}`;
+      const key = `${tool} ${JSON.stringify(input)} ${createHash('sha256').update(result).digest('hex')}`;
       const times = (seen.get(key) ?? 0) + 1;
       seen.set(key, times);
       if (times >= REPEAT_LIMIT) return { stop: { allow: false, reason: m().denyRepeat(times), end: m().repeatEnded(tool, times) } };

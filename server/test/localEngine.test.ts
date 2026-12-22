@@ -1,15 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { arMembers, findFile, unpackArchive, unpackDeb, UnpackFailed } from '../src/local/archive.js';
 import { chooseBackends, childEnv, cudaSkip, ENGINE_LOCK, engineSources, EngineFailed, olderThan } from '../src/local/engine.js';
 import { computeCaps, driverCuda } from '../src/platform/machine.js';
+import { scratch as scratchFolder } from './kit/temp.js';
+import { runProgram } from './kit/process.js';
 
 const roots: string[] = [];
-const scratch = () => { const root = mkdtempSync(join(tmpdir(), 'local-engine-')); roots.push(root); return root; };
+const scratch = () => { const root = scratchFolder('local-engine'); roots.push(root); return root; };
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
 
 const LINUX = 'linux-x64';
@@ -74,7 +74,7 @@ test('an archive with a link that points outside it is refused', async () => {
   writeFileSync(join(source, 'bin', 'llama-server'), 'binary');
   symlinkSync('../../../etc/passwd', join(source, 'bin', 'escape'));
   const archive = join(root, 'engine.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', source, '.']);
+  runProgram(['tar', '-czf', archive, '-C', source, '.']);
   const failed = await unpackArchive(archive, join(root, 'into')).catch((error: unknown) => error);
   expect(failed).toBeInstanceOf(UnpackFailed);
 });
@@ -86,7 +86,7 @@ test('an archive is unpacked and its server found in a nested folder', async () 
   writeFileSync(join(source, 'build', 'bin', 'llama-server'), 'binary');
   symlinkSync('llama-server', join(source, 'build', 'bin', 'alias'));
   const archive = join(root, 'engine.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', source, '.']);
+  runProgram(['tar', '-czf', archive, '-C', source, '.']);
   await unpackArchive(archive, join(root, 'into'));
   expect(await findFile(join(root, 'into'), 'llama-server')).toBe(join(root, 'into', 'build', 'bin', 'llama-server'));
 });
@@ -105,7 +105,7 @@ test('the OpenMP library comes out of its Debian package', async () => {
   mkdirSync(tree, { recursive: true });
   writeFileSync(join(tree, 'libgomp.so.1'), 'library');
   const tarball = join(root, 'data.tar');
-  execFileSync('tar', ['-cf', tarball, '-C', join(root, 'tree'), '.']);
+  runProgram(['tar', '-cf', tarball, '-C', join(root, 'tree'), '.']);
   const parts = [new TextEncoder().encode('!<arch>\n'), arEntry('debian-binary', new TextEncoder().encode('2.0\n')), arEntry('data.tar.gz', gzipSync(await Bun.file(tarball).bytes()))];
   const deb = join(root, 'libgomp.deb');
   await Bun.write(deb, Buffer.concat(parts));

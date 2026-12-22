@@ -34,6 +34,8 @@ test('killing a tree ends the child and what it started', async () => {
   expect(alive(grandchild)).toBe(true);
   expect(killTree(parent.pid)).toBe(true);
   expect(await goneWithin(grandchild, GONE_WITHIN_MS)).toBe(true);
+  await parent.exited;
+  expect(parent.signalCode).toBe('SIGKILL');
 });
 
 test('a process started by DuckDock is known by its start time and ended with its group', async () => {
@@ -44,4 +46,6 @@ test('a process started by DuckDock is known by its start time and ended with it
   expect(groupAlive(pid)).toBe(true);
   expect(endGroup(pid)).toBe(true);
   expect(await goneWithin(pid, GONE_WITHIN_MS)).toBe(true);
+  await child.exited;
+  expect(child.signalCode).toBe('SIGTERM');
 });

@@ -146,7 +146,7 @@ export function leadProbe(project: Project, place: LeadPlace): RunSpec {
 interface Charged { kind: RunKind; agent: string; person?: string | undefined }
 function spendOf(project: Project, place: LeadPlace, { kind, agent, person }: Charged) {
   const id = newId();
-  const spent = runSpend(place.model);
+  const spent = runSpend(place.model, place.connection);
   startRunRow({ id, kind, projectId: project.id, agent, runtime: place.runtime.id, model: place.model, connectionId: place.connection.id, person });
   return {
     ranOn(model: string) { spent.ranOn(model); },

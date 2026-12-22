@@ -1,13 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { platform, tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { platform } from 'node:os';
 import { join, sep } from 'node:path';
 import { bwrapArgs, bwrapReady } from '../src/agents/adapters/duckdock/linuxSandbox.js';
 import { confined } from '../src/agents/adapters/duckdock/sandbox.js';
 import { isolationOf } from '../src/flows/policy.js';
+import { runProgram } from './kit/process.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-parents-')));
+const base = realpathSync(scratchFolder('parents'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
 const duckdock = join(base, 'duckdock');
@@ -48,7 +49,7 @@ describe.each(PLACES)('a working folder inside the hidden place %s', (hiddenPare
   test.if(platform() === 'darwin' || (platform() === 'linux' && bwrapReady()))('the sandboxed shell writes and makes folders in it, and still cannot read beside it', () => {
     const shell = (command: string) => {
       const how = confined(command, isolation, 'local');
-      return spawnSync(how.file, how.args, { cwd: work, encoding: 'utf8' });
+      return runProgram([how.file, ...how.args], { cwd: work });
     };
     expect(shell(`mkdir -p ${join(work, 'deep', 'er')} && touch ${join(work, 'deep', 'er', 'made.txt')}`).status).toBe(0);
     expect(shell(`cat ${join(sibling, 'id')}`).status).not.toBe(0);

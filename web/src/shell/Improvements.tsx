@@ -195,7 +195,7 @@ export function Improvements({ proposals, projectId, state, onOpen, notify }: Pr
     <section className="mine-part improve" aria-label={t.improve.title}>
       <header>
         <Text weight="semibold">{t.improve.title}</Text>
-        <Text color="secondary" hasTabularNumbers>{open.length}</Text>
+        {open.length > 0 && <Text color="secondary" hasTabularNumbers>{open.length}</Text>}
         <span className="spacer" />
         <Button size="sm" variant="ghost" isDisabled={reviewing} label={reviewing ? t.improve.reviewing : t.improve.reviewNow} onClick={review} />
       </header>

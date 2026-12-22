@@ -6,7 +6,7 @@ import { SERVICE_ANSWER_TOKENS } from './sdkApi.js';
 import { connectionEnv, limitedUntil, modelFor, runtimeRuns } from './connections.js';
 import { listModels } from './models.js';
 import { pulseSpent } from './runSpend.js';
-import { catalogPrice, pricedOf, type Priced } from './prices.js';
+import { catalogPrice, pricedOf, servedHere, type Priced } from './prices.js';
 import type { Pulse } from './pulse.shared.js';
 import { endRunRow, getConnection, listConnections, newId, NOTHING_SPENT, startRunRow, type Connection, type RunKind } from '../db.js';
 import { m } from '../platform/i18n.js';
@@ -40,7 +40,7 @@ export async function placeService({ connectionId, model }: Pick<Asked, 'connect
 
 const ONE_TURN = 1;
 export interface PricedAnswer { text: string; spent: Priced; model: string }
-const pricedAnswer = (answer: Answered, model: string): PricedAnswer => ({ text: answer.text, spent: pricedOf(model, answer.spent), model });
+const pricedAnswer = (answer: Answered, model: string, connection: Connection): PricedAnswer => ({ text: answer.text, spent: pricedOf(model, answer.spent, servedHere(connection)), model });
 
 async function throughRuntime(runtime: AgentRuntime, connection: Connection, { system, prompt, model, images }: Asked): Promise<PricedAnswer> {
   let text = '';
@@ -59,7 +59,7 @@ async function throughRuntime(runtime: AgentRuntime, connection: Connection, { s
     else if (ev.type === 'finished' && !ev.ok) throw new Error(ev.error ?? m().sessionNoResult);
   }
   if (!text.trim()) throw new Error(m().answerEmpty);
-  return pricedAnswer({ text: text.trim(), spent: pulseSpent(pulse) }, answeredBy);
+  return pricedAnswer({ text: text.trim(), spent: pulseSpent(pulse) }, answeredBy, connection);
 }
 
 async function askPlaced({ connection, runtime, model }: ServicePlace, asked: Asked): Promise<PricedAnswer> {
@@ -67,7 +67,7 @@ async function askPlaced({ connection, runtime, model }: ServicePlace, asked: As
   if (api && runtime === DUCKDOCK_RUNTIME) {
     const answer = await api.ask(connection, asked, model);
     if (!answer.text) throw new Error(m().answerEmpty);
-    return pricedAnswer(answer, model);
+    return pricedAnswer(answer, model, connection);
   }
   const own = runtimes[runtime];
   if (!own) throw new Error(m().unknownRuntime(runtime));

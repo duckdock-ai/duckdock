@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { runSpend } from '../src/agents/runSpend.js';
@@ -15,9 +14,10 @@ import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import { isPrivateAddress } from '../src/platform/net.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { createProject, createTask, getProject, openAsksOfTask, templateRulesOf, unaskedAsks, updateProject, type Stage, type Task } from '../src/db.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-auto-network-'));
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-auto-network-scratch-'));
+const copy = scratchFolder('auto-network');
+const scratch = scratchFolder('auto-network-scratch');
 afterAll(() => { rmSync(copy, { recursive: true, force: true }); rmSync(scratch, { recursive: true, force: true }); });
 const project = createProject({ name: 'Auto network', repo_path: copy, base_branch: 'main', slots: 1 });
 updateProject(project.id, { isolation: 'on' });

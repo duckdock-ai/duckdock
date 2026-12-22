@@ -85,9 +85,9 @@ test('a command that keeps failing with different arguments gets a note and then
 
 test('a success of the failing tool starts its count again', () => {
   const after = afterOf(runOf('Recovers'));
-  for (let i = 1; i < REPEAT_LIMIT; i += 1) after({ tool: 'Bash', input: {}, ok: false, ms: 1 });
-  expect(after({ tool: 'Bash', input: {}, ok: true, ms: 1 })).toEqual({});
-  expect(after({ tool: 'Bash', input: {}, ok: false, ms: 1 })).toEqual({});
+  for (let i = 1; i < REPEAT_LIMIT; i += 1) after({ tool: 'Bash', input: { command: `try ${i}` }, ok: false, ms: 1, output: 'failed' });
+  expect(after({ tool: 'Bash', input: { command: 'fixed' }, ok: true, ms: 1, output: 'ok' })).toEqual({});
+  expect(after({ tool: 'Bash', input: { command: 'again' }, ok: false, ms: 1, output: 'failed' })).toEqual({});
 });
 
 test('in Claude Code a guard or post-call verdict that ends the run stops the session with its reason', async () => {

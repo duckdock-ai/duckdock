@@ -9,11 +9,11 @@ import { machineSettings } from '../settings/config.js';
 export const AGENT_MEMORY_BYTES = GIB;
 export const MACHINE_SLOTS_MIN = 2;
 export const MACHINE_SLOTS_MAX = 8;
-export const MEMORY_FLOOR_MIN_MB = 1024;
+export const MACHINE_RESERVE_BYTES = GIB;
+export const DEFAULT_MEMORY_FLOOR = AGENT_MEMORY_BYTES + MACHINE_RESERVE_BYTES;
 export const MEMORY_SAMPLE_MS = 5_000;
 export const MEMORY_RECHECK_MS = 30_000;
 const OWN_STEPS_PER_AGENT = 2;
-const FLOOR_SHARE_OF_TOTAL = 0.1;
 const UNKNOWN_MEMORY_PLACES = 1;
 
 export type MachineWork = 'agent' | 'dock';
@@ -55,7 +55,7 @@ export function machineNow(): Machine {
   const chosen = machineSettings();
   const total = totalmem();
   const agents = chosen.slots ?? slotsByMemory(total);
-  const floor = chosen.floorMb === null ? Math.max(MEMORY_FLOOR_MIN_MB * MIB, total * FLOOR_SHARE_OF_TOTAL) : chosen.floorMb * MIB;
+  const floor = chosen.floorMb === null ? DEFAULT_MEMORY_FLOOR : chosen.floorMb * MIB;
   return { slots: { agent: agents, dock: chosen.ownSteps ?? agents * OWN_STEPS_PER_AGENT }, checks: chosen.checks, free: freeMemory(), floor };
 }
 

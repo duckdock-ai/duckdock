@@ -51,6 +51,7 @@ export const connections = sqliteTable('connections', {
     budget_since: integer(),
     admin_secret: text().notNull().default(''),
     properties: text().notNull().default('{}'),
+    runs_here: integer().notNull().default(0),
 });
 
 export const toolServers = sqliteTable('tool_servers', {

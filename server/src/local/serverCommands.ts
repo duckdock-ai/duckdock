@@ -46,7 +46,7 @@ async function engineHere(): Promise<Engine> {
 async function savedConnection(): Promise<string> { return (await readFile(connectionFile(), 'utf8').catch(noConnection)).trim(); }
 
 async function connect(baseUrl: string, models: string[], actor: Actor): Promise<string> {
-  const form = { auth: 'endpoint' as const, base_url: baseUrl, models: models.join(', '), secret: await serverKey(), provider: CUSTOM_PROVIDER };
+  const form = { auth: 'endpoint' as const, base_url: baseUrl, models: models.join(', '), secret: await serverKey(), provider: CUSTOM_PROVIDER, runs_here: true };
   const kept = await savedConnection();
   if (kept && getConnection(kept)) { await run(connectionUpdate, { id: kept, ...form }, actor); return kept; }
   const made = await run(connectionCreate, { name: CONNECTION_NAME, runtime: DUCKDOCK_RUNTIME, ...form }, actor);

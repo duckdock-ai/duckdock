@@ -1,23 +1,22 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startersOf } from '../src/projects/repository.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 const made: string[] = [];
-const run = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 function repo(files: Record<string, string>, subject = ''): string {
-  const dir = mkdtempSync(join(tmpdir(), 'duckdock-starters-'));
+  const dir = scratch('starters');
   made.push(dir);
-  run(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'init', '-q', '-b', 'main');
   for (const [path, body] of Object.entries(files)) {
     mkdirSync(join(dir, path, '..'), { recursive: true });
     writeFileSync(join(dir, path), body);
   }
   if (subject) {
-    run(dir, 'add', '-A');
-    run(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', subject);
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', subject);
   }
   return dir;
 }
