@@ -9,7 +9,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { ownForm, refOf, shownDraftKeys, SAVE_FIELD, type Draft, type DraftEnd, type DraftItem, type DraftPlace, type DraftShown, type TextChange } from '../../../server/src/platform/draft.shared';
 import { diffLines } from './diffLines';
 import { isMarked, pointAt, pointClear, pointMark } from './AgentPointer';
-import { DRAFT_PACES, FASTER, fieldPlay, paceFrom, type DraftPace } from './pace';
+import { DRAFT_PACES, FASTER, fieldPlay, fieldsPlayed, paceFrom, type DraftPace } from './pace';
 import { api } from './api';
 import { draftWalk } from './draftWalk';
 import { useT, type Dict } from './i18n';
@@ -223,7 +223,7 @@ export function useDraftFill(fill: Fill | null, apply: (key: string, value: unkn
     const markOf = at.mark ?? ((key: string) => key);
     const doors = at.doors;
     const doorOf = doors?.of ?? (() => undefined);
-    const unseen = animated ? keys.filter((key) => !reachable(key, markOf, doorOf(key))) : keys;
+    const unseen = animated && fieldsPlayed(draftPace()) ? keys.filter((key) => !reachable(key, markOf, doorOf(key))) : keys;
     if (unseen.length) reveal(at.fill, unseen);
     if (!animated) return;
     const words = now.current.t;
@@ -277,12 +277,14 @@ export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (
     <div className="draft-note" role="status">
       <span className="agent-dot" />
       <Text type="supporting">{draft.done ? t.drafts.replayed(t.chat.agent) : t.drafts.note(t.chat.agent)}</Text>
-      {moving && <Button variant="ghost" size="sm" label={t.drafts.faster} onClick={playFaster} />}
-      {moving && !draft.done && <Button variant="ghost" size="sm" label={t.drafts.showAll} onClick={showAllNow} />}
-      {draft.done
-        ? <Button variant="ghost" size="sm" label={t.drafts.skip} onClick={() => skipReplay(draft)} />
-        : <Button variant="ghost" size="sm" label={t.drafts.discard} onClick={() => { discardDraft(draft).catch((e: Error) => notify(e.message)); }} />}
-      {children}
+      <span className="draft-note-acts">
+        {moving && <Button variant="ghost" size="sm" label={t.drafts.faster} onClick={playFaster} />}
+        {moving && !draft.done && <Button variant="ghost" size="sm" label={t.drafts.showAll} onClick={showAllNow} />}
+        {draft.done
+          ? <Button variant="ghost" size="sm" label={t.drafts.skip} onClick={() => skipReplay(draft)} />
+          : <Button variant="ghost" size="sm" label={t.drafts.discard} onClick={() => { discardDraft(draft).catch((e: Error) => notify(e.message)); }} />}
+        {children}
+      </span>
     </div>
   );
 }
