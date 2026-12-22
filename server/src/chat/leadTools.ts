@@ -141,8 +141,8 @@ function pluginTools(desk: Desk) {
 
 const modeOf = (conversation: Pick<Conversation, 'mode'>): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'read';
 const MODE_LINES: Record<LeadMode, string> = {
-  read: `Mode: Discuss. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. For a change that is your own idea, call its tool without ${PERSON_ASKED}: DuckDock does not make it and puts it on a proposal card the person runs once with Do it.`,
-  ask: `Mode: Plan. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. Every change that is your own idea you propose with draft (a task of your own idea as the command task.create); nothing of it is saved until the person saves it.`,
+  read: `Mode: Discuss. You talk the work through and propose: call the tool of a change without ${PERSON_ASKED}, and DuckDock does not make it but puts it on a proposal card the person runs once with Do it. Only when their message tells you to make it now (fix it, add this, create a task for it, start it) give their words in ${PERSON_ASKED}, and it is made. Describing what they want, choosing among options, agreeing with an idea or asking a question is not such words.`,
+  ask: `Mode: Plan. You draft: every change, the epic and the tasks of a plan included, goes to the person with draft (a task as the command task.create), and nothing of it is saved until they save it. Asking for a plan is asking for its draft. Only when their message tells you to make a change now (fix it, create a task for it, start it) give their words in ${PERSON_ASKED}, and it is made.`,
   auto: 'Mode: Do. You act on your own and still ask before what removes something or belongs to the person.',
 };
 export const modeLine = (conversation: Pick<Conversation, 'mode'>): string => MODE_LINES[modeOf(conversation)];
@@ -191,7 +191,7 @@ export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(na
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];
 export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
 const MIN_ASKED_CHARS = 2;
-const personAskedField = z.string().optional().describe('The words of the person\'s message that ask for this change, copied exactly (for example: create a task for this, start it). An epic and the tasks of a plan you make for what the person asked carry the words of that request. Leave it out when the change is your own idea.');
+const personAskedField = z.string().optional().describe('The words of the person\'s message that tell you to make this change now, copied exactly (for example: fix it, create a task for this, start it). Describing what they want, choosing among options, agreeing with an idea, asking a question or asking for a plan is not such words. Leave it out then, and when the change is your own idea.');
 const plainWords = (said: string) => said.normalize('NFKC').toLowerCase().replace(/[\s"'«»“”.,!?;:]+/g, ' ').trim();
 export const saidInMessage = (words: string, message: string): boolean => { const plain = plainWords(words); return plain.length >= MIN_ASKED_CHARS && plainWords(message).includes(plain); };
 const notSaid = (words: string, said: Said): Said => ({ content: [{ type: 'text', text: m().personAskedNotSaid(words) }, ...said.content] });

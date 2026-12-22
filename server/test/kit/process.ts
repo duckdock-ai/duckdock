@@ -113,6 +113,8 @@ export function fakePrograms(programs: Record<string, string>): Programs {
 }
 
 export const FAKE_ENGINE = join(import.meta.dir, 'fakeEngine.ts');
+export const LISTENER = join(import.meta.dir, 'listener.ts');
+export const listenerCommand = (port: string): string => `"${process.execPath}" "${LISTENER}" ${port}`;
 export const fakeEngineProgram = (mode: string, pids: string): string => `#!/bin/sh\nexec "${process.execPath}" "${FAKE_ENGINE}" ${mode} "${pids}" "$@"\n`;
 
 const SERVER = join(import.meta.dir, '..', '..');

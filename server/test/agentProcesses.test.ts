@@ -100,7 +100,7 @@ test('the first process of a run gets the port of the run, the one its browser m
   const ownPort = await freePort();
   const ctx = ctxOf({ launch, ownPort });
   const { id, text } = await started(ctx, 'echo "port=$PORT"');
-  expect(JSON.parse(text).port).toBe(ownPort);
+  expect(JSON.parse(text).offered_port).toBe(ownPort);
   expect(await printed(ctx, id ?? '')).toContain(`port=${ownPort}`);
 }, SANDBOX_TEST_MS);
 

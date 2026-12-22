@@ -460,7 +460,7 @@ the test file.
 | A model | `scriptedModel`, `fakeModel` (`server/test/kit/model.ts`); `repeat` on the last turn, `everyTurnUsed` |
 | A fake outside service | `fakeServer`, `answerLate` for one that answers slowly (`server/test/kit/server.ts`) |
 | A git repository | `repository`, `git`, `commitAll` (`server/test/kit/git.ts`) |
-| A process, a fake program on `PATH`, a fake local engine, a test file run on its own | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram`, `runFixtureFile` (`server/test/kit/process.ts`) |
+| A process, a fake program on `PATH`, a fake local engine, a program that listens on a port, a test file run on its own | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram`, `listenerCommand`, `runFixtureFile` (`server/test/kit/process.ts`) |
 | The lead agent's options | `server/test/kit/lead.ts` |
 | Core plugins | `import './kit/core.js'` in the file that needs them |
 | The Claude Code connection | `claudeCodeConnection` (`server/test/kit/connections.ts`) |

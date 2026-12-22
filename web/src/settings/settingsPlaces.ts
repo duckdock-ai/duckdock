@@ -2,6 +2,7 @@ import type { Dict } from '../platform/i18n';
 import type { IconName } from '../platform/icons';
 import type { Section } from '../platform/route';
 import { SETTINGS_SECTIONS, settingsParts } from '../platform/settingsParts';
+import { MODEL_CHECKER_MARK } from '../platform/ModelTool';
 import { PROJECT_PARTS, projectPartOf, SETTING_PARTS, type ProjectPart } from '../../../server/src/platform/settingPlaces.shared';
 
 export { PROJECT_PARTS, type ProjectPart };
@@ -30,7 +31,7 @@ export const SECTION_ICONS: Record<Section, IconName> = { project: 'folder', gen
 
 export const sectionTitle = (t: Dict, section: Section): string => ({ project: t.settings.projectSettings, general: t.settings.general, notifications: t.notify.title, people: t.people.title, accounts: t.accounts.title, models: t.settings.models, knowledge: t.settings.knowledge.title, services: t.services.title, skills: t.settings.skills, plugins: t.plugins.title, permissions: t.permissions.title, trash: t.trash.title })[section];
 
-export interface SettingMark { mark: string; section: Section; part?: ProjectPart; label: (t: Dict) => string }
+export interface SettingMark { mark: string; section: Section; part?: ProjectPart; label: (t: Dict) => string; words?: (t: Dict) => string }
 export const SETTING_MARKS: SettingMark[] = [
   { mark: 'name', section: 'project', part: SETTING_PARTS.name, label: (t) => t.common.name },
   { mark: 'slots', section: 'project', part: SETTING_PARTS.slots, label: (t) => t.project.slots },
@@ -67,6 +68,7 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'leftovers', section: 'general', label: (t) => t.leftovers.title },
   { mark: 'api_tokens', section: 'accounts', label: (t) => t.apiTokens.title },
   { mark: 'service_models', section: 'models', label: (t) => t.serviceModels.title },
+  { mark: MODEL_CHECKER_MARK, section: 'models', label: (t) => t.steps.modelTool.title, words: (t) => t.steps.modelTool.words },
 ];
 
 export function settingPart(mark: string): ProjectPart | undefined {

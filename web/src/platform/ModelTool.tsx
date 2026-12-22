@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { api } from '../platform/api';
-import { useT } from '../platform/i18n';
+import { api } from './api';
+import { useT } from './i18n';
 
 const CHECKER = 'checker';
+export const MODEL_CHECKER_MARK = 'model_checker';
 interface ToolState { ready: boolean; lacking: { lack: string; text: string }[]; checker: string; version: string; java: number | null }
 
 export function ModelTool() {

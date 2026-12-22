@@ -1,6 +1,6 @@
 import { ends, holds, type Ended, type Held } from '../shapes/stepResult.shared.js';
 import { z } from 'zod';
-import { chartsOf, getProject, planOf, saveChart, savePlan, type Stage, type Task } from '../db.js';
+import { chartsOf, getProject, getTask, noteReport, planOf, saveChart, savePlan, taskReport, type Stage, type Task } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, forbiddenText, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -33,13 +33,22 @@ function keep(at: { project_id: string; task_id: string | null }, runs: ModelRun
 
 const kept = (runs: ModelRun[]) => runs.map(({ path, title, passed, command, output }) => ({ path, title, passed, command, output }));
 
+function noteToolLack(task: Task, lacks: string[]): void {
+  const had = taskReport(getTask(task.id) ?? task).model_tool?.lacks ?? [];
+  if (had.join() === lacks.join()) return;
+  noteReport(task.id, { model_tool: lacks.length ? { lacks } : null });
+  announce({ type: 'task', task: getTask(task.id) ?? task });
+}
+
 async function checked(task: Task, at: string, timeoutMs: number): Promise<ModelRun[] | { lack: string }> {
   if (!task.worktree) return { lack: m().noWorktree };
   const tool = await modelTool();
   const { runs, needsTool } = await checkModels(task.worktree, at, tool, timeoutMs);
   keep({ project_id: task.project_id, task_id: task.id }, runs);
   const failed = runs.some((run) => !run.passed);
-  if (needsTool && !failed && !tool.ready) return { lack: toolLack(tool) };
+  const lacks = needsTool && !failed && !tool.ready;
+  noteToolLack(task, lacks ? tool.lacks : []);
+  if (lacks) return { lack: toolLack(tool) };
   return runs;
 }
 
@@ -63,7 +72,7 @@ export const modelCheck = define({
   run: async ({ task_id, folder: at }, actor) => {
     const task = reachableTask(task_id, actor);
     const runs = await checked(task, at, MODEL_TIMEOUT_MS);
-    if ('lack' in runs) throw new CommandError('conflict', runs.lack);
+    if ('lack' in runs) throw new CommandError('conflict', actor.kind === 'agent' ? `${runs.lack} ${m().modelToolNotYours}` : runs.lack);
     if (!runs.length) throw new CommandError('not_found', m().modelsNotFound('', at));
     return kept(runs);
   },
@@ -175,7 +184,7 @@ export const modelToolState = define({
 export const modelInstall = define({
   name: 'model.install',
   effect: 'write',
-  description: 'Install the model checker: download its pinned release into DuckDock\'s own folder and verify the file before keeping it. Java is not installed by DuckDock.',
+  description: 'Install the model checker TLC: download its pinned release into DuckDock\'s own folder and verify the file before keeping it. Java 11 or newer is not installed by DuckDock: the person installs it. model.tool says what this machine lacks, Java first.',
   input: z.object({}),
   run: async (_, actor) => {
     if (!mayManage(actor)) throw new CommandError('forbidden', forbiddenText());
