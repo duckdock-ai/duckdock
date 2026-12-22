@@ -10,6 +10,7 @@ import { withMod } from '../platform/modKey';
 import { viewLabels } from '../platform/viewLabels';
 import { railItems } from '../platform/pluginViews';
 import { goSaid } from './goKeys';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { RailMore, railGroups, RAIL_VIEWS, SIDEBAR_TOGGLE_KEY } from './Rail';
 import { useWaitCounts, WaitCount } from './Mine';
 import { OPEN_CONVERSATIONS } from '../chat/Conversations';
@@ -99,7 +100,7 @@ export function Sidebar(props: SidebarProps) {
         <button type="button" className="sidebar-row" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}><NavIcon name="search" /><span className="sidebar-label">{t.sidebar.search}</span><Kbd keys="mod+k" className="sidebar-kbd" /></button>
         <button type="button" className={`sidebar-row${view === 'mine' ? ' on' : ''}`} aria-current={view === 'mine' ? 'page' : undefined} data-keys={goSaid(t, 'mine')} onClick={() => onView('mine')}><NavIcon name="mine" /><span className="sidebar-label">{labels.mine}</span>{waits}</button>
         <div className="sidebar-screens" role="group" aria-label={t.sidebar.screens}>
-          {SCREENS.map((v) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} aria-label={labels[v]} data-tip={`${labels[v]} · ${goSaid(t, v)}`} onClick={() => onView(v)}><NavIcon name={v} /></button>)}
+          {SCREENS.map((v) => <Tooltip key={v} content={`${labels[v]} · ${goSaid(t, v)}`} placement="below" alignment="start" hasHoverIndication={false}><button type="button" className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} aria-label={labels[v]} onClick={() => onView(v)}><NavIcon name={v} /></button></Tooltip>)}
           <RailMore items={more} plugins={state.plugins ?? []} view={view} labels={labels} onView={onView} />
         </div>
       </div>

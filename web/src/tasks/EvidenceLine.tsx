@@ -19,7 +19,10 @@ function valueOf(t: TaskWords, one: EvidenceShown): string {
   return one.head ? `${MARK[one.state]} ${t.evidenceOn(one.head.slice(0, SHORT_HEAD), one.uncommitted)}` : MARK[one.state];
 }
 
+export const explainOf = (t: TaskWords, one: Pick<EvidenceShown, 'kind' | 'state'>): string | undefined => (one.state === 'passed' ? undefined : t.evidenceExplain[one.kind]?.[one.state]);
 function tipOf(t: TaskWords, one: EvidenceShown): string {
+  const explained = explainOf(t, one);
+  if (explained) return explained;
   if (one.state === 'missing') return t.evidenceMissingTip;
   const by = t.evidenceBy(one.sources.map((source) => t.evidenceSources[source] ?? source).join(', '));
   const said = one.uncommitted ? `${by}. ${t.evidenceUncommittedTip}` : by;
@@ -34,7 +37,7 @@ function Items({ task, items }: { task: Pick<Task, 'id' | 'project_id'>; items: 
   return (
     <span className="decision-evidence-items">
       {items.map((item) => (
-        <button key={item} type="button" className="link decision-evidence-spot" title={t.task.evidenceSpot} onClick={() => showReportSpot(task.project_id, task.id, item)}><code>{item}</code></button>
+        <button key={item} type="button" className="link decision-evidence-spot" title={`${t.task.evidenceSpot}: ${item}`} onClick={() => showReportSpot(task.project_id, task.id, item)}><code>{item}</code></button>
       ))}
     </span>
   );

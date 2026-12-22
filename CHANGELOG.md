@@ -7,6 +7,20 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A statechart can be read.** It opens fitted to its frame instead of wider than the panel; a state no view rule
+  names shows a short summary of its variables ("tasks: 2 items, filter: done") instead of the whole record, so
+  states that differ only inside a record are drawn once; and a step sentence used on many arrows is written once
+  under the chart, with a letter on each arrow.
+- **A model's badge says what stops its check.** Before the checker is installed it says "The checker is not
+  installed" or "Java is missing" instead of "The check failed", a model not yet confirmed against the code says so,
+  and the details are read now instead of keeping an older message.
+- **The Run timeline says what happened.** A step that waited for a decision and was answered says "answered", and a
+  finished step of DuckDock says "passed" instead of "next".
+- **The decision bar explains what is missing.** "Goals: missing" and the other open evidence are explained under
+  Details, and a long list of links the report names no longer runs under Send back.
+- **The list view gives its room to the titles.** Columns empty in every row are left out, and the hover actions no
+  longer keep a wide empty column at the end.
+- **The screen buttons of the sidebar show their hint inside the window** at narrow widths.
 - **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
   such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
   addresses in order. Every private address of the name is checked before any of them is reached, and only checked

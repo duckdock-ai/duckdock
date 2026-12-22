@@ -291,6 +291,7 @@ export interface Messages {
     checker: (_needs: number, _has: number, checker: string) => string;
   };
   modelToolMissing: (lacks: string) => string;
+  chartValue: { none: string; items: (n: number) => string; fields: (n: number) => string; yes: string; no: string };
   modelNotSet: (step: string) => string;
   modelsNotFound: (step: string, folder: string) => string;
   modelsPassed: (step: string, count: number) => string;
