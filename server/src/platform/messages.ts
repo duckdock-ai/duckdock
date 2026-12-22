@@ -686,6 +686,7 @@ export interface Messages {
   waitsForMachine: string;
   waitsForMemoryLine: (free: number, floor: number) => string;
   waitsForMachineLine: (n: number) => string;
+  waitsForChecksLine: (n: number) => string;
   memoryUnknown: string;
   waitsForSystemProblem: string;
   maybeRepeat: string;

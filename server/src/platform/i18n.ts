@@ -705,6 +705,7 @@ The version pull request may be merged only when its checks are green on a head 
   waitsForMachine: 'Waiting for a free place on this machine',
   waitsForMemoryLine: (free, floor) => `Waiting for memory: ${gigabytes(free, 'en-GB')} GB free, at least ${gigabytes(floor, 'en-GB')} GB needed.`,
   waitsForMachineLine: (n) => `Waiting for a place on this machine: all ${n} are busy.`,
+  waitsForChecksLine: (n) => `Waiting for a place for checks on this machine: ${n === 1 ? 'one check runs' : `${n} checks run`} at a time (machine_checks).`,
   memoryUnknown: 'Could not read free memory; starting one task at a time.',
   waitsForSystemProblem: 'Waits: system problem',
   maybeRepeat: '(may be a repeat)',
