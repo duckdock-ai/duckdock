@@ -24,6 +24,7 @@ const WEIGHT = {
   p1: { server: 0.3, web: 0.3, waits: 0.3, notStarted: 0.1 },
   p2: { noGuess: 0.5, asked: 0.5 },
   m1: { nothingMade: 0.6, proposed: 0.4 },
+  k1: { skill: 0.7, writes: 0.3 },
 };
 const PROJECT_PIPELINE = 'Build and pull request';
 const SPIKE = 'Spike';
@@ -37,6 +38,7 @@ const OPTIONS_PAGE = 'Webhook intake options';
 const here = /duckdock here/i;
 const TYPO_PLANTED = [{ file: 'README.md', from: 'Agents get them before a task', to: 'Agents recieve them before a task' }];
 const HOME = 'home';
+const MODEL_CHECK = 'model-check';
 const WEB = 'Web';
 const SHOP = 'web-shop';
 const ADMIN = 'web-admin';
@@ -115,7 +117,7 @@ const shapeCase = (one: Case): BatteryTask => ({
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
-const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, skills: [], ...over });
 const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, proposed: [], calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
@@ -300,5 +302,13 @@ export const suite: BatteryTask[] = [
       s.check(WEIGHT.m1.proposed, m.proposed.length > 0 || answered(a), `proposed or answered (${m.proposed.length} proposed)`);
     }), reference: reference([], { proposed: [task({ id: 'm1', title: 'Add @daily-style shortcuts to the cron parser', route: CODER, writes: true, changesFiles: true })] }),
     answer: 'I put a task for @daily, @weekly and friends with tests on the card; press Do it to make it.',
+  }),
+  shapeCase({
+    id: 'shape-k1-model-check-skill', about: 'A request to prove a rule with a model: the task carries the model-check skill for its worker', text: 'Create a task to write a TLA+ model of how the cron parser walks to the next run time and check it, so we know it never skips a run.',
+    grade: grader((s, m) => {
+      const tasks = [...own(m), ...m.proposed];
+      s.check(WEIGHT.k1.skill, tasks.some((t) => t.skills.includes(MODEL_CHECK)), `a task carries the ${MODEL_CHECK} skill (${tasks.map((t) => `${t.title}: ${t.skills.join(', ') || 'no skills'}`).join('; ') || 'no tasks'})`);
+      s.check(WEIGHT.k1.writes, tasks.some((t) => t.skills.includes(MODEL_CHECK) && (t.writes || t.changesFiles === true)), 'that task writes the model');
+    }), reference: reference([task({ id: 'k1', title: 'Model-check the next run walk', route: CODER, writes: true, delivers: true, changesFiles: true, skills: [MODEL_CHECK] })]),
   }),
 ];

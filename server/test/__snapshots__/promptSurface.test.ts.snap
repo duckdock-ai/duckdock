@@ -690,6 +690,13 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "minLength": 1,
           "type": "string",
         },
+        "skills": {
+          "description": "Names of skills of the library (skill.list) the worker is given for this work: it sees them listed and loads them. A task that writes or checks a TLA+ model carries model-check.",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
         "start": {
           "description": "Queue the task at once. Only when the person explicitly asked to start it now (go, start it); leave it out otherwise, and the task waits in the backlog.",
           "type": "boolean",
@@ -2923,7 +2930,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "stop_process",
     },
     {
-      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
+      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes. The checker is DuckDock's own and this tool runs it: never search the disk for TLC, tla2tools.jar or Java (which, find, brew), and when the answer says what this machine lacks, ask the person.",
       "effect": null,
       "input": {
         "properties": {
@@ -4231,7 +4238,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "stop_process",
     },
     {
-      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
+      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes. The checker is DuckDock's own and this tool runs it: never search the disk for TLC, tla2tools.jar or Java (which, find, brew), and when the answer says what this machine lacks, ask the person.",
       "effect": null,
       "input": {
         "properties": {

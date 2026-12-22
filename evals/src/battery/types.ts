@@ -2,7 +2,7 @@ import type { Edit, Source } from '../lib/fixture.js';
 import type { Grade, GradeContext } from '../lib/grade.js';
 import type { Instance } from '../duckdock.js';
 
-export type Entry = { kind: 'task'; title: string; description: string; pipeline?: string } | { kind: 'chat'; text: string };
+export type Entry = { kind: 'task'; title: string; description: string; pipeline?: string; skills?: string[] } | { kind: 'chat'; text: string };
 
 export interface KnowledgeSeed { kind: 'decision' | 'note'; title: string; body: string }
 
