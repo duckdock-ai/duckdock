@@ -17,6 +17,7 @@ import { m } from '../../platform/i18n.js';
 import { madeNames, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type RunsAt, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
 import { standardModel } from '../models.js';
+import { sandboxScratchOf } from './claudeScratch.js';
 
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -300,6 +301,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
   yield { type: 'pulse', pulse: meter.pulse() };
   const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
   const opened = openedFor(spec, turns);
+  const scratchLeft = sandboxScratchOf(spec);
   try {
     const session = query({ prompt: opened.prompt, options: { ...options, includePartialMessages: true } });
     spec.halt?.addEventListener('abort', () => { session.interrupt().catch(() => spec.abort.abort()); }, { once: true });
@@ -326,6 +328,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
   } finally {
     opened.close();
     opening.answered();
+    scratchLeft();
   }
   if (!finished) yield { type: 'finished', ok: false, error: turns.ended ?? m().sessionNoResult };
 }
