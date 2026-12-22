@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import { guardOf, heldForAsks, isolationFor, readsOnly } from '../src/flows/agentLimits.js';
@@ -16,6 +16,8 @@ import { privateReach, startProxy } from '../src/agents/adapters/duckdock/proxy.
 import { webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
 import { createPermissionRule, createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { toolCacheEnv } from '../src/flows/policy.js';
+import { DUCKDOCK_HOME } from '../src/platform/home.js';
 import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
 import { fakeServer } from './kit/server.js';
 import { scratch } from './kit/temp.js';
@@ -76,10 +78,11 @@ test('in auto a push is never let through', async () => {
   expect(await bash(taskIn('auto'), 'git push --force origin main')).toMatchObject({ allow: false });
 });
 
-test('in auto the shell runs boxed: it writes only into its working copy and its own temporary folder, and the home folder stays closed', () => {
+test('in auto the shell runs boxed: it writes only into its working copy, its own temporary folder and its project\'s tool caches, and the home folder stays closed', () => {
   const scratch = join(root, 'data');
+  const caches = dirname(toolCacheEnv(DUCKDOCK_HOME, copy).BUN_INSTALL_CACHE_DIR ?? '');
   const isolation = boxOf(taskIn('auto'));
-  expect(isolation.write.every((place) => place === copy || place === scratch)).toBe(true);
+  expect(isolation.write.every((place) => place === copy || place === scratch || place === caches)).toBe(true);
   expect(isolation.shut?.folders).toEqual(expect.arrayContaining([homedir()]));
 });
 

@@ -229,15 +229,15 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
 export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean; nodePrefixes?: string[] }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
-  const caches = toolCachesOf(place.home, place.repo);
-  const kept = [place.worktree, store, place.scratch, caches, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const caches = place.readOnly ? [] : [toolCachesOf(place.home, place.repo)];
+  const kept = [place.worktree, store, place.scratch, ...caches, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
   const credentials = nodeCredentials(place.user, place.nodePrefixes);
   const inUser = credentials.filter((path) => inside(path, place.user)).map((path) => relative(place.user, path));
   const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, [...PRIVATE_PLACES, ...inUser]), tmpdir(), kept, []);
   for (const path of credentials.filter((one) => !inside(one, place.user))) walk.hidden.add(path);
   const git = gitPlacesOf(place.worktree, store, place.branch, place.ownCheckout === true);
   return {
-    write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, caches, ...git.write],
+    write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...caches, ...git.write],
     denyWrite: [...git.denyWrite, ...(place.readOnly ? [place.worktree] : [])],
     denyRead: [...walk.hidden],
     read: [place.worktree, store],
