@@ -948,6 +948,11 @@ const en: Dict = {
       currentLine: 'Already added: open its chat',
       later: 'Add a project later',
     },
+    none: {
+      title: 'No project yet',
+      line: 'A project is a folder or a repository the agents work in. Add one, and the lead agent meets you in the chat. Settings, models and agents are ready without it.',
+      add: 'Add a project', model: 'Connect a model', agents: 'Agents', settings: 'Settings',
+    },
     process: {
       consentTitle: 'The process file asks for more rights',
       consentLine: 'The repository has .duckdock/process.yaml, and part of it widens what agents may do. Nothing changes until you agree; you can also take the file later in the project settings.',

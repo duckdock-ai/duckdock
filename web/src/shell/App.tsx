@@ -28,6 +28,7 @@ import { StatePage } from './StatePage';
 import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
+import { NoProject } from './NoProject';
 import { INTRO_AGAIN } from '../platform/SetupChecklist';
 import type { Leave } from './FirstRun';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
@@ -269,7 +270,7 @@ function useIntro(state: State | null, project: Project | undefined, go: Go, set
   const [left, setLeft] = useState(false);
   const again = useCallback(() => setLeft(false), []);
   useEffect(() => { window.addEventListener(INTRO_AGAIN, again); return () => window.removeEventListener(INTRO_AGAIN, again); }, [again]);
-  const open = !!state && !left && (!project || !state.setup_later);
+  const open = !!state && !left && !state.setup_later;
   const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ ...(how.project ? { project: how.project } : {}), view: how.view, task: how.task ?? null }); };
   const stage = (shell: ReactNode, intro: ReactNode) => (open ? intro : shell);
   return { open, leave, again, stage };
@@ -409,7 +410,7 @@ export function App() {
         {!chatOnly && (
           <Panel across={acrossShown} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
-              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { void reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
+              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { void reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} onIntro={intro.again} />
             </ScreenGuard>
           </Panel>
         )}
@@ -472,7 +473,7 @@ function ProjectScreen({ project, tasks, state, route, go, notify }: { project: 
 
 interface ScreenProps {
   state: State; project: Project | undefined; tasks: Task[]; route: Route; go: Go; session: Session; notify: Notify;
-   onSession: () => void; onView: (view: View) => void; onAsk: () => void; onAddProject: () => void; intro: ReactNode; onIntro: () => void;
+   onSession: () => void; onView: (view: View) => void; onAsk: () => void; onAddProject: () => void; onIntro: () => void;
 }
 function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone: string): ReactNode {
   const part = partView(view);
@@ -481,7 +482,7 @@ function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone:
   return part || isPluginView(view) ? <div className="plugin-page-note"><Text color="secondary">{gone}</Text></div> : null;
 }
 
-function Screen({ state, project, tasks, route, go, session, notify, onSession, onView, onAsk, onAddProject, intro, onIntro }: ScreenProps) {
+function Screen({ state, project, tasks, route, go, session, notify, onSession, onView, onAsk, onAddProject, onIntro }: ScreenProps) {
   const { view } = route;
   const t = useT();
   const plugged = pluginScreen(state.plugins ?? [], view, { state, project, tasks, file: route.file, onFile: (file) => go({ file }, true), copy: route.copy, onCopy: (copy) => go({ copy, file: null }, true), notify }, t.plugins.viewGone);
@@ -505,9 +506,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;
   const setup = <GettingStarted stamp={setupStamp(state)} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section })} onKnowledge={() => go({ view: 'memory' })} onIntro={onIntro} notify={notify} />;
   if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} onAsk={askLead} notify={notify} />;
-  return (
-    <div className="setup-page">{intro}</div>
-  );
+  return <NoProject state={state} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section, item: null })} onAgents={() => onView('agents')} />;
 }
 
 

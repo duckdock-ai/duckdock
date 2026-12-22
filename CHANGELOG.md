@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
+  brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
+  model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.
 - **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
   such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
   addresses in order. Every private address of the name is checked before any of them is reached, and only checked

@@ -1680,6 +1680,7 @@ export interface Dict {
       currentLine: string;
       later: string;
     };
+    none: { title: string; line: string; add: string; model: string; agents: string; settings: string };
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
     looking: string;
     found: string;
