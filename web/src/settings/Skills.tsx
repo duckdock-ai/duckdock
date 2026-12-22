@@ -24,6 +24,7 @@ type Notify = (m: string) => void;
 interface Card { skill: Skill; text: string; files: string[]; file: string | null }
 const ENTRY = 'SKILL.md';
 const SCOPES = ['dock', 'bundled', 'project', 'user', 'plugin'] as const;
+const OUTSIDE_SCOPES: readonly string[] = ['user', 'plugin'];
 const FILTERS = ['all', 'on', 'off'] as const;
 type Filter = (typeof FILTERS)[number];
 const DIALOG_WIDTH = 560;
@@ -208,6 +209,7 @@ export function SkillsPanel({ project, onOpen, notify }: { project: Project | un
   useEffect(() => { folder.current?.setAttribute('webkitdirectory', ''); });
   if (!skills) return <Text color="secondary">{t.common.loading}</Text>;
   const toggle = (s: Skill) => api(`/skills/${encodeURIComponent(s.name)}`, 'PATCH', { enabled: !s.enabled }).then(load).catch((e: Error) => notify(e.message));
+  const toggleSource = (scope: string, enabled: boolean) => api(`/skill-sources/${scope}`, 'PATCH', { enabled }).then(load).catch((e: Error) => notify(e.message));
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
     const files = await Promise.all([...list].filter((f) => !f.name.startsWith('.')).map(async (f) => ({ path: f.webkitRelativePath || f.name, base64: await base64Of(f) })));
@@ -237,9 +239,10 @@ export function SkillsPanel({ project, onOpen, notify }: { project: Project | un
       {SCOPES.map((scope) => {
         const items = found.filter((s) => s.scope === scope);
         if (!items.length) return null;
+        const sourceOn = items.some((s) => s.sourceOn);
         return (
-          <SettingGroup key={scope} title={`${t.skillsPage.scopes[scope].title} · ${items.length}`} hint={t.skillsPage.scopes[scope].hint}>
-            {items.map((s) => <SettingLink key={s.path} label={s.name} hint={s.description || t.skillsPage.noDescription} value={marksOf(t, s)} dim={!s.enabled} icon={<ServiceIcon name={s.name} />} onOpen={() => onOpen(s.name)} aside={<Switch label={t.skillsPage.toggle(s.name)} isLabelHidden value={s.enabled} onChange={() => void toggle(s)} />} />)}
+          <SettingGroup key={scope} title={`${t.skillsPage.scopes[scope].title} · ${items.length}`} hint={t.skillsPage.scopes[scope].hint} badge={OUTSIDE_SCOPES.includes(scope) ? <Switch label={t.skillsPage.sourceToggle(t.skillsPage.scopes[scope].title)} isLabelHidden value={sourceOn} onChange={() => void toggleSource(scope, !sourceOn)} /> : undefined}>
+            {items.map((s) => <SettingLink key={s.path} label={s.name} hint={s.description || t.skillsPage.noDescription} value={marksOf(t, s)} dim={!s.enabled} icon={<ServiceIcon name={s.name} />} onOpen={() => onOpen(s.name)} aside={<Switch label={t.skillsPage.toggle(s.name)} isLabelHidden value={s.enabled} isDisabled={!s.sourceOn} onChange={() => void toggle(s)} />} />)}
           </SettingGroup>
         );
       })}

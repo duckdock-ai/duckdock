@@ -869,6 +869,8 @@ export interface Messages {
   rememberRunning: string;
   rememberFailed: (detail: string) => string;
   browserBrief: (port: number) => string;
+  serverBrief: string;
+  leadCommandsOffer: (from: string, prepare: string, check: string) => string;
   operatorRework: (comment: string) => string;
   runStarted: (agent: string, runtime: string, where: string) => string;
   stageStarted: (stage: string, agent: string, runtime: string, where: string) => string;

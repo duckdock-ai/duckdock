@@ -36,8 +36,12 @@ export function targetOf(head: string): Target | null {
 }
 
 const HOP_HEADERS = /^(connection|proxy-connection|keep-alive):/i;
+const ABSOLUTE_FORM = /^(\S+) [a-z][a-z0-9+.-]*:\/\/[^/?#\s]*(\S*) (\S+)$/i;
+const ROOT = '/';
+const originPath = (rest: string) => (rest.startsWith(ROOT) ? rest : `${ROOT}${rest}`);
+export const originForm = (line: string): string => line.replace(ABSOLUTE_FORM, (_whole, method: string, rest: string, version: string) => `${method} ${originPath(rest)} ${version}`);
 export function closingHead(head: Buffer, end: number): Buffer {
-  const lines = head.subarray(0, end).toString('latin1').split('\r\n').filter((line, i) => i === 0 || !HOP_HEADERS.test(line));
+  const lines = head.subarray(0, end).toString('latin1').split('\r\n').filter((line, i) => i === 0 || !HOP_HEADERS.test(line)).map((line, i) => (i === 0 ? originForm(line) : line));
   return Buffer.concat([Buffer.from(`${[...lines, 'Connection: close'].join('\r\n')}${HEAD_END}`, 'latin1'), head.subarray(end + HEAD_END.length)]);
 }
 

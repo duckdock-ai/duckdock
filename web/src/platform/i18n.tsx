@@ -1962,11 +1962,11 @@ const en: Dict = {
     scopes: {
       project: { title: 'In the project repository', hint: 'They live in .claude/skills; the project agent gets them by itself.' },
       dock: { title: 'DuckDock library', hint: 'Created or uploaded here. They can be edited and deleted.' },
-      user: { title: 'On this machine', hint: 'From ~/.claude/skills. Changed there.' },
+      user: { title: 'On this machine', hint: 'Your own skills from ~/.claude/skills and ~/.agents/skills, the ones other agent programs use too. Changed there. Turn the whole folder off to keep them away from DuckDock\'s agents.' },
       plugin: { title: 'From plugins', hint: 'They come with a plugin and change with it.' },
       bundled: { title: 'Come with DuckDock', hint: 'Built in and updated with DuckDock. A skill of the same name from anywhere else replaces one.' },
     },
-    toggle: (name) => `Skill ${name} is enabled`, on: 'Enabled', off: 'Disabled', enabledNow: 'Skill enabled', disabledNow: 'Skill disabled',
+    toggle: (name) => `Skill ${name} is enabled`, sourceToggle: (source) => `Give agents the skills ${source.toLowerCase()}`, on: 'Enabled', off: 'Disabled', enabledNow: 'Skill enabled', disabledNow: 'Skill disabled',
     interval: 'Review after this many tool calls', intervalHint: 'Calls of the agents of one task are counted. 0 means only by hand, from the task menu.',
     staleMark: 'not used for a while', archivedMark: 'archived: 30 days without use', archivedHint: 'DuckDock turned this skill off: agents had not loaded it for 30 days. Turn it on if you need it; pinned skills are never archived.', staleHint: 'Agents have not loaded this skill for more than 14 days. After 30 days without use DuckDock turns it off; pin it to keep it.',
     used: 'Use', usedTimes: (n, last) => `Loaded by agents ${n} ${n === 1 ? 'time' : 'times'} · last ${last}`, usedNever: 'Not loaded by agents yet',

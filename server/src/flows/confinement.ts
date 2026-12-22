@@ -57,11 +57,11 @@ export function folderConfinement(project: Project, folder: string, task: { id: 
 const SHELL_TOOL = 'Bash';
 export interface RunLaunchFrom { readOnly: boolean; guard: RunSpec['guard']; isolation?: Isolation | undefined; env: Record<string, string>; ports: () => number[]; cwd: string; at?: RunsAt | undefined }
 export function runLaunch(from: RunLaunchFrom): Launch {
-  return async (command, port) => {
+  return async (command, port, output) => {
     if (from.readOnly) throw new CommandError('forbidden', m().processReadOnly);
     const verdict = await from.guard(SHELL_TOOL, { command }, true);
     if (!verdict.allow) throw new CommandError('forbidden', verdict.reason ?? m().deniedByPolicy);
-    const confinement = from.isolation ? { isolation: from.isolation, check: async (host: string) => from.guard(NETWORK_ASK, { host }, false), ports: () => [port, ...from.ports()], env: {} } : null;
+    const confinement = from.isolation ? { isolation: { ...from.isolation, read: [...from.isolation.read, output] }, check: async (host: string) => from.guard(NETWORK_ASK, { host }, false), ports: () => [port, ...from.ports()], env: {} } : null;
     return preparedCommand(command, { confinement, scratch: from.env.DUCKDOCK_HOME ?? CHECK_SCRATCH, env: from.env, filtered: true, cwd: from.cwd, at: from.at });
   };
 }
