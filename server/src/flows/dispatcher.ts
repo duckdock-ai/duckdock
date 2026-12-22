@@ -329,8 +329,9 @@ async function runDock(taskId: string, at: Place, fresh = false) {
     settle(getTask(taskId) ?? task, at, hasFailed(stage, result) ? goesOn(stage, result.note ?? '') ?? result : result);
   } catch (e) {
     if (state.detached) { stepEnds(taskId, { status: 'stopped' }); return; }
-    const on = goesOn(stage, e instanceof Error ? e.message : String(e), true);
     const now = getTask(taskId);
+    if (e instanceof PrepareFailed && e.held && now) { settle(now, at, e.held); return; }
+    const on = goesOn(stage, e instanceof Error ? e.message : String(e), true);
     if (on && now) settle(now, at, on); else blocked(taskId, at, e);
   } finally { untrack(taskId, state); }
 }
@@ -534,7 +535,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
     if (e instanceof ConnectionLimited) run.limited = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
     if (e instanceof ConnectionRefused) run.refusedFor = e.reason;
-    if (e instanceof PrepareFailed) run.failure = PREPARE_FAILURE;
+    if (e instanceof PrepareFailed) { run.failure = PREPARE_FAILURE; if (e.held) run.heldAtStart = e.held; }
   } finally {
     const spent = run.spend.total();
     const opening = openingLine(step.stage.name, run.pulse);
@@ -587,6 +588,7 @@ function stoppedShort(now: Task, run: AgentRun): boolean {
   const { task, at } = run;
   if (run.parked && run.refusedFor === 'budget') { budgetStopped(task.id, at, run.parked); return true; }
   if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return true; }
+  if (run.heldAtStart) { settle(now, at, run.heldAtStart); return true; }
   if (movesUp(now, run)) return true;
   if (!run.outOfTurns) return false;
   settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns });
