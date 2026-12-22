@@ -11,6 +11,9 @@ updates:
     labels:
       - dependencies
       - github-actions
+    commit-message:
+      prefix: ci
+      include: scope
     cooldown:
       default-days: 7
     groups:
@@ -26,6 +29,9 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    commit-message:
+      prefix: build
+      include: scope
     cooldown:
       default-days: 7
     groups:
@@ -41,6 +47,9 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    commit-message:
+      prefix: build
+      include: scope
     cooldown:
       default-days: 7
     ignore:
