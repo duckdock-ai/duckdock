@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, createTask, getProject, listNotices, updateProject, type Stage } from '../src/db.js';
 import { ELAPSED_NOTE_EVERY_MS, elapsedNotes } from '../src/agents/adapters/turnsNotice.js';
@@ -16,9 +15,10 @@ import type { ToolContext } from '../src/knowledge/memory.js';
 import { run } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-limits-'));
+const repo = scratch('limits');
 afterAll(() => { rmSync(repo, { recursive: true, force: true }); });
 const project = createProject({ name: 'Limits', repo_path: repo, base_branch: 'main', slots: 1 });
 const work: ToolContext = { projectId: project.id, taskId: null, author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };

@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOOPBACK, PORT_FILE } from '../../desktop/src/app/serverPort.js';
 import { STOP_GRACE_MS, ServerStartFailed, startServer } from '../../desktop/src/app/serverProcess.js';
 import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
 const GONE_WITHIN_MS = 5_000;
 const STUBBORN_TEST_MS = 20_000;
@@ -15,7 +15,7 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catc
 
 const admitted = async () => undefined;
 
-async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-')), admit: (url: string) => Promise<void> = admitted, fake: Record<string, string> = {}) {
+async function treeServer(stubborn: boolean, home = scratch('desktop-server'), admit: (url: string) => Promise<void> = admitted, fake: Record<string, string> = {}) {
   const helperFile = join(home, 'helper.pid');
   const lines: string[] = [];
   const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}), ...fake };
@@ -52,7 +52,7 @@ test('a server that ignores SIGTERM gets SIGKILL after the grace time, within th
 }, STUBBORN_TEST_MS);
 
 test('the server gets the same port on every launch, and a new one is kept when that port is taken', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-port-'));
+  const home = scratch('desktop-port');
   const portOf = (url: string) => Number(new URL(url).port);
   const first = await treeServer(false, home);
   const port = portOf(first.running.url);
@@ -77,7 +77,7 @@ test('the server gets the same port on every launch, and a new one is kept when 
 }, STUBBORN_TEST_MS);
 
 test('a server that answers but cannot sign the window in is a failed start with its reason and its output, and it is stopped', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-admit-'));
+  const home = scratch('desktop-admit');
   const signInFailed = new TypeError('fetch failed', { cause: new Error('read ECONNRESET') });
   const failed = await treeServer(false, home, async () => { throw signInFailed; }).catch((error: unknown) => error);
   if (!(failed instanceof ServerStartFailed)) throw new Error(`expected a failed start, got ${String(failed)}`);

@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { runSpend } from '../src/agents/runSpend.js';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HookCallbackMatcher, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import '../src/flows/dispatcher.js';
@@ -12,8 +11,9 @@ import type { AgentRun } from '../src/flows/agentRun.js';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-fails-closed-'));
+const copy = scratch('fails-closed');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const BROKEN_TOOL = 'mcp__broken__explode';
 addToolGuard(async (call) => {

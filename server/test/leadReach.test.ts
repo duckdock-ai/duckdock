@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { outsideReach } from '../src/chat/leadReach.js';
+import { scratch } from './kit/temp.js';
 
-const project = mkdtempSync(join(tmpdir(), 'duckdock-reach-'));
-const skills = mkdtempSync(join(tmpdir(), 'duckdock-skills-'));
+const project = scratch('reach');
+const skills = scratch('skills');
 const roots = [project, skills];
 
 test('the lead reads inside the project and the skill library only', () => {

@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, currentConversation, getConversation, getTask, listChat, listConversations, listTasks, peopleStore, searchConversations, setTask, taskThreadOf, updateConversation, type Conversation } from '../src/db.js';
 import { mailbox } from '../src/chat/mailbox.js';
@@ -14,8 +12,9 @@ import { conversationOpen, conversationUpdate } from '../src/chat/chatCommands.j
 import { mayWatch } from '../src/chat/watching.js';
 import { CommandError, run, type Actor, type PersonRef } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Two people', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-two-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Two people', repo_path: scratch('two'), base_branch: 'main', slots: 1 });
 const ann: PersonRef = { id: 'person-ann', name: 'Ann', effects: ['read', 'write', 'destructive'], manage: true };
 const ben: PersonRef = { id: 'person-ben', name: 'Ben', effects: ['read'], manage: false };
 peopleStore.savePerson({ id: ann.id, name: ann.name, role: 'owner', created: 1, last_seen: 0, disabled: 0, pending: 0 });

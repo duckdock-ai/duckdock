@@ -1,6 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileTools } from '../src/agents/adapters/duckdock/fileTools.js';
 import type { LoopTool, ToolAnswer } from '../src/agents/adapters/duckdock/loop.js';
@@ -10,12 +9,13 @@ import { builtinTools, editsByPatch } from '../src/agents/adapters/duckdock/tool
 import { fileWriters, guard } from '../src/flows/policy.js';
 import { workbench } from '../src/agents/adapters/duckdock/runtime.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
+import { scratch } from './kit/temp.js';
 
 let root = '';
 let tools: Map<string, LoopTool>;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'duckdock-patch-'));
-  const scope = scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-')));
+  root = scratch('patch');
+  const scope = scopeOf(root, [], scratch('scratch'));
   tools = new Map([...fileTools(scope), patchTool(scope)].map((t) => [t.name, t]));
 });
 async function call(name: string, input: Record<string, unknown>): Promise<ToolAnswer> {

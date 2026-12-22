@@ -9,10 +9,10 @@ import { errorFailure, runFailure } from '../src/agents/connections.js';
 import { runLoop } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
-import { tmpdir } from 'node:os';
 import { isOverflow } from '../src/agents/adapters/duckdock/compaction.js';
 import { ModelError, ModelLimited, type ModelErrorKind, type ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import { anthropicError, anthropicStreamError, drained, fakeModel, turnRequest, type Reply } from './kit/model.js';
+import { scratch } from './kit/temp.js';
 
 const OUTPUT = 1000;
 const HOUR_S = 3600;
@@ -95,7 +95,7 @@ test('a finished run and a failed check are judged by the kind of the model fail
   const ended = async (error: unknown) => {
     const port: ModelPort = { limits: async () => ({ window: null, output: OUTPUT }), turn: () => { throw error; } };
     let last: AgentEvent | undefined;
-    for await (const ev of runLoop({ port, model: 'm', system: 's', tools: [], prompt: [{ type: 'text', text: 'go' }], maxTurns: 1, signal: new AbortController().signal, guard: () => ({ allow: true }), store: memoryStore(), scratch: tmpdir(), sessionId: null, fork: false, taskId: null })) last = ev;
+    for await (const ev of runLoop({ port, model: 'm', system: 's', tools: [], prompt: [{ type: 'text', text: 'go' }], maxTurns: 1, signal: new AbortController().signal, guard: () => ({ allow: true }), store: memoryStore(), scratch: scratch('loop'), sessionId: null, fork: false, taskId: null })) last = ev;
     return last?.type === 'finished' ? last : { type: 'finished' as const, ok: true };
   };
   expect(runFailure(await ended(overload))).toBe('unknown');

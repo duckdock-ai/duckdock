@@ -1,17 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject } from '../src/db.js';
 import { AGENT_RULES, CLAUDE_RULES, cutRules, MAX_RULES_BYTES, READS_ITSELF, rulesChain } from '../src/agents/adapters/projectRules.js';
 import { run } from '../src/platform/command.js';
 import { projectRepository } from '../src/projects/projectCommands.js';
+import { scratch } from './kit/temp.js';
 
 const made: string[] = [];
 afterAll(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }); });
 const folderWith = (files: Record<string, string>) => {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-large-rules-'));
+  const folder = scratch('large-rules');
   made.push(folder);
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(join(folder, name, '..'), { recursive: true });

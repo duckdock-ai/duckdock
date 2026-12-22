@@ -1,8 +1,7 @@
 import './kit/core.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { git, repository } from './kit/git.js';
 import '../src/flows/dispatcher.js';
@@ -13,9 +12,10 @@ import { run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { propose } from '../src/tasks/decisions.js';
+import { scratch } from './kit/temp.js';
 
 const repo = repository({ 'README.md': 'x\n' });
-const copies = mkdtempSync(join(tmpdir(), 'duckdock-copies-'));
+const copies = scratch('copies');
 afterAll(() => { rmSync(repo, { recursive: true, force: true }); rmSync(copies, { recursive: true, force: true }); });
 const project = createProject({ name: 'Decisions', repo_path: repo, base_branch: 'main', slots: 1 });
 const named = (name: string) => listAgents().find((a) => a.name === name)?.id ?? '';

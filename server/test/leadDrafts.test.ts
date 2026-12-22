@@ -1,8 +1,6 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { currentConversation, updateConversation } from '../src/db.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, getProject, listAgents } from '../src/db.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
@@ -15,8 +13,9 @@ import { onAnnounced } from '../src/platform/bus.js';
 import { shownDraftKeys, type Draft } from '../src/platform/draft.shared.js';
 import { projectPartOf } from '../src/platform/settingPlaces.shared.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Drafts', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-drafts-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Drafts', repo_path: scratch('drafts'), base_branch: 'main', slots: 1 });
 const conversationId = currentConversation(project.id, signedBy()).id;
 const lead = { kind: 'lead' as const, projectId: project.id, conversationId, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = {

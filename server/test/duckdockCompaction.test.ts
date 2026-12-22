@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ceilingOf, compactionDue, MIN_WINDOW_TOKENS, PRUNED_MARK, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
@@ -8,8 +7,9 @@ import { runLoop, type LoopSpec, type LoopTool } from '../src/agents/adapters/du
 import { contextOf, memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, ModelPort, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const WINDOW = MIN_WINDOW_TOKENS;

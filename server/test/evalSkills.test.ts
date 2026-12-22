@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { BatteryTask } from '../../evals/src/battery/types.js';
 import { applyEdits } from '../../evals/src/lib/fixture.js';
@@ -8,11 +7,12 @@ import { nothingMade, type GradeContext, type ToolCall } from '../../evals/src/l
 import { proposedCalls } from '../../evals/src/metrics.js';
 import { suite } from '../../evals/src/skills/index.js';
 import { LEAD_SKILL, readReference, SHARE, WORKER_SKILL } from '../../evals/src/skills/reading.js';
+import { scratch } from './kit/temp.js';
 
 const FULL = 1;
 const CHANGED_IN_0_1_8 = ['tasks-and-epics', 'permissions', 'settings', 'agents-and-connections', 'knowledge', 'evidence-and-gates', 'pr-sync-and-watch', 'troubleshooting', 'sandbox-and-access', 'handing-in-work'];
 const WORKER_REFERENCES = ['sandbox-and-access', 'handing-in-work'];
-const root = mkdtempSync(join(tmpdir(), 'eval-skills-'));
+const root = scratch('eval-skills');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const referenceOf = (one: BatteryTask) => one.id.replace(/^skill-/, '');

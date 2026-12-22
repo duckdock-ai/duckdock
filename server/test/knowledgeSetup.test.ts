@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, setSetting } from '../src/db.js';
 import { setupKnowledge } from '../src/admin/setup.js';
 import { knowledgeDocumentsList } from '../src/knowledge/indexCommands.js';
 import { run } from '../src/platform/command.js';
+import { scratch } from './kit/temp.js';
 
 setSetting('service_terms_model', '');
 
@@ -13,7 +13,7 @@ const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
 
 test('the knowledge step shows what it would search and leaves out, and changes nothing until the person agrees', async () => {
-  const repo = mkdtempSync(join(tmpdir(), 'duckdock-step-'));
+  const repo = scratch('step');
   mkdirSync(join(repo, 'docs'));
   writeFileSync(join(repo, 'README.md'), '# Shop\nThe shop sells tea.');
   writeFileSync(join(repo, 'AGENTS.md'), '# Rules\nNever deploy on Friday.');

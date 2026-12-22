@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
 
 const HOUR_MS = 3_600_000;
 const NEAR_MS = 1_000;
-const home = mkdtempSync(join(tmpdir(), 'duckdock-limits-'));
+const home = scratch('limits');
 process.env.DUCKDOCK_HOME = home;
 const db = await import('../src/db.js');
 const { setConnection } = db;
