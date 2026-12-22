@@ -20,6 +20,7 @@ const objectiveOf = (brief: unknown): string => briefShape.safeParse(brief).data
 const triggerRow = z.object({ pipeline_id: z.string().nullable(), agent_id: z.string().nullable().optional() });
 const projectRow = z.object({ pipeline_id: z.string().nullable() });
 const projectName = z.object({ id: z.string(), name: z.string() });
+const processRow = z.object({ name: z.string(), command: z.string(), task_id: z.string().nullable(), port: z.number().nullable(), state: z.string() });
 const PROPOSED_COMMAND = 'task.create';
 const proposedInput = z.object({ project_id: z.string().optional(), title: z.string().default(''), description: z.string().default(''), brief: z.unknown().optional(), kind: z.string().default('task'), parent_id: z.string().nullable().optional(), needs: z.array(z.string()).default([]), agent_id: z.string().nullable().optional(), pipeline: z.string().nullable().optional(), follow_up: z.string().optional(), pages: z.array(z.string()).default([]), changes_files: z.boolean().optional() });
 const proposalText = z.object({ items: z.array(z.object({ command: z.string(), input: z.unknown() })) });
@@ -95,6 +96,7 @@ export function madeIn(home: string, projectId: string, since: number, seen: { s
     const fallback = all(projectRow, 'SELECT pipeline_id FROM projects WHERE id = ?', projectId)[0]?.pipeline_id ?? null;
     const schedules = all(triggerRow, 'SELECT * FROM triggers WHERE project_id = ?', projectId).map((t) => routeOf(t.pipeline_id || t.agent_id ? t : { pipeline_id: fallback }, agents, pipelines));
     const home = projects.find((p) => p.id === projectId)?.name ?? '';
-    return { schedules, tasks: made, proposed: proposedTasks(proposals, home, projects, agents, pipelines), calls, held: tasks.filter((t) => seen.before.has(t.id)).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
+    const processes = all(processRow, 'SELECT name, command, task_id, port, state FROM processes WHERE project_id = ? AND started >= ? ORDER BY started', projectId, since).map((row) => ({ name: row.name, command: row.command, task: row.task_id, port: row.port, state: row.state }));
+    return { processes, schedules, tasks: made, proposed: proposedTasks(proposals, home, projects, agents, pipelines), calls, held: tasks.filter((t) => seen.before.has(t.id)).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
   } finally { db.close(); }
 }

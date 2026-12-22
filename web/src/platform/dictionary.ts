@@ -673,6 +673,7 @@ export interface Dict {
       terms: string;
       pictures: string;
       mapping: string;
+      requests: string;
       background: string;
     };
     taskLimit: string;
@@ -1089,6 +1090,10 @@ export interface Dict {
         about: string;
       };
       mapping: {
+        name: string;
+        about: string;
+      };
+      requests: {
         name: string;
         about: string;
       };

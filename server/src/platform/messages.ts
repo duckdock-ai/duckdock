@@ -157,6 +157,8 @@ export interface Messages {
   draftOnly: (name: string) => string;
   draftNobody: string;
   personAskedNotSaid: (words: string) => string;
+  personAskedNotRequest: (words: string) => string;
+  personAskedUnchecked: (words: string) => string;
   draftNotNeeded: (name: string) => string;
   draftDiscarded: string;
   draftChange: (answer: string) => string;

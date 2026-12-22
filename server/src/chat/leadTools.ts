@@ -5,6 +5,7 @@ import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
 import { askedByPerson, commandNamed, commands, consentedTo, personAsked, ConsentNeeded, LEAD_MODES, ProposeInstead, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
 import { PERSON_ASKED, proposeChange, type ProposalPlace } from './proposals.js';
+import { requestVerdict, type RequestVerdict } from './requestCheck.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
@@ -194,17 +195,25 @@ const MIN_ASKED_CHARS = 2;
 const personAskedField = z.string().optional().describe('The words of the person\'s message that ask you to make this change, copied exactly (for example: add a timezone column, fix it, create a task for this, start it). The epic and every task of a chain you make for such a request carry the words of that request. A wish they only describe or consider, a choice among options, a question or a request for a plan is not asking for the change: when the only words you could copy say what would be nice or what they think of (X would be nice, maybe Y), leave it out, as when the change is your own idea.');
 const plainWords = (said: string) => said.normalize('NFKC').toLowerCase().replace(/[\s"'«»“”.,!?;:]+/g, ' ').trim();
 export const saidInMessage = (words: string, message: string): boolean => { const plain = plainWords(words); return plain.length >= MIN_ASKED_CHARS && plainWords(message).includes(plain); };
-const notSaid = (words: string, said: Said): Said => ({ content: [{ type: 'text', text: m().personAskedNotSaid(words) }, ...said.content] });
+const toldFirst = (told: string, said: Said): Said => ({ content: [{ type: 'text', text: told }, ...said.content] });
 const gatedMode = (conversation: Pick<Conversation, 'mode'>) => modeOf(conversation) !== 'auto';
+const VERDICT_TOLD: Record<Exclude<RequestVerdict, 'request'>, (words: string) => string> = { not_request: (words) => m().personAskedNotRequest(words), unchecked: (words) => m().personAskedUnchecked(words) };
+async function askedVerdict(at: Asked, words: unknown): Promise<{ asked: boolean; told: string | null }> {
+  if (typeof words !== 'string') return { asked: false, told: null };
+  if (!saidInMessage(words, at.turn.text)) return { asked: false, told: m().personAskedNotSaid(words) };
+  if (modeOf(at.conversation) !== 'read') return { asked: true, told: null };
+  const verdict = await requestVerdict(at.turn, { projectId: at.project.id, message: at.turn.text, person: at.turn.sender?.id }, words);
+  return verdict === 'request' ? { asked: true, told: null } : { asked: false, told: VERDICT_TOLD[verdict](words) };
+}
 const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => ({
   name, description, shape: gatedMode(at.conversation) ? { ...shape, [PERSON_ASKED]: personAskedField } : shape,
   handler: async (args) => {
     const { [PERSON_ASKED]: words, ...rest } = args;
     const parsed = z.strictObject(shape).safeParse(rest);
     if (!parsed.success) return inputProblem(parsed.error);
-    const asked = typeof words === 'string' && saidInMessage(words, at.turn.text);
+    const { asked, told } = await askedVerdict(at, words);
     const answer = asked ? await askedByPerson(() => answered(at, handler, parsed.data)) : await answered(at, handler, parsed.data);
-    return typeof words === 'string' && !asked ? notSaid(words, answer) : answer;
+    return told ? toldFirst(told, answer) : answer;
   },
 });
 async function answered<A>(at: Asked, handler: (args: A) => Promise<Said>, args: A): Promise<Said> {
