@@ -33,6 +33,13 @@ version is cut is in `RELEASING.md`.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
+- **Preparing a task reaches the package registry under Auto.** DuckDock's own commands (the preparation, the project
+  check and command steps) took only the project's host list, which is empty by default, so under Auto `bun install`
+  was refused the registry, retried for ten minutes and then told you to fix the preparation command. These commands
+  now follow the project's permission mode like its agents: under Auto public addresses pass and are listed under Ran
+  without asking, and the private network stays closed. Under Ask and Read only the command stops at once and the task
+  waits on a question naming the address; once you allow it the step runs again. A refused address is named, with how
+  to allow it.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.

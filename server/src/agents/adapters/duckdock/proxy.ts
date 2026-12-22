@@ -12,10 +12,12 @@ const HEAD_END = '\r\n\r\n';
 const LOCAL_NAME = 'localhost';
 const UNSPECIFIED = ['0.0.0.0', '::'];
 const MAPPED = /^::ffff:/;
+const FORBIDDEN = '403 Forbidden';
+const WEB_PORTS = [HTTP_PORT, HTTPS_PORT];
 
 export type HostCheck = (host: string) => Promise<{ allow: boolean; reason?: string }>;
 export type LocalAnswer = (path: string, body: string) => Promise<string | null>;
-export interface Proxy { url: string; close(): void }
+export interface Proxy { url: string; close(): void; refused(): string[] }
 export const LOCAL_BODY_BYTES = 1_048_576;
 const LENGTH_HEADER = /^content-length:\s*(\d+)\s*$/im;
 const LOCAL_METHOD = 'POST';
@@ -67,20 +69,26 @@ export interface ProxyWays { privates?: boolean; resolve?: Resolve }
 const hostOfTarget = (target: string): string => (target.startsWith('[') ? target.slice(1, target.indexOf(']')) : target.slice(0, target.lastIndexOf(':') < 0 ? target.length : target.lastIndexOf(':')));
 export const privateReach = (guard: RunSpec['guard']): HostCheck => async (target) => (isPrivateName(hostOfTarget(target)) ? guard(NETWORK_ASK, { host: target }, false) : { allow: true });
 
-async function reached(target: Target, check: HostCheck, ways: ProxyWays): Promise<{ address: string } | { status: string; reason: string }> {
+type Reached = { address: string } | { status: string; reason: string };
+async function reached(target: Target, check: HostCheck, ways: ProxyWays, refused: Set<string>): Promise<Reached> {
+  const where = await reachedFrom(target, check, ways);
+  if (!('address' in where) && where.status === FORBIDDEN) refused.add(WEB_PORTS.includes(target.port) ? target.host : named(target.host, target.port));
+  return where;
+}
+async function reachedFrom(target: Target, check: HostCheck, ways: ProxyWays): Promise<Reached> {
   const asked = await check(named(target.host, target.port));
-  if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is not allowed` };
+  if (!asked.allow) return { status: FORBIDDEN, reason: asked.reason ?? `${target.host} is not allowed` };
   const found = await (ways.resolve ?? resolveAll)(target.host);
   const [first] = found;
   if (!first) return { status: '502 Bad Gateway', reason: `could not resolve ${target.host}` };
   const inner = ways.privates ? found.find((one) => isPrivateAddress(one.address.replace(MAPPED, '')) && !isLocalAddress(one.address)) : undefined;
   if (inner) {
     const asked = await check(named(inner.address.replace(MAPPED, ''), target.port));
-    if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is in the private network` };
+    if (!asked.allow) return { status: FORBIDDEN, reason: asked.reason ?? `${target.host} is in the private network` };
   }
   if (!found.some((one) => isLocalAddress(one.address))) return { address: first.address };
   const local = await check(named(LOCAL_NAME, target.port));
-  return local.allow ? { address: first.address } : { status: '403 Forbidden', reason: local.reason ?? `${target.host} is this machine` };
+  return local.allow ? { address: first.address } : { status: FORBIDDEN, reason: local.reason ?? `${target.host} is this machine` };
 }
 
 function answered(client: Socket, status: string, text: string) {
@@ -112,7 +120,7 @@ function serveLocal(client: Socket, path: string, first: Buffer, length: number,
   client.resume();
 }
 
-function serve(client: Socket, check: HostCheck, local: LocalAnswer | undefined, ways: ProxyWays) {
+function serve(client: Socket, check: HostCheck, local: LocalAnswer | undefined, ways: ProxyWays, refused: Set<string>) {
   let head = Buffer.alloc(0);
   const onData = (chunk: Buffer) => {
     head = Buffer.concat([head, chunk]);
@@ -125,7 +133,7 @@ function serve(client: Socket, check: HostCheck, local: LocalAnswer | undefined,
     if (path && local) { serveLocal(client, path, head.subarray(end + HEAD_END.length), Number(LENGTH_HEADER.exec(text)?.[1] ?? 0), local); return; }
     const target = end === -1 ? null : targetOf(text);
     if (!target) { refuse(client, '400 Bad Request', 'not a proxy request'); return; }
-    void reached(target, check, ways).then((where) => {
+    void reached(target, check, ways, refused).then((where) => {
       if (!('address' in where)) { refuse(client, where.status, where.reason); return; }
       relay(client, { ...target, host: where.address }, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
     });
@@ -135,13 +143,14 @@ function serve(client: Socket, check: HostCheck, local: LocalAnswer | undefined,
 }
 
 export function startProxy(check: HostCheck, local?: LocalAnswer, ways: ProxyWays = {}): Promise<Proxy> {
-  const server: Server = createServer((client) => serve(client, check, local, ways));
+  const refused = new Set<string>();
+  const server: Server = createServer((client) => serve(client, check, local, ways, refused));
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, LOOPBACK, () => {
       const address = server.address();
       if (!address || typeof address === 'string') { reject(new Error('the proxy did not get a port')); return; }
-      resolve({ url: `http://${LOOPBACK}:${address.port}`, close: () => server.close() });
+      resolve({ url: `http://${LOOPBACK}:${address.port}`, close: () => server.close(), refused: () => [...refused] });
     });
   });
 }

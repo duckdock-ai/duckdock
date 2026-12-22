@@ -42,7 +42,8 @@ import { extensionRunParts } from './extensionPoints.js';
 import { AgentRun, Started, agentSessions, takeSteered } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
-import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
+import { CHECK_TIMEOUT_MS, heldForHosts, policyOf, runCheck } from './stepPolicy.js';
+import type { Held } from '../shapes/stepResult.shared.js';
 import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxed.js';
 import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, cachesOf, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
@@ -89,7 +90,7 @@ export function enterForSteps(opened: Opened, project: Project, task: Pick<Task,
   return opened.enter({ taskId: task.id, worktree, git: () => gitReach(project, worktree, branch), readOnly: false, check });
 }
 
-export class PrepareFailed extends Error {}
+export class PrepareFailed extends Error { constructor(message: string, readonly held: Held | null = null) { super(message); } }
 const WRITE_REFUSED = /\b(EPERM|EACCES|EROFS|PermissionDenied|Operation not permitted|Permission denied|Read-only file system)\b/i;
 export async function workplace(project: Project, task: Task, opened: Opened): Promise<{ worktree: string; branch: string }> {
   const { worktree, branch, made } = await opened.workspace.prepare(project, task);
@@ -104,6 +105,8 @@ export async function workplace(project: Project, task: Task, opened: Opened): P
   const prepared = await runCheck(command, worktree, confinement, CHECK_TIMEOUT_MS, entered.at).finally(() => entered.close());
   if (!prepared.ok) {
     await dropWorktree(project, worktree);
+    const held = heldForHosts(prepared, m().preparingDoing(command));
+    if (held) throw new PrepareFailed(held.text, held);
     const sandboxed = confinement !== null && entered.at?.confines !== true;
     throw new PrepareFailed(sandboxed && WRITE_REFUSED.test(prepared.output) ? m().prepareWriteRefused(command, prepared.output) : m().prepareFailed(command, prepared.output));
   }
