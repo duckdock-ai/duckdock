@@ -26,6 +26,22 @@ export function startProcess<const In extends SpawnOptions.Writable = 'ignore', 
   return child;
 }
 
+export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: string) => void): Promise<void> {
+  const decoder = new TextDecoder();
+  let rest = '';
+  for await (const chunk of stream) {
+    const lines = `${rest}${decoder.decode(chunk, { stream: true })}`.split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) if (line.trim()) take(line);
+  }
+  if (rest.trim()) take(rest);
+}
+
+export function runProgram(command: string[], cwd: string): { code: number; out: string; err: string } {
+  const ran = Bun.spawnSync(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
+  return { code: ran.exitCode, out: ran.stdout.toString(), err: ran.stderr.toString() };
+}
+
 export async function stopProcess(child: Subprocess): Promise<void> {
   child.kill('SIGTERM');
   await child.exited;

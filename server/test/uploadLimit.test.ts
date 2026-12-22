@@ -3,18 +3,18 @@ import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { MAX_INPUT_FILE_BYTES, MAX_INPUT_FILE_MIB, MAX_REQUEST_BYTES } from '../src/fields/uploads.shared.js';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_MS = 120_000;
 const PICTURE_TOO_LARGE_BYTES = 6_000_000;
 const OVER_THE_REQUEST_LIMIT = MAX_REQUEST_BYTES + 1;
 const idShape = z.object({ id: z.string() });
 
-let instance: Instance;
+let instance: App;
 let repo: string;
 let projectId: string;
 beforeAll(async () => {
-  instance = await startInstance();
+  instance = await startApp();
   repo = repository({ 'README.md': 'uploads\n' });
   projectId = (await instance.call('project.create', { repo_path: repo, name: 'Uploads' }, idShape)).id;
 }, TEST_MS);

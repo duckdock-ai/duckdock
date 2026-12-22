@@ -1,6 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const prompts: string[] = [];
 const ANSWER = 'The fee rounding is waiting for your call on half-cents.';

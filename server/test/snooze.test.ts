@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { nextWake, snoozedNow, snoozeItem } from '../src/notify/snooze.shared.js';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const HOUR_MS = 3_600_000;
 const START_WITHIN_MS = 60_000;
@@ -11,13 +11,13 @@ const MONTH_AND_A_DAY_MS = 31 * 24 * HOUR_MS;
 const made = z.object({ id: z.string() });
 const snoozedShape = z.array(z.object({ kind: z.string(), id: z.string(), wait: z.string(), title: z.string(), until: z.number() }));
 
-let dock: Instance;
+let dock: App;
 let repo = '';
 let taskId = '';
 
 beforeAll(async () => {
   repo = repository({ 'README.md': '# Pond\n' });
-  dock = await startInstance();
+  dock = await startApp();
   const projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, made)).id;
   taskId = (await dock.call('task.create', { project_id: projectId, title: 'Teach the ducks to swim', changes_files: true }, made)).id;
 }, START_WITHIN_MS);

@@ -4,7 +4,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const TEST_WITHIN_MS = 120_000;
@@ -17,13 +17,13 @@ const stateShape = z.object({ tasks: z.array(taskShape) });
 const weekShape = z.object({ score: z.object({ tasks: z.number(), failed: z.number(), first_time: z.number() }) });
 const runShape = z.array(z.object({ steps: z.array(z.object({ status: z.string(), note: z.string() })) }));
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let agentId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Never started' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());

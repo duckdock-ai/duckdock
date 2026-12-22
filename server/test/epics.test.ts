@@ -2,17 +2,17 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const made = z.object({ id: z.string(), status: z.string(), kind: z.string(), parent_id: z.string().nullable() });
 const stateShape = z.object({ tasks: z.array(made) });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Epics' }, z.object({ id: z.string() }))).id;
 });

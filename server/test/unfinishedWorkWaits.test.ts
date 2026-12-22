@@ -4,8 +4,9 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;
@@ -53,18 +54,15 @@ function nextOf(messages: Message[]): Response {
   return step ? step() : said(whole.includes(UNREPORTED) ? LAST_WORDS : 'Done.');
 }
 
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => (new URL(req.url).pathname === '/v1/messages' ? nextOf(askedShape.parse(await req.json()).messages) : new Response('not found', { status: 404 })),
-});
+const model = fakeServer(async (req) => (new URL(req.url).pathname === '/v1/messages' ? nextOf(askedShape.parse(await req.json()).messages) : new Response('not found', { status: 404 })));
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let coder: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'calc.py': 'def add(a, b):\n    return a + b\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Calc' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
@@ -74,7 +72,7 @@ beforeAll(async () => {
   db.close();
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 async function waitingTask(title: string) {
   const made = await dock.call('task.create', { project_id: projectId, title, description: title, agent_id: coder, start: true }, idShape);

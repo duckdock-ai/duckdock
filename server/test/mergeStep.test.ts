@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { git, repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 30_000;
@@ -13,12 +13,12 @@ const taskShape = z.object({ id: z.string(), status: z.string(), delivered: z.st
 const stateShape = z.object({ tasks: z.array(taskShape) });
 const delivered = z.object({ into: z.string(), method: z.string(), before: z.string(), after: z.string(), files: z.array(z.object({ path: z.string() })), cleanup: z.string() });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n', 'notes.txt': 'mine\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Merges' }, idShape)).id;
 }, TEST_WITHIN_MS);

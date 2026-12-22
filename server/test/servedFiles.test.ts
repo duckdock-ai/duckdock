@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_WITHIN_MS = 30_000;
 const fileShape = z.object({ id: z.string() });
 const PAGE_WITH_SCRIPT = '<!doctype html><script>fetch("/api/state")</script>';
 const DRAWING_WITH_SCRIPT = '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/state")</script></svg>';
 
-let dock: Instance;
+let dock: App;
 let projectId = '';
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   projectId = (await dock.call('project.create', { repo_path: repository({ 'a.txt': 'a' }) }, z.object({ id: z.string() }))).id;
 }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); });

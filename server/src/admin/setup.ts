@@ -34,9 +34,9 @@ async function readMachine(): Promise<MachineFacts> {
   const [programs, claude] = await Promise.all([machineSteps(), accountAt('claude')]);
   return { programs, claude: { installed: claude.installed, signedIn: claude.signedIn } };
 }
-const machine = cache<MachineFacts>({ name: 'setup.machine', maxEntries: MACHINE_FACTS_KEPT, dropOn: () => ({ auth: () => { rereadMachine(); } }) });
+const machine = cache<MachineFacts>({ name: 'setup.machine', maxEntries: MACHINE_FACTS_KEPT, dropOn: () => ({ auth: () => { void rereadMachine(); } }) });
 const machineFacts = (recheck: boolean) => machine.load(MACHINE_KEY, readMachine, { anew: recheck });
-function rereadMachine() { machineFacts(true).catch((e: unknown) => console.error('duckdock setup machine check failed:', e instanceof Error ? e.message : String(e))); }
+function rereadMachine(): Promise<void> { return machineFacts(true).then(() => undefined, (e: unknown) => { console.error('duckdock setup machine check failed:', e instanceof Error ? e.message : String(e)); }); }
 export const checkMachineAtStart = rereadMachine;
 
 function agentStep(facts: MachineFacts): SetupStep {

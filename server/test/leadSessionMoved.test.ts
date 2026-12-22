@@ -2,6 +2,9 @@ import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const USAGE = { input_tokens: 1, output_tokens: 1 };
 const DEAD_SESSION = 'session-of-another-account';

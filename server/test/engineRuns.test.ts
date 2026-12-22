@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;
@@ -20,7 +21,7 @@ const FIX = 'Make the check pass';
 const STOP = 'Stop the slow check';
 const FIXED = 'fixed.txt';
 const ALSO = 'Also keep the readme as it is.';
-const marks = mkdtempSync(join(tmpdir(), 'duckdock-engine-'));
+const marks = scratch('engine');
 const PID_FILE = join(marks, 'check.pid');
 const CHECK_STARTED = join(marks, 'check.started');
 
@@ -41,15 +42,13 @@ function nextOf(messages: Message[]): Response {
   if (text(last).includes('report_result')) return said('Done.');
   return calls('report_result', { summary: 'Wrote the file.' });
 }
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     return nextOf(askedShape.parse(await req.json()).messages);
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let slowRepo: string;
 let projectId: string;
@@ -57,7 +56,7 @@ let slowProjectId: string;
 let coder: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   slowRepo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Rework' }, idShape)).id;
@@ -70,7 +69,7 @@ beforeAll(async () => {
   db.close();
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); for (const dir of [repo, slowRepo, marks]) rmSync(dir, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); for (const dir of [repo, slowRepo, marks]) rmSync(dir, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -93,6 +92,11 @@ test('stopping a task during its check stops the check command at once and the t
   expect(await dock.call('task.stop', { id: task.id }, z.object({ stopped: z.boolean() }))).toEqual({ stopped: true });
   await until(async () => (alive(pid) ? undefined : true), WAIT_MS, 'the check command to end');
   expect((await taskOf(task.id))?.status).toBe('blocked');
+  rmSync(CHECK_STARTED);
   await dock.call('task.update', { id: task.id, status: 'ready' }, z.unknown());
   await until(async () => ((await taskOf(task.id))?.status === 'running' ? true : undefined), WAIT_MS, 'the task to run again');
+  await until(async () => (existsSync(CHECK_STARTED) ? true : undefined), WAIT_MS, 'the check to start again');
+  const again = Number(readFileSync(PID_FILE, 'utf8').trim());
+  await dock.call('task.stop', { id: task.id }, z.unknown());
+  await until(async () => (alive(again) ? undefined : true), WAIT_MS, 'the second check command to end');
 }, TEST_WITHIN_MS);

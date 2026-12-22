@@ -3,6 +3,9 @@ import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const prompts: string[] = [];
 const textOf = (message: SDKUserMessage | undefined): string => {

@@ -8,6 +8,9 @@ import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { createProject, currentConversation, getProject, listConnections, type Project } from '../src/db.js';
 import { present } from '../src/platform/present.shared.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-claude-env-'));
 const SERVER_SECRETS = { GITHUB_TOKEN: 'ghp-server', AWS_SECRET_ACCESS_KEY: 'aws-server', AWS_REGION: 'eu-west-1', STRIPE_API_KEY: 'sk-server' };

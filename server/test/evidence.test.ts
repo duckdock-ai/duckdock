@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { git, repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;
@@ -52,9 +53,7 @@ const reviewTwice = (messages: z.infer<typeof askedShape>['messages']): Response
     : calls('submit_review', { verdict: 'pass', summary: 'Fixed.', ...(JSON.stringify(messages).includes(EARLIER_SHOWN) ? { earlier: { 1: 'declined' } } : {}) });
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const asked = askedShape.parse(await req.json());
     if (JSON.stringify(asked.system ?? '').includes('You are the doubter')) return plainAnswer('NOTHING');
@@ -64,17 +63,17 @@ const model = Bun.serve({
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
     return script ? script(answered(asked.messages)) : said('Done.');
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let coder: string;
 let reviewer: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Evidence' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off', check_command: 'true' }, z.unknown());
@@ -86,7 +85,7 @@ beforeAll(async () => {
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
   reviewer = (await dock.call('agent.create', { name: 'Fake reviewer', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const waiting = (id: string) => until(async () => { const task = await taskOf(id); return task?.status === 'review' ? task : undefined; }, WAIT_MS, 'the task to wait for the person');

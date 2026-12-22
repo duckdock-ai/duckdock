@@ -9,7 +9,7 @@ test('a test file starts with only what the preload made, never what another tes
     tasks: listTasks().map((task) => task.title),
     connections: listConnections().map((connection) => connection.name),
     services: listServiceConnections().map((connection) => connection.name),
-  }).toEqual({ projects: [], tasks: [], connections: ['Claude Code'], services: [] });
+  }).toEqual({ projects: [], tasks: [], connections: [], services: [] });
 });
 
 test('a test file starts with its own empty temporary folder, so a run start never walks what other files left', () => {

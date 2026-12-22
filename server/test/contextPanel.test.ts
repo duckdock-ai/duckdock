@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { outputsOf } from '../src/chat/outputs.shared.js';
 import { repository } from './kit/git.js';
-import { startInstance, type Instance } from './kit/instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const made = z.object({ id: z.string() });
-let dock: Instance;
+let dock: App;
 let repo = '';
 let projectId = '';
 
@@ -15,7 +15,7 @@ beforeAll(async () => {
   repo = repository({ 'AGENTS.md': '# Rules\n', 'CLAUDE.md': '@AGENTS.md\n' });
   mkdirSync(join(repo, '.duckdock'));
   writeFileSync(join(repo, '.duckdock', 'process.yaml'), 'version: 1\n');
-  dock = await startInstance();
+  dock = await startApp();
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, made)).id;
 });
 
