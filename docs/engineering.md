@@ -451,15 +451,15 @@ the test file.
 | Need | Helper |
 |---|---|
 | Data folder, temporary folder, database | the preload `server/test/kit/preload.ts` |
-| A temporary folder | `scratch` (`server/test/kit/temp.ts`) |
-| Wait for a state | `until` (`server/test/kit/wait.ts`) |
-| Move time | `fakeClock`, `moveDate` (`server/test/kit/clock.ts`) |
+| A temporary folder | `scratch`; `shortScratch` for a unix socket, whose path must stay short (`server/test/kit/temp.ts`) |
+| Wait for a state | `until`, `untilIdle`, `within`, `nextTurn` (`server/test/kit/wait.ts`) |
+| Move time | `fakeClock`; `letTimePass` only for a time that passes inside code the test does not drive (`server/test/kit/clock.ts`) |
 | DuckDock's HTTP API | `startApp` (`server/test/kit/app.ts`) |
 | DuckDock as its own process | `startInstance` (`server/test/kit/instance.ts`), only for the files in `realProcess` |
 | A model | `scriptedModel`, `fakeModel` (`server/test/kit/model.ts`) |
-| A fake outside service | `fakeServer` (`server/test/kit/server.ts`) |
+| A fake outside service | `fakeServer`, `answerLate` for one that answers slowly (`server/test/kit/server.ts`) |
 | A git repository | `repository`, `git`, `commitAll` (`server/test/kit/git.ts`) |
-| A process, a fake program on `PATH` | `startProcess`, `fakePrograms` (`server/test/kit/process.ts`) |
+| A process, a fake program on `PATH`, a fake local engine | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram` (`server/test/kit/process.ts`) |
 | The lead agent's options | `server/test/kit/lead.ts` |
 | Core plugins | `import './kit/core.js'` in the file that needs them |
 | The Claude Code connection | `claudeCodeConnection` (`server/test/kit/connections.ts`) |
@@ -504,9 +504,11 @@ folder (`server/test/kitPreload.test.ts`).
 
 - **No real sleeps.** A test waits for an event, or polls a state with `until` and a named limit. A time
   the test is about (a cache's time to live, a poll interval, a threshold) is moved with
-  `server/test/kit/clock.ts` or given to the module as a parameter, such as the pull and checks intervals
+  `fakeClock` or given to the module as a parameter, such as the pull and checks intervals
   `startApp({ hosting })` passes to `server/src/hosting/timing.ts`; never an environment variable read
   only by tests.
+  What is left is a time that passes inside code the test does not drive, such as a back-off in a
+  process it started: `letTimePass` with a constant named for that time, never to wait for a state.
 - **Time limits.** A test that starts DuckDock, a process or a model names its limit as a constant
   (`TEST_WITHIN_MS`). A test file takes at most a few seconds; one that needs more is split or its work
   made smaller, and a long one is a finding.

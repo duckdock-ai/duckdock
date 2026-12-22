@@ -4,6 +4,7 @@ import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
 
 claudeCodeConnection();
 
@@ -36,7 +37,7 @@ const { m } = await import('../src/platform/i18n.js');
 const operator = { kind: 'operator' } as const;
 type Project = ReturnType<typeof createProject>;
 const fresh = (name: string) => createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-const idle = async (project: Project) => { await Promise.resolve(); while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (project: Project) => { await Promise.resolve(); await untilIdle(() => chatBusy(currentConversation(project.id, signedBy()).id), 'the chat to be idle'); };
 
 function admitted(project: Project, text: string, { asked = true, started = false } = {}): string {
   const id = newId();

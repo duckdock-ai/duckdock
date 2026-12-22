@@ -6,6 +6,8 @@ import { announce } from '../src/platform/lifecycle.js';
 import { run, type PersonRef } from '../src/platform/command.js';
 import { personNotesList } from '../src/chat/personNotes.js';
 import { signedBy } from '../src/people/people.ee.js';
+import { untilIdle } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const SMALL = 'small-model';
 const REVIEW_WAIT_STEPS = 200;
@@ -13,16 +15,14 @@ const REVIEW_WAIT_MS = 10;
 const asked = z.object({ model: z.string(), system: z.string() });
 let reviews = 0;
 const answer = JSON.stringify({ person_add: ['Wants the plan before the code.'], person_remove: [], project: [{ kind: 'decision', title: 'Plans are agreed before code', text: 'Said in the conversation.' }] });
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     if (new URL(req.url).pathname === '/v1/models') return Response.json({ data: [{ type: 'model', id: SMALL, display_name: 'Small', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: SMALL, last_id: SMALL });
     const body = asked.parse(await req.json());
     const review = body.system.startsWith('You keep what DuckDock remembers');
     if (review) reviews += 1;
     return Response.json({ id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: review ? answer : 'ru: x\nen: x' }], usage: { input_tokens: 10, output_tokens: 5 } });
-  },
-});
+  }
+);
 const KEYS = ['service_memory_model', 'service_memory_connection', 'chat_memory_interval', 'roles', 'access'];
 const before = KEYS.map((key) => [key, getSetting(key)] as const);
 const endpoint = createConnection({ name: 'Local', runtime: 'claude-code', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}` });
@@ -37,7 +37,7 @@ setSetting('roles', JSON.stringify([
 ]));
 setSetting('access', 'shared');
 afterAll(() => {
-  model.stop(true);
+  model.stop();
   deleteConnection(endpoint.id);
   for (const [key, value] of before) { if (value === undefined) forgetSetting(key); else setSetting(key, value); }
 });
@@ -51,7 +51,7 @@ async function answered(conversation: Conversation, sender: PersonRef | undefine
   addChat(conversation.project_id, 'user', 'Show me the plan before you write any code.', { conversationId: conversation.id });
   addChat(conversation.project_id, 'agent', 'Understood.', { conversationId: conversation.id });
   announce('leadAnswered', { conversationId: conversation.id, sender });
-  for (let step = 0; step < REVIEW_WAIT_STEPS && !getConversation(conversation.id)?.remembered; step += 1) await Bun.sleep(REVIEW_WAIT_MS);
+  await untilIdle(() => !getConversation(conversation.id)?.remembered, 'the review to remember the conversation', REVIEW_WAIT_STEPS * REVIEW_WAIT_MS).catch(() => true);
   return getConversation(conversation.id);
 }
 

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
 
 claudeCodeConnection();
 
@@ -46,7 +47,7 @@ const made = (title: string, status: 'backlog' | 'running' | 'review' = 'backlog
   setTask(task.id, { status }, false);
   return task.id;
 };
-const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (id: string) => { await untilIdle(() => chatBusy(id), 'the chat to be idle'); };
 const spoken = (lines: { role: string; text: string }[]) => lines.filter((line) => line.role === 'user' || line.role === 'agent');
 const said = (id: string) => spoken(listChat(id)).map((line) => [line.role, line.text]);
 

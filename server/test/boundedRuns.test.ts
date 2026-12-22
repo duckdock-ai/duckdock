@@ -1,23 +1,20 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitWith } from '../src/platform/gitRun.js';
 import { m } from '../src/platform/i18n.js';
 import { ENDED, runBounded } from '../src/platform/shell.js';
 import { withStop } from '../src/platform/stopSignal.js';
+import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
 const SHORT_MS = 300;
 const WAIT_MS = 5000;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-async function gone(pid: number) {
-  const until = Date.now() + WAIT_MS;
-  while (alive(pid) && Date.now() < until) await Bun.sleep(50);
-  return !alive(pid);
-}
+const gone = (pid: number): Promise<boolean> => until(() => (alive(pid) ? undefined : true), WAIT_MS, 'the process to end').catch(() => false);
 
 test('a command past its time is ended with everything it started, and the run says it timed out', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duckdock-bounded-'));
+  const dir = scratch('bounded');
   const pidFile = join(dir, 'child.pid');
   const began = Date.now();
   const ran = await runBounded('sh', ['-c', `sleep 60 & echo $! > ${pidFile}; wait`], { cwd: dir, env: process.env, timeoutMs: SHORT_MS });
@@ -28,7 +25,7 @@ test('a command past its time is ended with everything it started, and the run s
 });
 
 test('a stop of the step ends the commands it runs, and git called inside a stopped step fails with the reason', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duckdock-bounded-'));
+  const dir = scratch('bounded');
   const stop = new AbortController();
   const running = withStop(stop.signal, () => runBounded('sh', ['-c', 'sleep 60'], { cwd: dir, env: process.env, timeoutMs: 0 }));
   stop.abort();
@@ -38,7 +35,7 @@ test('a stop of the step ends the commands it runs, and git called inside a stop
 });
 
 test('git never waits for a person to type a password', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duckdock-bounded-'));
+  const dir = scratch('bounded');
   expect(await gitWith(dir, {}, ['-c', 'alias.env=!env', 'env'])).toContain('GIT_TERMINAL_PROMPT=0');
   rmSync(dir, { recursive: true, force: true });
 });

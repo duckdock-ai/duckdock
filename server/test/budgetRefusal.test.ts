@@ -10,9 +10,11 @@ import { runFailedOf } from '../src/flows/systemProblems.js';
 import { hereFailedLine } from '../src/here/hereRun.js';
 import { chatBusy, sendChat } from '../src/chat/chat.js';
 import { m } from '../src/platform/i18n.js';
+import { untilIdle } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
 const asked: string[] = [];
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(request) { asked.push(new URL(request.url).pathname); return Response.json({ data: [{ id: 'own-model', object: 'model' }] }); } });
+const server = fakeServer((request) => { asked.push(new URL(request.url).pathname); return Response.json({ data: [{ id: 'own-model', object: 'model' }] }); });
 const project = createProject({ name: 'Budget refusal', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const gift = createConnection({ name: 'Gift credits', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: 'gpt-5-mini', secret: seal('key') });
 setConnection(gift.id, { ok: 1, checked: Date.now(), budget: weightedOfDollars(3), budget_period: 'none' });
@@ -21,7 +23,7 @@ startRunRow({ id, kind: RUN_KIND.lead, projectId: project.id, agent: 'Lead', run
 endRunRow(id, 'ok', { tokens_in: 0, tokens_out: 0, weighted: weightedOfDollars(3.5) }, 'gpt-5-mini');
 setSetting('chat_runtime', 'duckdock');
 setSetting('chat_connection', gift.id);
-afterAll(() => { server.stop(true); deleteConnection(gift.id); forgetSettingsStartingWith('chat_connection'); forgetSettingsStartingWith('chat_runtime'); });
+afterAll(() => { server.stop(); deleteConnection(gift.id); forgetSettingsStartingWith('chat_connection'); forgetSettingsStartingWith('chat_runtime'); });
 const said = m().budgetSpent('Gift credits', 3.5, 3, 'usd');
 
 test('a used-up budget refuses the connection with the budget reason and what was spent of what', async () => {
@@ -34,7 +36,7 @@ test('a used-up budget refuses the connection with the budget reason and what wa
 test('the lead says the budget is used up, not that the connection is broken, and asks the model nothing', async () => {
   asked.length = 0;
   sendChat(project.id, 'Hello');
-  while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve, 5));
+  await untilIdle(() => chatBusy(currentConversation(project.id, signedBy()).id), 'the chat to be idle');
   const failure = listChat(currentConversation(project.id, signedBy()).id).findLast((line) => line.role === 'failure');
   expect(failure ? modelFailure(failure.text) : undefined).toEqual({ reason: 'budget', detail: said });
   expect(asked.filter((path) => path.endsWith('/chat/completions'))).toEqual([]);

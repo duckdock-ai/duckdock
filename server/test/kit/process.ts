@@ -37,8 +37,10 @@ export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: 
   if (rest.trim()) take(rest);
 }
 
-export function runProgram(command: string[], cwd: string): { code: number; out: string; err: string } {
-  const ran = Bun.spawnSync(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
+export interface RunOptions { cwd?: string; env?: Record<string, string | undefined> }
+
+export function runProgram(command: string[], options: RunOptions = {}): { code: number; out: string; err: string } {
+  const ran = Bun.spawnSync(command, { cwd: options.cwd ?? process.cwd(), env: options.env ?? process.env, stdout: 'pipe', stderr: 'pipe' });
   return { code: ran.exitCode, out: ran.stdout.toString(), err: ran.stderr.toString() };
 }
 
@@ -104,3 +106,6 @@ export function fakePrograms(programs: Record<string, string>): Programs {
   }
   return { bin, path: `${bin}${delimiter}${process.env.PATH ?? ''}` };
 }
+
+export const FAKE_ENGINE = join(import.meta.dir, 'fakeEngine.ts');
+export const fakeEngineProgram = (mode: string, pids: string): string => `#!/bin/sh\nexec "${process.execPath}" "${FAKE_ENGINE}" ${mode} "${pids}" "$@"\n`;

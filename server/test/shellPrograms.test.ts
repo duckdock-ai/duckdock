@@ -1,14 +1,14 @@
-import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { allowedProgram, program, UnknownProgram } from '../src/agents/adapters/duckdock/programs.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-programs-')));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+const SHELL_TEST_MS = 15_000;
+const root = realpathSync(scratchFolder('programs'));
 const work = realpathSync(mkdtempSync(join(root, 'work-')));
 const scratch = realpathSync(mkdtempSync(join(root, 'scratch-')));
 const outside = realpathSync(mkdtempSync(join(root, 'outside-')));
@@ -35,18 +35,18 @@ test('a program outside the known list is refused even when it is named like the
   expect(() => allowedProgram('bash')).toThrow(UnknownProgram);
   expect(allowedProgram(program('bash'))).toBe(program('bash'));
   expect(allowedProgram(program('self'))).toBe(program('self'));
-});
+}, SHELL_TEST_MS);
 
 test('the shell refuses to start in a folder outside the run\'s place', async () => {
   const place = placeOf(false);
   const moved: ShellPlace = { ...place, scope: { ...place.scope, cwd: outside } };
-  expect(bash(moved, 'pwd')).rejects.toThrow('outside the working copy');
-});
+  await expect(bash(moved, 'pwd')).rejects.toThrow('outside the working copy');
+}, SHELL_TEST_MS);
 
 test('normal commands still run with isolation off', async () => {
   expect(await bash(placeOf(false), 'echo hello; pwd')).toEqual({ text: `hello\n${work}` });
-});
+}, SHELL_TEST_MS);
 
 test.if(sandboxReady())('normal commands still run with isolation on', async () => {
   expect(await bash(placeOf(true), 'echo hello; pwd')).toEqual({ text: `hello\n${work}` });
-});
+}, SHELL_TEST_MS);

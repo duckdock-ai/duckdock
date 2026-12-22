@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import '../src/flows/rules.js';
@@ -10,19 +9,20 @@ import { run } from '../src/platform/command.js';
 import { ruleSetApply, seedRuleSets } from '../src/flows/ruleCommands.js';
 import { proposeGotcha } from '../src/knowledge/fromFindings.js';
 import { m } from '../src/platform/i18n.js';
+import { until } from './kit/wait.js';
+import { letTimePass } from './kit/clock.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-make-check-'));
+const repo = scratch('make-check');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const WAIT_MS = 2000;
 const STEP_MS = 20;
+const QUIET_FOR_MS = WAIT_MS / 4;
 const operator = { kind: 'operator' as const };
 const project = createProject({ name: 'Checks', repo_path: repo, base_branch: 'main', slots: 1 });
 const finding = { file: 'src/api/orders.ts', line: 12, severity: 'major', text: 'The handler swallows the error of the database call' };
 const madeChecks = (): Task[] => listTasks().filter((task) => task.project_id === project.id && task.title.startsWith(m().makeCheckTitle('')));
-async function settled<T>(read: () => T, done: (value: T) => boolean): Promise<T> {
-  for (let waited = 0; waited < WAIT_MS && !done(read()); waited += STEP_MS) await new Promise((resolve) => setTimeout(resolve, STEP_MS));
-  return read();
-}
+const settled = <T>(read: () => T, done: (value: T) => boolean): Promise<T> => until(() => { const value = read(); return done(value) ? value : undefined; }, WAIT_MS, 'the rule to act', STEP_MS).catch(() => read());
 
 test('a review finding that comes back in the same place becomes a backlog task to make it a check, through a shipped rule set', async () => {
   seedRuleSets();
@@ -30,7 +30,7 @@ test('a review finding that comes back in the same place becomes a backlog task 
   expect(set).toBeDefined();
   await run(ruleSetApply, { set_id: set?.id ?? '', project_id: project.id }, operator);
   proposeGotcha(createTask({ project_id: project.id, title: 'Orders page' }), 'Review', [finding]);
-  await new Promise((resolve) => setTimeout(resolve, WAIT_MS / 4));
+  await letTimePass(QUIET_FOR_MS);
   expect(madeChecks()).toEqual([]);
   const second = createTask({ project_id: project.id, title: 'Refunds' });
   proposeGotcha(second, 'Review', [finding]);

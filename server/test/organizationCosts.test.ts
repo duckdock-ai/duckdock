@@ -4,27 +4,24 @@ import { connectionCosts, connectionUpdate } from '../src/agents/connectionComma
 import { publicConnections, seal } from '../src/agents/connections.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
+import { fakeServer } from './kit/server.js';
 
 const operator: Actor = { kind: 'operator' };
 const ADMIN = 'admin-key-for-costs';
 const MODEL_KEY = 'project-key-for-models';
 const seen: { auth: string | null; query: URLSearchParams }[] = [];
 const bucket = (start: number, values: number[]) => ({ object: 'bucket', start_time: start, end_time: start + 86_400, results: values.map((value) => ({ object: 'organization.costs.result', amount: { value, currency: 'usd' }, line_item: null, project_id: null })) });
-const server = Bun.serve({
-  hostname: '127.0.0.1',
-  port: 0,
-  fetch(request) {
+const server = fakeServer((request) => {
     const url = new URL(request.url);
     seen.push({ auth: request.headers.get('authorization'), query: url.searchParams });
     if (request.headers.get('authorization') !== `Bearer ${ADMIN}`) return Response.json({ error: { message: 'Incorrect API key provided', type: 'invalid_request_error' } }, { status: 401 });
     if (url.searchParams.get('page') === 'next') return Response.json({ object: 'page', data: [bucket(200, [0.5])], has_more: false, next_page: null });
     return Response.json({ object: 'page', data: [bucket(100, [1.25, 0.25]), bucket(186_500, [])], has_more: true, next_page: 'next' });
-  },
 });
 const before = process.env.OPENAI_BASE_URL;
 process.env.OPENAI_BASE_URL = `http://127.0.0.1:${server.port}/v1`;
 afterAll(() => {
-  server.stop(true);
+  server.stop();
   if (before === undefined) delete process.env.OPENAI_BASE_URL; else process.env.OPENAI_BASE_URL = before;
 });
 

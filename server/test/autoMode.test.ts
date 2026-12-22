@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -17,8 +17,10 @@ import { webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
 import { createPermissionRule, createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
+import { fakeServer } from './kit/server.js';
+import { scratch } from './kit/temp.js';
 
-const root = mkdtempSync(join(tmpdir(), 'duckdock-auto-'));
+const root = scratch('auto');
 const copy = join(root, 'copy');
 mkdirSync(copy);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -182,7 +184,7 @@ test('where pages read freely but the shell asks about an address, the task says
 });
 
 test('a page name that resolves public at the check and private at the fetch is refused: the address checked is the address used', async () => {
-  const inside = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('the secret of this machine') });
+  const inside = fakeServer(() => new Response('the secret of this machine'));
   const answers = [[{ address: '93.184.215.14' }], [{ address: '127.0.0.1' }]];
   const asked: string[] = [];
   const guard = async (tool: string, input: Record<string, unknown>) => { asked.push(`${tool} ${String(input.host)}`); return { allow: false, reason: 'not listed' }; };
@@ -196,5 +198,5 @@ test('a page name that resolves public at the check and private at the fetch is 
   expect(second.isError).toBe(true);
   expect(asked).toEqual([`${NETWORK_ASK} localhost:${inside.port}`]);
   proxy.close();
-  void inside.stop(true);
+  void inside.stop();
 });

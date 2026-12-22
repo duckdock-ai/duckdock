@@ -1,7 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, mapEdgesOf, mapNodesOf, mapStateOf, type Project } from '../src/db.js';
 import { orm } from '../src/db/connection.js';
@@ -15,6 +13,9 @@ import { onAnnounced } from '../src/platform/bus.js';
 import { classifyUpdate } from '../src/map/changeClassifier.js';
 import { compareFingerprints, contentFingerprint, type FileFingerprint } from '../src/map/fingerprint.js';
 import { BASE_MOVE, MAP_STATUS, PASS } from '../src/map/mapShapes.shared.js';
+import { untilIdle } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { commitAll, git } from './kit/git.js';
 
 const EVENT_WAIT_MS = 30_000;
 const POLL_MS = 100;
@@ -28,13 +29,14 @@ const PADDING = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`src/oth
 const FLOW = "import { save } from '../db/store.js';\n\nexport function runFlow(input: string): string {\n  return save(input);\n}\n";
 
 function repoWith(files: Record<string, string>): string {
-  const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-'));
+  const repo = scratch('map');
   folders.push(repo);
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
   }
-  execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+  git(repo, 'init', '-q', '-b', 'main');
+  commitAll(repo, 'init');
   return repo;
 }
 
@@ -44,7 +46,7 @@ function commit(repo: string, files: Record<string, string | null>): void {
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
   }
-  execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm change', { cwd: repo });
+  commitAll(repo, 'change');
 }
 
 const projectOn = (repo: string): Project => createProject({ name: 'Map', repo_path: repo, base_branch: 'main', slots: 1 });
@@ -143,8 +145,7 @@ test('a merge into the base branch updates the map without anyone asking', async
   startMapUpdates();
   commit(repo, { 'src/db/extra.ts': 'export function extra(): number {\n  return 1;\n}\n' });
   announce('baseMoved', { projectId: project.id, by: BASE_MOVE.merge });
-  const until = Date.now() + EVENT_WAIT_MS;
-  while (Date.now() < until && !mapNodesOf(project.id).some((node) => node.name === 'extra')) await Bun.sleep(POLL_MS);
+  await untilIdle(() => !mapNodesOf(project.id).some((node) => node.name === 'extra'), 'the map to read the new file', EVENT_WAIT_MS).catch(() => true);
   expect(mapNodesOf(project.id).some((node) => node.name === 'extra')).toBe(true);
 }, EVENT_WAIT_MS + EVENT_WAIT_MS);
 

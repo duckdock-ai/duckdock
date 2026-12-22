@@ -98,10 +98,10 @@ const { onAnnounced } = await import('../src/platform/bus.js');
 const { outcomeOf } = await import('../src/chat/turnParts.shared.js');
 const { planOf } = await import('../src/agents/plan.shared.js');
 
-const { until } = await import('./kit/wait.js');
+const { until, untilIdle } = await import('./kit/wait.js');
 const DRAFT_WITHIN_MS = 2000;
 const operator = { kind: 'operator' } as const;
-const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; await untilIdle(() => chatBusy(id), 'the chat to be idle'); };
 const newProject = (name: string) => createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 
 test('a turn keeps thinking, text, steps with their results and the plan in order, and streams only what is new', async () => {
