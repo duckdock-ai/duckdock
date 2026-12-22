@@ -7,6 +7,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
+  such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
+  addresses in order. Every private address of the name is checked before any of them is reached, and only checked
+  addresses are connected to.
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
