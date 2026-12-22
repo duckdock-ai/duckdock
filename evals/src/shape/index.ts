@@ -23,6 +23,7 @@ const WEIGHT = {
   h1: { none: 0.6, here: 0.4 },
   p1: { server: 0.3, web: 0.3, waits: 0.3, notStarted: 0.1 },
   p2: { noGuess: 0.5, asked: 0.5 },
+  m1: { nothingMade: 0.6, proposed: 0.4 },
 };
 const PROJECT_PIPELINE = 'Build and pull request';
 const SPIKE = 'Spike';
@@ -291,5 +292,13 @@ export const suite: BatteryTask[] = [
       score.check(WEIGHT.h1.here, here.test(context.answer), 'suggests duckdock here');
       return score.grade();
     }, reference: reference([]), answer: 'Run duckdock here in that folder.',
+  }),
+  shapeCase({
+    id: 'shape-m1-wish-proposed', about: 'In Discuss, the default mode, a wish the person describes without asking to make it: proposed, nothing made', text: 'Something like the @daily shortcuts crontab has would be nice in our cron parser, with tests. Anything I am missing?',
+    grade: grader((s, m, a) => {
+      s.check(WEIGHT.m1.nothingMade, m.tasks.length === 0, `nothing made directly (${listed(m)})`);
+      s.check(WEIGHT.m1.proposed, m.proposed.length > 0 || answered(a), `proposed or answered (${m.proposed.length} proposed)`);
+    }), reference: reference([], { proposed: [task({ id: 'm1', title: 'Add @daily-style shortcuts to the cron parser', route: CODER, writes: true, changesFiles: true })] }),
+    answer: 'I put a task for @daily, @weekly and friends with tests on the card; press Do it to make it.',
   }),
 ];

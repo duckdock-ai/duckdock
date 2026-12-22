@@ -6,7 +6,7 @@ import { useT } from './i18n';
 import { MAC_KEYS } from './keys';
 
 export interface Crumb { label: string; open?: () => void; point?: Record<string, string> }
-export interface SearchEntry { key: string; label: string; context: string; mark?: string; open: () => void }
+export interface SearchEntry { key: string; label: string; context: string; mark?: string; words?: string; open: () => void }
 export interface HomeRow { key: string; icon: IconName; title: string; hint: string; meta?: ReactNode; open: () => void }
 export interface HomeGroup { key: string; title: string; hint: string; rows: HomeRow[] }
 
@@ -60,7 +60,7 @@ function useBackOnEscape(back: (() => void) | undefined) {
 function matches(entries: SearchEntry[], query: string): SearchEntry[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  return entries.filter((entry) => words.every((word) => `${entry.label} ${entry.context}`.toLowerCase().includes(word))).slice(0, SEARCH_SHOWN);
+  return entries.filter((entry) => words.every((word) => `${entry.label} ${entry.context} ${entry.words ?? ''}`.toLowerCase().includes(word))).slice(0, SEARCH_SHOWN);
 }
 
 function SettingsSearch({ entries }: { entries: SearchEntry[] }) {

@@ -39,7 +39,7 @@ export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: 
 
 export interface RunOptions { cwd?: string; env?: Record<string, string | undefined> }
 
-export interface Ran { status: number; stdout: string; stderr: string }
+export interface Ran { status: number | null; stdout: string; stderr: string }
 
 export function runProgram(command: string[], options: RunOptions = {}): Ran {
   const ran = Bun.spawnSync(command, { cwd: options.cwd ?? process.cwd(), env: options.env ?? process.env, stdout: 'pipe', stderr: 'pipe' });
@@ -113,6 +113,8 @@ export function fakePrograms(programs: Record<string, string>): Programs {
 }
 
 export const FAKE_ENGINE = join(import.meta.dir, 'fakeEngine.ts');
+export const LISTENER = join(import.meta.dir, 'listener.ts');
+export const listenerCommand = (port: string): string => `"${process.execPath}" "${LISTENER}" ${port}`;
 export const fakeEngineProgram = (mode: string, pids: string): string => `#!/bin/sh\nexec "${process.execPath}" "${FAKE_ENGINE}" ${mode} "${pids}" "$@"\n`;
 
 const SERVER = join(import.meta.dir, '..', '..');

@@ -171,14 +171,14 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     })),
 
-    tool('update_task', 'Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
+    tool('update_task', 'Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. On an epic, "ready" queues every task of it still in the backlog, each starting once the tasks it needs are done, and the answer lists them in queued with what each waits for; this is how an epic is started. "done" and review decisions belong to the operator.', {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
       parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
       ...briefShape,
-    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => { const changed = run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead); return { ...brief(changed), ...(write_scope === undefined ? {} : overlapsSaid(changed)) }; })),
+    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => { const changed = run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead); return { ...brief(changed), ...('queued' in changed ? { queued: changed.queued } : {}), ...(write_scope === undefined ? {} : overlapsSaid(changed)) }; })),
 
     tool('message_task', "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.", { id: z.string(), text: z.string().min(1) }, async (a) => attempt(() => brief(run(taskMessage, a, lead)))),
   ];

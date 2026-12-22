@@ -215,7 +215,7 @@ Health checks and quick fixes for the DuckDock on this machine.
 
 | Id | What it looks at |
 |---|---|
-| `bun-runtime` | Bun is 1.3 or newer. |
+| `bun-runtime` | Bun is 1.5 or newer. |
 | `tools` | `bun` and `git` are in PATH. |
 | `claude-cli` | The `claude` program is in PATH. |
 | `programs` | Programs that features need, as the running DuckDock reports them. |

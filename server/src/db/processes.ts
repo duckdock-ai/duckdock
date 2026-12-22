@@ -15,7 +15,7 @@ export function addProcess(p: Omit<TaskProcess, 'state' | 'reason' | 'exit_code'
   changed();
   return added;
 }
-export function setProcess(id: string, fields: Partial<Pick<TaskProcess, 'state' | 'reason' | 'exit_code' | 'exit_signal' | 'ended'>>) {
+export function setProcess(id: string, fields: Partial<Pick<TaskProcess, 'state' | 'reason' | 'exit_code' | 'exit_signal' | 'ended' | 'port'>>) {
   if (Object.keys(fields).length) orm.update(processes).set(fields).where(eq(processes.id, id)).run();
   changed();
 }

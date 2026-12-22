@@ -12,7 +12,7 @@ $Releases = if ($env:DUCKDOCK_RELEASES) { $env:DUCKDOCK_RELEASES } else { 'https
 $Download = $env:DUCKDOCK_DOWNLOAD_URL
 $Bundle = 'DuckDock-source.tar.gz'
 $Sums = 'SHA256SUMS'
-$BunNeeded = [version]'1.3.0'
+$BunNeeded = [version]'1.5.0'
 $KeepVersions = 2
 
 function Step([string]$Text) { Write-Host "-> $Text" }
