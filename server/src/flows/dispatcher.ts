@@ -40,7 +40,8 @@ import { onAgentEvent } from './agentEvents.js';
 import { readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
-import { enterForSteps, startAgent, workplace } from './agentStart.js';
+import { enterForSteps, PrepareFailed, startAgent, workplace } from './agentStart.js';
+import type { Failure } from '../agents/providers.shared.js';
 import type { Entered } from '../places/place.js';
 import { openPlaceFor } from '../places/places.js';
 import { present } from '../platform/present.shared.js';
@@ -509,6 +510,7 @@ async function runAgent(task: Task, step: Omit<Place, 'runId'>, type: StepType) 
   await afterRun(run);
 }
 
+const PREPARE_FAILURE: Failure = 'unknown';
 function failedOf(run: AgentRun): RunFailed | null {
   if (run.state.detached || run.ok || run.limited) return null;
   return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, refusedFor: run.refusedFor, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
@@ -532,6 +534,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
     if (e instanceof ConnectionLimited) run.limited = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
     if (e instanceof ConnectionRefused) run.refusedFor = e.reason;
+    if (e instanceof PrepareFailed) run.failure = PREPARE_FAILURE;
   } finally {
     const spent = run.spend.total();
     const opening = openingLine(step.stage.name, run.pulse);

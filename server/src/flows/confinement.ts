@@ -14,9 +14,9 @@ import { m } from '../platform/i18n.js';
 import { SHELL } from '../platform/shell.js';
 import { allowedHosts } from '../projects/hosts.js';
 import { confineLanguageServers } from '../models/codeGraph.js';
-import { guard, isolated, isolationOf, localReachOf } from './policy.js';
+import { guard, isolated, isolationOf, localReachOf, toolCacheEnv } from './policy.js';
 
-export interface Confinement { isolation: Isolation; check: HostCheck; ports: () => number[] }
+export interface Confinement { isolation: Isolation; check: HostCheck; ports: () => number[]; env: Record<string, string> }
 export interface Prepared { file: string; args: string[]; env: Record<string, string>; close(): void }
 export interface PrepareFor { confinement: Confinement | null; scratch: string; env: Record<string, string>; filtered: boolean; cwd: string; at?: RunsAt | undefined }
 
@@ -37,7 +37,7 @@ async function sandboxed(command: string, how: PrepareFor): Promise<Prepared> {
   const proxy = await startProxy(how.confinement.check, undefined, { privates: true });
   const isolation = { ...how.confinement.isolation, read: [...how.confinement.isolation.read, how.scratch], write: [...how.confinement.isolation.write, how.scratch] };
   const wrapped = confined(command, isolation, 'local', [...portOf(proxy.url), ...how.confinement.ports()]);
-  return { file: wrapped.file, args: wrapped.args, env: { ...env, TMPDIR: how.scratch, ...proxyEnv(proxy.url) }, close: () => proxy.close() };
+  return { file: wrapped.file, args: wrapped.args, env: { ...env, ...how.confinement.env, TMPDIR: how.scratch, ...proxyEnv(proxy.url) }, close: () => proxy.close() };
 }
 
 export const preparedCommand = async (command: string, how: PrepareFor): Promise<Prepared> => atPlace(how, await sandboxed(command, how));
@@ -51,7 +51,7 @@ export function folderConfinement(project: Project, folder: string, task: { id: 
   const ports = runningPorts(task?.id ?? null);
   const isolation = isolationOf({ worktree: folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch: CHECK_SCRATCH, readOnly: false, user: homedir(), runtime: [], branch: task?.branch ?? null, local: localReachOf(hosts) });
   const at = { cwd: folder, readOnly: false, hosts, localPorts: ports };
-  return { isolation, ports, check: async (host) => guard(at, NETWORK_ASK, { host }) };
+  return { isolation, ports, env: toolCacheEnv(DUCKDOCK_HOME, project.repo_path), check: async (host) => guard(at, NETWORK_ASK, { host }) };
 }
 
 const SHELL_TOOL = 'Bash';
@@ -61,7 +61,7 @@ export function runLaunch(from: RunLaunchFrom): Launch {
     if (from.readOnly) throw new CommandError('forbidden', m().processReadOnly);
     const verdict = await from.guard(SHELL_TOOL, { command }, true);
     if (!verdict.allow) throw new CommandError('forbidden', verdict.reason ?? m().deniedByPolicy);
-    const confinement = from.isolation ? { isolation: from.isolation, check: async (host: string) => from.guard(NETWORK_ASK, { host }, false), ports: () => [port, ...from.ports()] } : null;
+    const confinement = from.isolation ? { isolation: from.isolation, check: async (host: string) => from.guard(NETWORK_ASK, { host }, false), ports: () => [port, ...from.ports()], env: {} } : null;
     return preparedCommand(command, { confinement, scratch: from.env.DUCKDOCK_HOME ?? CHECK_SCRATCH, env: from.env, filtered: true, cwd: from.cwd, at: from.at });
   };
 }
