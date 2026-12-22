@@ -4122,6 +4122,8 @@ export interface Dict {
     tuneClose: string;
     nameLabel: string;
     nameHint: string;
+    runsHere: string;
+    runsHereHint: string;
     address: string;
     addressHint: {
       anthropic: string;

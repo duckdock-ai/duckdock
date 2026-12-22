@@ -34,7 +34,7 @@ const stateText = (t: Dict, c: Connection) => (c.ok && c.limited_until ? t.model
 const whatNext = (t: Dict, c: Connection) => (stateOf(c) === 'failed' ? t.models.failures[isFailure(t, c.reason) ? c.reason : 'unknown'].fix : '');
 const accessLine = (t: Dict, c: Connection) => (c.auth === 'endpoint' ? `${c.base_url} · ${c.models}` : c.auth === 'local' && c.ok && c.detail ? `${t.models.ways.local.label} · ${c.detail}` : t.models.ways[c.auth].label);
 
-export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; budget: BudgetDraft; admin_secret: string; from_env: boolean; own_account: boolean; own_signed_in: boolean }
+export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; budget: BudgetDraft; admin_secret: string; from_env: boolean; own_account: boolean; own_signed_in: boolean; runs_here: boolean }
 
 interface WayProps { offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; saved?: string; own?: boolean; plain?: boolean; onAccount: () => void; notify: Notify }
 
@@ -80,6 +80,7 @@ export function WayFields({ offered, draft, set, kept, saved, own, plain, onAcco
         <div className="grow"><TextInput label={t.models.modelIds} description={t.models.modelIdsHint} value={draft.models} onChange={(models) => set({ models })} placeholder="model-a, model-b" /></div>
         <Button size="sm" label={t.models.askServer} isLoading={asking} isDisabled={asking || !draft.base_url.trim()} onClick={askServer} />
       </div>
+      <Switch label={t.models.runsHere} description={t.models.runsHereHint} value={draft.runs_here} onChange={(runs_here) => set({ runs_here })} />
     </>
   );
 }
@@ -104,7 +105,7 @@ export const complete = (d: Draft, offered: Offered | undefined, kept: boolean) 
   if (d.way === 'endpoint') return !!d.base_url.trim() && !!d.models.trim();
   return kept || d.from_env || !!d.secret.trim();
 };
-export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), budget: budgetBody(d.budget), ...(d.admin_secret.trim() ? { admin_secret: d.admin_secret.trim() } : {}) });
+export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), runs_here: d.way === 'endpoint' && d.runs_here, budget: budgetBody(d.budget), ...(d.admin_secret.trim() ? { admin_secret: d.admin_secret.trim() } : {}) });
 
 type Outcome = { phase: 'form' } | { phase: 'testing' } | { phase: 'done'; ok: boolean; id: string; reason: string; detail: string };
 
@@ -125,7 +126,7 @@ export function WayChoice({ ways, draft, set }: { ways: Way[]; draft: Draft; set
   );
 }
 
-export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', budget: budgetDraftOf(undefined), admin_secret: '', from_env: false, own_account: false, own_signed_in: false });
+export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', budget: budgetDraftOf(undefined), admin_secret: '', from_env: false, own_account: false, own_signed_in: false, runs_here: false });
 export const createConnection = (draft: Draft, offered: Offered) => api<{ id: string }>('/connections', 'POST', { ...bodyOf(draft), runtime: offered.runtime, provider: offered.id }).then((c) => c.id);
 export function saveAndCheck(draft: Draft, offered: Offered, made: string | null, onMade: (id: string) => void): Promise<Done> {
   const saved = made ? api(`/connections/${made}`, 'PATCH', bodyOf(draft)).then(() => made) : createConnection(draft, offered).then((id) => { onMade(id); return id; });
@@ -238,7 +239,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
   const t = useT();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, budget: budgetDraftOf(current.spend), admin_secret: '', from_env: false, own_account: current.own_account, own_signed_in: false });
+  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, budget: budgetDraftOf(current.spend), admin_secret: '', from_env: false, own_account: current.own_account, own_signed_in: false, runs_here: current.runs_here === 1 });
   const set = useCallback((f: Partial<Draft>) => setDraft((d) => ({ ...d, ...f })), []);
   const check = () => { setChecking(true); return api(`/connections/${current.id}/check`, 'POST').catch((e: Error) => notify(e.message)).finally(() => setChecking(false)); };
   const save = () => { void api(`/connections/${current.id}`, 'PATCH', bodyOf(draft)).then(() => { set({ secret: '', admin_secret: '' }); notify(t.connections.saved); return check(); }).catch((e: Error) => notify(e.message)); };

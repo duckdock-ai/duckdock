@@ -34,6 +34,7 @@ const connectionForm = {
   models: z.string().trim().optional(),
   budget: z.object({ amount: z.number().min(0), period: z.enum(BUDGET_PERIODS).default('none'), since: z.string().regex(ISO_DAY).nullish() }).nullish(),
   admin_secret: z.string().trim().nullish(),
+  runs_here: z.boolean().optional(),
 };
 const givenForm = z.object(connectionForm);
 
@@ -52,13 +53,14 @@ function adminFields(admin: string | null | undefined, c: Pick<Connection, 'prov
 }
 
 function connectionFields(given: z.infer<typeof givenForm>, runtime: string, auth: Way) {
-  const f: Partial<Pick<Connection, 'name' | 'auth' | 'secret' | 'budget' | 'budget_period' | 'budget_since' | 'provider' | 'base_url' | 'models'>> = {};
+  const f: Partial<Pick<Connection, 'name' | 'auth' | 'secret' | 'budget' | 'budget_period' | 'budget_since' | 'provider' | 'base_url' | 'models' | 'runs_here'>> = {};
   if (given.provider !== undefined && providerSpec(given.provider)) f.provider = given.provider;
   if (given.base_url !== undefined) f.base_url = given.base_url.replace(/\/+$/, '');
   if (given.models !== undefined) f.models = modelIds(given.models).join(', ');
   if (given.name) f.name = given.name;
   if (given.auth && authModes(runtime).includes(given.auth)) f.auth = given.auth;
   if (given.secret) f.secret = seal(given.secret);
+  if (given.runs_here !== undefined) f.runs_here = given.runs_here ? 1 : 0;
   return { ...f, ...budgetFields(given.budget, f.auth ?? auth) };
 }
 
@@ -129,7 +131,7 @@ export const connectionUpdate = define({
   name: 'connection.update',
   lead: 'never',
   effect: 'write',
-  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, its budget as in connection.create, and admin_secret: an OpenAI Admin key that only reads the organization costs (connection.costs) and is never used for model calls; blank keeps the stored one, null removes it. Only a connection whose provider reports organization costs (OpenAI with an API key) takes one. A changed sign-in or address has to be checked again.',
+  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, its budget as in connection.create, admin_secret: an OpenAI Admin key that only reads the organization costs (connection.costs) and is never used for model calls; blank keeps the stored one, null removes it; and runs_here: true when the models behind its address run on this computer, so its runs cost nothing (a local proxy to a paid service stays false). Only a connection whose provider reports organization costs (OpenAI with an API key) takes one. A changed sign-in or address has to be checked again.',
   input: z.object({ id: z.string(), ...connectionForm }),
   run: ({ id, ...given }, actor) => {
     manage(actor);
@@ -180,7 +182,7 @@ export const connectionCheck = define({
 export const connectionSpendOf = define({
   name: 'connection.spend',
   effect: 'read',
-  description: 'What DuckDock itself spent through a connection: today, this calendar month and in total, in dollars at the list prices of the model catalog for a connection billed per use (api_key, endpoint) and in weighted tokens for a subscription. here is true for a model served on this machine (a loopback address: Ollama, LM Studio, This computer), which costs nothing; unpriced names the other models with no known price, an estimate at the price of the reference model. budget, when one is set, gives limit, spent, left, period, since and when it renews (resets, null for none). The provider does not report the remaining credit of an ordinary API key, so spend made outside DuckDock is not in these figures.',
+  description: 'What DuckDock itself spent through a connection: today, this calendar month and in total, in dollars at the list prices of the model catalog for a connection billed per use (api_key, endpoint) and in weighted tokens for a subscription. here is true for a connection whose models run on this computer (a local engine kind such as Ollama or LM Studio at an address on this machine, This computer, or a connection marked runs_here), which costs nothing; unpriced names the other models with no known price, an estimate at the price of the reference model. budget, when one is set, gives limit, spent, left, period, since and when it renews (resets, null for none). The provider does not report the remaining credit of an ordinary API key, so spend made outside DuckDock is not in these figures.',
   input: z.object({ id: z.string() }),
   run: ({ id }) => {
     const c = getConnection(id);

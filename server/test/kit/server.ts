@@ -1,5 +1,4 @@
 import { LOOPBACK } from '../../src/platform/http.js';
-import { hostOnThisMachine, judgeHostsWith } from '../../src/agents/prices.js';
 
 const ANY_PORT = 0;
 const NO_IDLE_TIMEOUT = 0;
@@ -13,8 +12,3 @@ export function fakeServer(fetch: (request: Request) => Response | Promise<Respo
 }
 
 export const answerLate = (ms: number): Promise<void> => Bun.sleep(ms);
-
-export function fakeServersArePaid(): () => void {
-  judgeHostsWith(() => false);
-  return () => judgeHostsWith(hostOnThisMachine);
-}

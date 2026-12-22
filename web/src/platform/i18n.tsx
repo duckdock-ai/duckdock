@@ -2329,6 +2329,7 @@ const en: Dict = {
     notUsedYet: 'The connection is saved, but agents will not start through it until the test passes.',
     fixIt: 'Fix it', keepIt: 'Leave as is', dropIt: 'Delete the connection', disconnect: 'Disconnect', tune: 'Settings', tuneClose: 'Close',
     nameLabel: 'Name', nameHint: 'What the connection is called in lists.',
+    runsHere: 'Runs on this computer', runsHereHint: 'The models behind this address run on this machine, so DuckDock counts them at no cost. Leave it off for a local proxy or gateway to a paid service.',
     address: 'Server address', addressHint: { anthropic: 'The address where the server takes requests in the Anthropic format, without /v1 at the end: DuckDock adds /v1/messages.', openai: 'The address of the API in the OpenAI format, with /v1 at the end, for example http://localhost:8000/v1: DuckDock adds /chat/completions.' }, modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
     keyOptional: 'Leave empty if the server needs no key. Stored encrypted.',
     serverFound: 'A server answers on this machine', serverSilent: 'Nothing answers at this address right now. Start the server or correct the address.',

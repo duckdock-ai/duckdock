@@ -1,6 +1,7 @@
 import { catalogLists, catalogModel, type Catalog, type CatalogCost } from './modelCatalog.js';
 import { splitOf, type Billed } from '../shapes/tokens.shared.js';
 import { isLoopbackAddress } from '../platform/net.js';
+import { providerSpec } from './providers.shared.js';
 
 export interface Price { input: number; write5m: number; write1h: number; read: number; output: number }
 export interface Weights { fresh: number; write: number; writeHour: number; read: number; out: number }
@@ -42,10 +43,9 @@ const REFERENCE = referencePrice();
 
 export const priceOf = (model: string): Price => catalogPrice(model) ?? REFERENCE;
 
-export const hostOnThisMachine = (host: string): boolean => LOCAL_HOST_NAME.test(host) || isLoopbackAddress(host);
-let onThisMachine = hostOnThisMachine;
-export function judgeHostsWith(next: (host: string) => boolean): void { onThisMachine = next; }
-export const servedHere = (place: { base_url: string }): boolean => onThisMachine(URL.parse(place.base_url)?.hostname.toLowerCase().replace(IPV6_BRACKETS, '') ?? '');
+const hostOnThisMachine = (host: string): boolean => LOCAL_HOST_NAME.test(host) || isLoopbackAddress(host);
+export interface Served { provider: string; base_url: string; runs_here: number }
+export const servedHere = (c: Served): boolean => c.runs_here === 1 || (providerSpec(c.provider)?.onThisMachine === true && hostOnThisMachine(URL.parse(c.base_url)?.hostname.toLowerCase().replace(IPV6_BRACKETS, '') ?? ''));
 
 const PER_MILLION = 1_000_000;
 export const dollarsOf = (weighted: number): number => (weighted * REFERENCE.input) / PER_MILLION;

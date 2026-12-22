@@ -7,7 +7,7 @@ import type { Billed } from '../shapes/tokens.shared.js';
 export const CHECK_AGENT = 'Connection check';
 export interface Checked { spent: Billed; model: string }
 
-export async function checkRun(c: Pick<Connection, 'id' | 'base_url'>, runtime: string, model: string, probe: () => Promise<Checked>): Promise<void> {
+export async function checkRun(c: Pick<Connection, 'id' | 'provider' | 'base_url' | 'runs_here'>, runtime: string, model: string, probe: () => Promise<Checked>): Promise<void> {
   const id = newId();
   startRunRow({ id, kind: RUN_KIND.check, projectId: '', agent: CHECK_AGENT, runtime, model, connectionId: c.id });
   let done: Checked = { spent: NOTHING_SPENT, model };
