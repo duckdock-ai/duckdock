@@ -139,7 +139,10 @@ export interface Messages {
   licenseBad: string;
   licenseExpired: string;
   licenseFromEnv: string;
-  leadAsks: (name: string, input: string) => string;
+  leadAsks: (act: string, input: string) => string;
+  leadActs: Record<string, string>;
+  leadAllow: string;
+  leadDeny: string;
   leadAsksHeader: string;
   leadRefusedWhy: (why: string) => string;
   leadRefused: string;

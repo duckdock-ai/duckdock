@@ -7,6 +7,20 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A draft of the lead agent reads like a form for people.** Its fields have names and values a person uses: "Agent",
+  "Epic", "Waits for", "Acceptance" one per line, the agent and the tasks by their names, and no help written for the
+  model, no JSON and no command names. A plan whose tasks wait for each other is now one draft: a task can name an
+  earlier task of the same draft before it exists. The working line shows the draft's summary instead of its raw input.
+- **The chat follows the newest message.** Sending a message brings the chat back to the bottom and it keeps following
+  the answer; "new below" shows only while the person reads higher up.
+- **The replay of what the lead agent did stays where the person is.** It plays only for the answer the person is
+  waiting for, never for a change the lead agent makes later on its own, and "Skip the replay" also skips the rest of
+  that answer. What the person saved from a draft is no longer counted as changes made while they were busy.
+- **The confirmation in the chat is clear.** It names the action and the task by its title, without a command name or
+  an id; Allow is chosen at first and Answer works at once; a step that waits for the answer no longer counts as failed;
+  and the answer is no longer repeated as a message of the person.
+- **For me counts an open draft.** It no longer says that nothing waits while a draft waits to be saved, and tasks that
+  wait for other tasks are listed under "Starts after other tasks" instead of "Going on now".
 - **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
   brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
   model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.

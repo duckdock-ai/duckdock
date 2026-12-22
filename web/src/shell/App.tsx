@@ -36,7 +36,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
 import { placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
-import { DraftCard, draftArrived, MissedNote, missReplay, replay, replaying, watchMissed } from '../platform/drafts';
+import { DraftCard, draftArrived, MissedNote, missReplay, replay, replayingAnswer, replaySkipped, watchMissed } from '../platform/drafts';
 import { EnvironmentMarks } from '../projects/Environments';
 import { FlowList } from '../flows/FlowList';
 import { Agents } from '../agents/Agents';
@@ -104,7 +104,7 @@ const didText = (words: Dict, at: Pointed) => {
 };
 const replayOf = (at: Pointed) => {
   const place = REPLAYED[at.kind]?.(at);
-  return place && at.command && at.input ? { place, item: { command: at.command, title: '', input: filled(at.input), place, card: false, shows: null, change: null, shape: null } } : null;
+  return place && at.command && at.input ? { place, item: { command: at.command, title: '', input: filled(at.input), place, card: false, shows: null, change: null, shape: null, ref: null } } : null;
 };
 const announces = (name: string) => () => window.dispatchEvent(new Event(name));
 function streamHandlers(setState: (change: (s: State | null) => State | null) => void, load: () => void): StreamHandlers<StreamedEntities> {
@@ -225,14 +225,16 @@ function useAgentShows(me: string | null, open: (shown: Shown) => void, notify: 
     else notify(words.app.agentShows(viewLabels(words)[shown.view]), () => open(shown));
   });
   const onPoint = useEffectEvent((at: Pointed) => {
-    if (forSomeoneElse(at.person, me)) return;
-    const free = follow && (replaying() || (!screenHeld() && !personBusy(WORK_AREA)));
+    if (forSomeoneElse(at.person, me) || at.saved) return;
+    const free = follow && !screenHeld() && !personBusy(WORK_AREA);
     const words = currentDict();
     const replayed = replayOf(at);
     if (replayed) {
+      const { answers } = at;
+      if (answers !== undefined && replaySkipped(answers)) return;
       const { place } = replayed;
       const opens = () => pointAt({ kind: 'view', id: place.view, act: 'opens', shownFirst: true, go: () => open({ project_id: at.project_id, person: at.person, task: place.task ?? null, view: place.view, ...(place.item ? { item: place.item } : {}) }), text: words.pointer.opens(words.chat.agent, viewLabels(words)[place.view]) });
-      if (free) replay(at.project_id, replayed.item, opens);
+      if (answers !== undefined && follow && (free || replayingAnswer(answers))) replay(at.project_id, replayed.item, opens, answers);
       else { const count = missReplay(at.project_id, replayed.item, opens); notify(count > 1 ? words.app.agentDidMany(count) : didText(words, at), watchMissed); }
       return;
     }
@@ -454,7 +456,7 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
           <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v) : v; }} />
         </PanelBar>
       )}
-      <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
+      <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard state={state} notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
       {notes}
     </div>
   );

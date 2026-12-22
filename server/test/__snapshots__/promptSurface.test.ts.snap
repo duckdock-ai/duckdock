@@ -1810,7 +1810,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "command",
   },
   {
-    "description": "Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person's language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.",
+    "description": "Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person's language that say what you propose and why. A change that needs what an earlier change of the same draft makes, such as the epic of a task or a task to wait for, gives that change a ref and writes ref:<its ref> where the id goes; DuckDock puts in the id when it saves. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1829,6 +1829,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
               },
               "project": {
                 "description": "The project this acts on, by name or id from list_projects; omit for the home project of this chat.",
+                "type": "string",
+              },
+              "ref": {
+                "description": "A short name later changes of this draft use as ref:<name> in place of the id this change makes",
                 "type": "string",
               },
               "title": {
