@@ -7,6 +7,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
+  such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
+  addresses in order. Every private address of the name is checked before any of them is reached, and only checked
+  addresses are connected to.
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
@@ -33,6 +37,11 @@ version is cut is in `RELEASING.md`.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
+- **A sandboxed install works under a home folder that holds a `package.json`.** On macOS a `package.json`, lock file
+  or other project file in a folder above the project (a stray `~/package.json`, for one) was closed, and Bun, which
+  looks for them in every folder above, stopped with `EPERM` while installing a package with an install script. The
+  project files a tool looks up in the folders above a working copy are now readable there, under seatbelt and
+  bubblewrap alike; `.npmrc`, `.yarnrc`, `.netrc` and the other files with tokens beside them stay closed.
 - **Preparing a task reaches the package registry under Auto.** DuckDock's own commands (the preparation, the project
   check and command steps) took only the project's host list, which is empty by default, so under Auto `bun install`
   was refused the registry, retried for ten minutes and then told you to fix the preparation command. These commands
