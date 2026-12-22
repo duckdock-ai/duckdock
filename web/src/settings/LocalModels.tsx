@@ -56,7 +56,8 @@ function windowText(t: Dict, row: LocalModelRow): string {
 
 function sizeText(t: Dict, row: LocalModelRow): string {
   const words = t.models.local;
-  return row.weights_bytes < row.download_bytes ? words.sizeLoaded(sizeOf(t, row.weights_bytes), sizeOf(t, row.download_bytes)) : words.size(sizeOf(t, row.download_bytes));
+  const disk = row.downloaded ? words.sizeDownloaded(sizeOf(t, row.download_bytes)) : words.size(sizeOf(t, row.download_bytes));
+  return row.weights_bytes < row.download_bytes ? words.sizeLoaded(sizeOf(t, row.weights_bytes), disk) : disk;
 }
 
 export function jobLine(t: Dict, job: LocalJob): string {

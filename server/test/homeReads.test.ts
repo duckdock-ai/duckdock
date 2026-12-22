@@ -1,12 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { guard, isolationOf } from '../src/flows/policy.js';
 import { confined, sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
+import { runProgram } from './kit/process.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-home-reads-')));
+const base = realpathSync(scratchFolder('home-reads'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
 const duck = join(user, '.duckdock');
@@ -23,7 +23,7 @@ for (const file of [secret, cache, session, history, join(repo, 'README.md')]) {
 }
 mkdirSync(scratch, { recursive: true });
 mkdirSync(join(user, 'Odd\\Name'), { recursive: true });
-const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const git = (cwd: string, ...args: string[]) => runProgram(['git', ...args], { cwd });
 git(repo, 'init', '-q', '-b', 'main');
 git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'start');
 git(repo, 'worktree', 'add', '-q', worktree);
@@ -33,7 +33,7 @@ writeFileSync(join(worktree, 'node_modules', 'lib', 'index.js'), 'x');
 const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [join(user, '.claude', 'projects', 'run')], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
-  return spawnSync(how.file, how.args, { cwd: worktree, encoding: 'utf8' });
+  return runProgram([how.file, ...how.args], { cwd: worktree });
 };
 
 test.if(sandboxReady())('a sandboxed command cannot read a folder beside the project in the home folder', () => {

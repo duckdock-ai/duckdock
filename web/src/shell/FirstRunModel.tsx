@@ -3,6 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import { CUSTOM_PROVIDER } from '../../../server/src/agents/providers.shared';
+import type { LocalModelRow } from '../../../server/src/local/local.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { api, type Connection } from '../platform/api';
 import { NavIcon } from '../platform/icons';
@@ -17,6 +18,7 @@ import { jobLine, sizeOf } from '../settings/LocalModels';
 import { findAt } from '../settings/OwnAddress';
 
 const COMPUTER_ICON = 'computer';
+const offerLine = (t: Dict, row: LocalModelRow) => (row.downloaded ? t.firstRun.local.lineDownloaded(row.name) : t.firstRun.local.line(row.name, sizeOf(t, row.download_bytes)));
 
 function LocalRow({ n, notify }: { n: number; notify: Notify }) {
   const t = useT();
@@ -26,7 +28,7 @@ function LocalRow({ n, notify }: { n: number; notify: Notify }) {
   if (!picked && !job) return null;
   const words = t.firstRun.local;
   const stopped = job && (job.status === 'paused' || job.status === 'failed');
-  const line = !job ? (picked ? words.line(picked.name, sizeOf(t, picked.download_bytes)) : '') : job.status === 'failed' ? words.failed(job.error) : job.status === 'paused' ? words.resume(jobLine(t, job)) : jobLine(t, job);
+  const line = !job ? (picked ? offerLine(t, picked) : '') : job.status === 'failed' ? words.failed(job.error) : job.status === 'paused' ? words.resume(jobLine(t, job)) : jobLine(t, job);
   const pick = () => { void (stopped ? runLocal('local.job_resume', { id: job.id }) : runLocal('local.setup', picked ? { model_id: picked.id } : {})).catch((e: Error) => notify(e.message)); };
   return <IntroRow glyph={<ServiceIcon icon={COMPUTER_ICON} name={words.name} />} name={words.name} line={line} state={{ busy: job?.status === 'running', isDisabled: job?.status === 'running', n }} onPick={pick} />;
 }

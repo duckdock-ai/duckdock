@@ -13,7 +13,7 @@ const changed = () => announce({ type: 'state', area: 'connections' });
 
 export const listConnections = (): Connection[] => orm.select().from(connections).orderBy(asc(connections.created)).all();
 export const getConnection = (id: string | null): Connection | undefined => (id ? orm.select().from(connections).where(eq(connections.id, id)).get() : undefined);
-export function createConnection(c: Pick<Connection, 'name' | 'runtime'> & Partial<Pick<Connection, 'auth' | 'secret' | 'budget' | 'budget_period' | 'budget_since' | 'provider' | 'base_url' | 'models'>>): Connection {
+export function createConnection(c: Pick<Connection, 'name' | 'runtime'> & Partial<Pick<Connection, 'auth' | 'secret' | 'budget' | 'budget_period' | 'budget_since' | 'provider' | 'base_url' | 'models' | 'runs_here'>>): Connection {
   const made = orm.insert(connections).values({ ...c, id: newId(), created: Date.now() }).returning().get();
   changed();
   return made;

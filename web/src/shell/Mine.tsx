@@ -236,9 +236,9 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
           <ul className="mine-recent">
             {recent.map((task) => (
               <li key={task.id} {...taskMark(task.id)}>
-                <button aria-current={openTask === task.id ? 'true' : undefined} onClick={() => onOpen(task.id)}>
+                <button aria-current={openTask === task.id ? 'true' : undefined} title={task.title} onClick={() => onOpen(task.id)}>
                   <span aria-hidden="true">✓</span>
-                  <Text maxLines={1}>{task.title}</Text>
+                  <Text maxLines={2}>{task.title}</Text>
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
                   {across && <ProjectBadge id={task.project_id} home="" />}
                 </button>

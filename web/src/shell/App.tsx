@@ -356,7 +356,6 @@ export function App() {
   const [route, go] = useRoute();
   const { view, modal, task: openTask } = route;
   const { notify, notes } = useToast();
-  useUndoKeys(notify);
   const [session, reloadSession, unreachable] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
@@ -373,6 +372,7 @@ export function App() {
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
+  useUndoKeys(notify, !intro.open);
   const [sidebarOpen, setSidebarOpen] = useSidebar();
   const { chatProject, chatTasks, chatOn, openConversation, resetChat } = useChatPlace(project, state, layout, setLayout, notify);
   const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go(shownPlace(shown, project?.id)); }, notify, withPanel);

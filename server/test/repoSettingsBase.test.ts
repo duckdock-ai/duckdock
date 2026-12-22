@@ -1,14 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoSettingsChanged } from '../src/agents/adapters/projectRules.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
-const root = mkdtempSync(join(tmpdir(), 'duckdock-repo-settings-'));
+const root = scratch('repo-settings');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const repo = join(root, 'repo');
-const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
 mkdirSync(join(repo, '.claude'), { recursive: true });
 git(root, 'init', '-q', '-b', 'main', repo);
 writeFileSync(join(repo, '.claude', 'settings.json'), '{"permissions":{}}');

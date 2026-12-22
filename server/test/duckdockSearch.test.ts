@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LoopTool, ToolAnswer } from '../src/agents/adapters/duckdock/loop.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { searchTools } from '../src/agents/adapters/duckdock/searchTools.js';
 import { locateRipgrep } from '../src/agents/adapters/duckdock/ripgrep.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
+import { git } from './kit/git.js';
 
 const FOLDERS = 5;
 const FILES_PER_FOLDER = 20;
@@ -14,12 +15,12 @@ const FILE_LINES = 4000;
 const PING_LIMIT_MS = 250;
 const LARGE_SEARCH_WITHIN_MS = 30_000;
 const ONE_FILE_LINES = 120_000;
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('pong') });
-afterAll(() => server.stop(true));
+const server = fakeServer(() => new Response('pong'));
+afterAll(() => server.stop());
 
 function bigRepo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'duckdock-big-'));
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  const root = scratch('big');
+  git(root, 'init', '-q');
   const body = Array.from({ length: FILE_LINES }, (_, i) => `const value${i} = compute(${i}, "padding padding padding padding");`).join('\n');
   for (let f = 0; f < FOLDERS; f += 1) {
     mkdirSync(join(root, `pkg${f}`));
@@ -34,8 +35,8 @@ const run = (tool: LoopTool | undefined, input: Record<string, unknown>): Promis
 };
 
 function smallRepo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'duckdock-small-'));
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  const root = scratch('small');
+  git(root, 'init', '-q');
   mkdirSync(join(root, 'src'));
   mkdirSync(join(root, 'dist'));
   writeFileSync(join(root, '.gitignore'), 'dist/\n');
@@ -51,7 +52,7 @@ const bothWays = [['ripgrep', undefined], ['the plain scan', NO_RIPGREP]] as con
 for (const [way, find] of bothWays) {
   test(`a search through ${way} over a large repository leaves the server free to answer while it runs`, async () => {
     const root = bigRepo();
-    const grep = searchTools(scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), find).find((t) => t.name === 'Grep');
+    const grep = searchTools(scopeOf(root, [], scratch('scratch')), find).find((t) => t.name === 'Grep');
     let done = false;
     const searching = run(grep, { pattern: '\\w*\\s*\\w*needle_\\d+_\\d+', output_mode: 'count' }).finally(() => { done = true; });
     const waits: number[] = [];
@@ -69,7 +70,7 @@ for (const [way, find] of bothWays) {
 for (const [way, find] of bothWays) {
   test(`Grep through ${way} shows context, spans lines, pages with offset and agrees on the format`, async () => {
     const root = smallRepo();
-    const tools = searchTools(scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), find);
+    const tools = searchTools(scopeOf(root, [], scratch('scratch')), find);
     const grep = tools.find((t) => t.name === 'Grep');
     expect((await run(grep, { pattern: 'answer', output_mode: 'content', '-B': 1 })).text).toBe('src/a.ts-1-one\nsrc/a.ts:2:answer = 1\n--\nsrc/a.ts-6-five\nsrc/a.ts:7:answer = 2');
     expect((await run(grep, { pattern: 'answer', output_mode: 'content', head_limit: 1 })).text).toBe('src/a.ts:2:answer = 1\n(More results not shown; go on with offset 1, or narrow the search.)');
@@ -87,16 +88,16 @@ test('ripgrep is taken only from PATH, never from the Claude Code binary, and wi
   const own = Bun.which('rg');
   if (own) expect(await locateRipgrep(process.env.PATH ?? '')).toEqual({ file: own, argv0: 'rg' });
   const root = smallRepo();
-  const grep = searchTools(scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), () => locateRipgrep('')).find((t) => t.name === 'Grep');
+  const grep = searchTools(scopeOf(root, [], scratch('scratch')), () => locateRipgrep('')).find((t) => t.name === 'Grep');
   expect((await run(grep, { pattern: 'answer', output_mode: 'count' })).text).toBe('src/a.ts:2');
 });
 
 test('the plain scan keeps answering inside one large file, not only between files', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'duckdock-one-big-'));
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  const root = scratch('one-big');
+  git(root, 'init', '-q');
   const line = 'const value = compute(1, "padding padding padding padding padding");';
   writeFileSync(join(root, 'big.ts'), `${Array.from({ length: ONE_FILE_LINES }, () => line).join('\n')}\nneedle_0_0\n`);
-  const grep = searchTools(scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), NO_RIPGREP).find((t) => t.name === 'Grep');
+  const grep = searchTools(scopeOf(root, [], scratch('scratch')), NO_RIPGREP).find((t) => t.name === 'Grep');
   let done = false;
   const searching = run(grep, { pattern: '\\w*\\s*\\w*needle_\\d+_\\d+', output_mode: 'count' }).finally(() => { done = true; });
   const waits: number[] = [];

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { addEvalRun, evalCasesOf, evalRunsIn, evalRunsOf, evalTrialsOf, getConnection, getEvalRun, listConnections, setEvalRun, type Connection, type EvalCase, type EvalRun, type Project } from '../db.js';
 import { open, TASK_RUNTIME_ORDER } from '../agents/connections.js';
-import { catalogPrice, dollarsOf, weighedOf, weightedOfDollars } from '../agents/prices.js';
+import { catalogPrice, dollarsOf, servedHere, weighedOf, weightedOfDollars } from '../agents/prices.js';
 import { modelIds } from '../agents/providers.shared.js';
 import { actorName, CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -36,8 +36,9 @@ export function estimateOf(asked: Omit<Asked, 'actor' | 'improvementId'>): Estim
   const cases = readyCases(asked.project, asked.caseIds);
   const connection = connectionOf(asked.connectionId);
   const model = modelOf(connection, asked.model);
-  const priced = catalogPrice(model) !== null;
-  const weighted = cases.reduce((sum, row) => sum + weighedOf(model, row), 0) * asked.arms.length;
+  const free = servedHere(connection);
+  const priced = free || catalogPrice(model) !== null;
+  const weighted = cases.reduce((sum, row) => sum + weighedOf(model, row, free), 0) * asked.arms.length;
   const budget = asked.budgetDollars !== undefined ? weightedOfDollars(asked.budgetDollars) : weighted * EXTRA_TRIALS;
   return { cases: cases.length, arms: asked.arms.length, weighted, dollars: priced ? dollarsOf(weighted) : null, budget_weighted: budget, budget_dollars: priced ? dollarsOf(budget) : null, connection_id: connection.id, model };
 }

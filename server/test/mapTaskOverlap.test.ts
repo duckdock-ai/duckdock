@@ -1,7 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, keepTouchedNodes, setTask } from '../src/db.js';
 import { run } from '../src/platform/command.js';
@@ -11,10 +9,12 @@ import { overlapOf } from '../src/tasks/overlap.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { taskCodeReach } from '../src/tasks/overlapCommands.js';
 import { taskContext } from '../src/tasks/taskContext.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-overlap-'));
-const copy = join(mkdtempSync(join(tmpdir(), 'duckdock-map-overlap-copy-')), 'work');
+const repo = scratch('map-overlap');
+const copy = join(scratch('map-overlap-copy'), 'work');
 afterAll(() => { rmSync(repo, { recursive: true, force: true }); rmSync(join(copy, '..'), { recursive: true, force: true }); });
 const STORE = "export function save(value: string): string {\n  return value.trim();\n}\n";
 const FLOW = "import { save } from '../db/store.js';\n\nexport function runFlow(input: string): string {\n  return save(input);\n}\n";
@@ -23,7 +23,8 @@ const files: Record<string, string> = {
   'src/db/store.ts': STORE, 'src/flows/run.ts': FLOW,
 };
 for (const [path, text] of Object.entries(files)) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); }
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Overlaps', repo_path: repo, base_branch: 'main', slots: 1 });
 await buildMap(project, false);
 
@@ -33,7 +34,7 @@ const working = (title: string, scope: string) => {
 };
 
 test('the declarations a working copy changed are read from its diff against the fork point', async () => {
-  execSync(`git worktree add -q -b task ${copy}`, { cwd: repo });
+  git(repo, 'worktree', 'add', '-q', '-b', 'task', copy);
   writeFileSync(join(copy, 'src/db/store.ts'), STORE.replace('value.trim()', 'value.trim().toLowerCase()'));
   expect(await changedDeclarations(project, copy)).toEqual(['src/db/store.ts#save']);
 });

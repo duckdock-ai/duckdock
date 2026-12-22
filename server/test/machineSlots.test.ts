@@ -93,6 +93,27 @@ test('below the memory floor no agent starts and the feed says why once', async 
   parkAll([task]);
 });
 
+test('with the floor left empty a step that loads no model starts on a loaded machine with room for it', async () => {
+  free = 3.1 * GIB;
+  await sampleMemory();
+  const p = projectWith('Loaded machine', 3);
+  const task = queue(p.id, 'an agent on a model served elsewhere');
+  tick();
+  expect(statusOf(task)).not.toBe('ready');
+  expect(feedOf(task).some((text) => text.startsWith(m().waitsForMemory))).toBe(false);
+});
+
+test('with the floor left empty nothing starts once the free memory no longer holds one more agent and the reserve', async () => {
+  free = 1.5 * GIB;
+  await sampleMemory();
+  const p = projectWith('Nearly full machine', 3);
+  const task = queue(p.id, 'waits');
+  tick();
+  expect(statusOf(task)).toBe('ready');
+  expect(feedOf(task)).toContain(m().waitsForMemoryLine(1.5 * GIB, 2 * GIB));
+  parkAll([task]);
+});
+
 test('unknown memory starts one task at a time', async () => {
   failing = true;
   await sampleMemory();

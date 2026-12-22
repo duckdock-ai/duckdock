@@ -139,7 +139,7 @@ async function callTool(run: Run, call: ToolCall): Promise<Ran> {
   if (stopped !== null) return refused(failure(call.id, stopped));
   const began = performance.now();
   const ran = await ranTool(run, tool, parsed, call.id);
-  const after = timed(run, call.id, { tool: name, input: parsed, ok: !ran.isError, ms: Math.round(performance.now() - began) });
+  const after = timed(run, call.id, { tool: name, input: parsed, ok: !ran.isError, ms: Math.round(performance.now() - began), output: ran.text });
   const heard = await run.spec.hooks?.after(name, parsed, ran.text, !ran.isError) ?? '';
   return { result: ran, notes: [verdict.note, after.note, heard].filter(Boolean).join('\n\n'), ran: true };
 }

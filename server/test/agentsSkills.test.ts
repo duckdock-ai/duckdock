@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { listSkills } from '../src/knowledge/skills.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-agents-skills-'));
+const repo = scratch('agents-skills');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const skill = (path: string, name: string) => { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), `---\nname: ${name}\ndescription: ${path}\n---\n`); };
 

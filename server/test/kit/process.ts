@@ -39,9 +39,11 @@ export async function eachLine(stream: ReadableStream<Uint8Array>, take: (line: 
 
 export interface RunOptions { cwd?: string; env?: Record<string, string | undefined> }
 
-export function runProgram(command: string[], options: RunOptions = {}): { code: number; out: string; err: string } {
+export interface Ran { status: number; stdout: string; stderr: string }
+
+export function runProgram(command: string[], options: RunOptions = {}): Ran {
   const ran = Bun.spawnSync(command, { cwd: options.cwd ?? process.cwd(), env: options.env ?? process.env, stdout: 'pipe', stderr: 'pipe' });
-  return { code: ran.exitCode, out: ran.stdout.toString(), err: ran.stderr.toString() };
+  return { status: ran.exitCode, stdout: ran.stdout.toString(), stderr: ran.stderr.toString() };
 }
 
 export async function stopProcess(child: Subprocess): Promise<void> {
@@ -66,8 +68,11 @@ function processTable(): { pid: number; ppid: number; state: string; command: st
     .filter((row) => row.pid !== ran.pid);
 }
 
+const own = new Set<number>();
+export const keepOwn = (pid: number): void => { own.add(pid); };
+
 export function liveDescendants(root = process.pid): Live[] {
-  const table = processTable();
+  const table = processTable().filter((row) => !own.has(row.pid));
   const found: Live[] = [];
   const parents = [root];
   for (let parent = parents.shift(); parent !== undefined; parent = parents.shift()) {

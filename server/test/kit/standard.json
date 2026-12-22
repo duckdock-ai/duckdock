@@ -56,38 +56,6 @@
     }
   },
   "notMovedYet": {
-    "agentBlocks.test.ts": [
-      "tmpdir"
-    ],
-    "agentEngine.test.ts": [
-      "tmpdir"
-    ],
-    "agentFileLinks.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "agentTemplates.test.ts": [
-      "tmpdir"
-    ],
-    "agentsSkills.test.ts": [
-      "tmpdir"
-    ],
-    "allowedHosts.test.ts": [
-      "tmpdir"
-    ],
-    "autoNetwork.test.ts": [
-      "tmpdir"
-    ],
-    "autonomyRights.test.ts": [
-      "tmpdir"
-    ],
-    "callLimits.test.ts": [
-      "tmpdir"
-    ],
-    "checkConfinement.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "claimTask.test.ts": [
       "tmpdir"
     ],
@@ -103,15 +71,6 @@
     "claudeSandboxSize.test.ts": [
       "tmpdir"
     ],
-    "cliSetupRun.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "cliStarts.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "codexRuntime.test.ts": [
       "tmpdir"
     ],
@@ -125,10 +84,6 @@
       "tmpdir"
     ],
     "dashboardOpener.test.ts": [
-      "tmpdir"
-    ],
-    "dataFolderModes.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "decisionWords.test.ts": [
@@ -149,10 +104,6 @@
     "duckdockDeferral.test.ts": [
       "tmpdir"
     ],
-    "duckdockFiles.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "duckdockNative.test.ts": [
       "tmpdir"
     ],
@@ -163,15 +114,6 @@
       "tmpdir"
     ],
     "duckdockRepeats.test.ts": [
-      "tmpdir"
-    ],
-    "duckdockRestart.test.ts": [
-      "serve",
-      "tmpdir"
-    ],
-    "duckdockSearch.test.ts": [
-      "spawn",
-      "serve",
       "tmpdir"
     ],
     "evalGrader.test.ts": [
@@ -195,23 +137,10 @@
     "fileStartsClean.test.ts": [
       "tmpdir"
     ],
-    "firstRunSources.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "folderChooserNoDialog.test.ts": [
       "tmpdir"
     ],
     "forMeFreshness.test.ts": [
-      "tmpdir"
-    ],
-    "freshHomeModel.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
-    "gitRefsSandbox.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "guardFailsClosed.test.ts": [
@@ -226,18 +155,7 @@
     "holdRepeats.test.ts": [
       "tmpdir"
     ],
-    "homeReads.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "hostAccess.test.ts": [
-      "serve"
-    ],
     "hostEnv.test.ts": [
-      "tmpdir"
-    ],
-    "importOpensNothing.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "improvements.test.ts": [
@@ -246,15 +164,7 @@
     "knowledgeNearFiles.test.ts": [
       "tmpdir"
     ],
-    "knowledgePictures.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "knowledgeSetup.test.ts": [
-      "tmpdir"
-    ],
-    "knowledgeSources.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "largeRules.test.ts": [
@@ -287,35 +197,10 @@
     "linuxSandbox.test.ts": [
       "tmpdir"
     ],
-    "localEngine.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "localPresets.test.ts": [
       "tmpdir"
     ],
     "machineSlots.test.ts": [
-      "tmpdir"
-    ],
-    "mapDiagram.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapPathImpact.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapSearch.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapTaskOverlap.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "mapTour.test.ts": [
-      "spawn",
-      "serve",
       "tmpdir"
     ],
     "modelConnect.test.ts": [
@@ -324,19 +209,7 @@
     "modelErrors.test.ts": [
       "tmpdir"
     ],
-    "moduleLoadOrder.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "networkAsk.test.ts": [
-      "tmpdir"
-    ],
-    "newProject.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "nodeCredentials.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "notify.test.ts": [
@@ -346,10 +219,6 @@
       "tmpdir"
     ],
     "openaiChat.test.ts": [
-      "tmpdir"
-    ],
-    "operatorMap.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "overlapPlanning.test.ts": [
@@ -364,29 +233,16 @@
     "placeContract.test.ts": [
       "tmpdir"
     ],
-    "placeDocker.test.ts": [
-      "spawn",
-      "serve",
-      "tmpdir"
-    ],
     "placeThrough.test.ts": [
       "tmpdir"
     ],
     "pluginFormats.test.ts": [
       "tmpdir"
     ],
-    "pluginNames.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "pluginParity.test.ts": [
       "tmpdir"
     ],
     "preservedThinking.test.ts": [
-      "tmpdir"
-    ],
-    "processFile.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "projectGraph.test.ts": [
@@ -404,26 +260,10 @@
     "proposalChoice.test.ts": [
       "tmpdir"
     ],
-    "pullSetup.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "queueOverlaps.test.ts": [
       "tmpdir"
     ],
     "readOnlyRuns.test.ts": [
-      "tmpdir"
-    ],
-    "readyBatch.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "repoSettingsBase.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
-    "repoSettingsRun.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "repoSettingsTrust.test.ts": [
@@ -441,15 +281,7 @@
     "runRecords.test.ts": [
       "tmpdir"
     ],
-    "runTemp.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "runtimeContract.test.ts": [
-      "tmpdir"
-    ],
-    "sandboxParents.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "sandboxPaths.test.ts": [
@@ -458,16 +290,7 @@
     "sandboxShuts.test.ts": [
       "tmpdir"
     ],
-    "sandboxSize.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "score.test.ts": [
-      "tmpdir"
-    ],
-    "serverPort.test.ts": [
-      "spawn",
-      "serve",
       "tmpdir"
     ],
     "setupProbes.test.ts": [
@@ -483,10 +306,6 @@
       "tmpdir"
     ],
     "startAtLogin.test.ts": [
-      "tmpdir"
-    ],
-    "starters.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "statusTrail.test.ts": [
@@ -519,9 +338,6 @@
     "taskContext.test.ts": [
       "tmpdir"
     ],
-    "taskCopies.test.ts": [
-      "spawn"
-    ],
     "taskPlan.test.ts": [
       "tmpdir"
     ],
@@ -531,15 +347,7 @@
     "taskRoute.test.ts": [
       "tmpdir"
     ],
-    "testsNeverTouchLiveHome.test.ts": [
-      "spawn",
-      "tmpdir"
-    ],
     "thinkingBinding.test.ts": [
-      "tmpdir"
-    ],
-    "trial.test.ts": [
-      "spawn",
       "tmpdir"
     ],
     "triggerFires.test.ts": [
@@ -564,10 +372,6 @@
       "tmpdir"
     ],
     "workerSkill.test.ts": [
-      "tmpdir"
-    ],
-    "worktreeTurns.test.ts": [
-      "spawn",
       "tmpdir"
     ]
   }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { runtimes } from '../agents/adapters/index.js';
 import { handleAgentEvent, type AgentEventHandlers, type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
 import { ConnectionRefused, connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
-import { addHereLine, addHereSpend, endRunRow, getAgent, getHereSession, getProject, listAgents, newId, setHereLine, setHereSession, startRunRow, RUN_KIND, type Agent, type HereLine, type HereRole, type HereSession, type Project } from '../db.js';
+import { addHereLine, addHereSpend, endRunRow, getAgent, getHereSession, getProject, listAgents, newId, setHereLine, setHereSession, startRunRow, RUN_KIND, type Agent, type Connection, type HereLine, type HereRole, type HereSession, type Project } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from '../flows/bridge.js';
 import { emptyOutcome } from '../flows/runtools.js';
@@ -71,7 +71,7 @@ async function firstBrief(project: Project, session: HereSession, text: string, 
   return [m().here.placeBrief(session.folder), await memoryBriefFor(project.id, text), environmentBrief(project.id), hosts, hosts ? m().here.hostsBrief : '', skills].filter(Boolean).join('\n\n');
 }
 
-async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSpec; runtime: AgentRuntime; connectionId: string; close: () => void }> {
+async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSpec; runtime: AgentRuntime; connection: Connection; close: () => void }> {
   const { session, agent, readOnly } = turn;
   const project = getProject(session.project_id);
   const runtime = runtimes[session.runtime];
@@ -101,7 +101,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
     ...(readOnly ? { withoutTools: fileWriters() } : {}),
     ...(isolation ? { isolation } : {}),
   };
-  return { spec, runtime, connectionId: connection.id, close: own.close };
+  return { spec, runtime, connection, close: own.close };
 }
 
 interface Watch { turn: Turn; open: Map<string, number>; calls: Map<number, { name: string; input: Record<string, unknown> }>; last: number | null; steps: number; pulse: Pulse | null; spend: RunSpend; input: number; window: number | null; ok: boolean; error: string }
@@ -153,15 +153,15 @@ const handlers: AgentEventHandlers<Watch> = {
   finished: (ev, w) => { w.ok = ev.ok; w.error = ev.outOfTurns ? m().here.outOfTurns : ev.error ?? ''; },
 };
 
-const watchOf = (turn: Turn, model: string, window: number | null): Watch => ({ turn, open: new Map(), calls: new Map(), last: null, steps: 0, pulse: null, spend: runSpend(model), input: 0, window, ok: false, error: '' });
+const watchOf = (turn: Turn, model: string, connection: Connection, window: number | null): Watch => ({ turn, open: new Map(), calls: new Map(), last: null, steps: 0, pulse: null, spend: runSpend(model, connection), input: 0, window, ok: false, error: '' });
 
 async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
   const started = Date.now();
   const runId = newId();
   const made = await specOf(turn, abort);
   if (!turn.readOnly) await keepTurnStart(turn.session);
-  startRunRow({ id: runId, kind: RUN_KIND.here, projectId: turn.session.project_id, agent: turn.agent.name, runtime: made.runtime.id, model: made.spec.model, connectionId: made.connectionId });
-  const w = watchOf(turn, made.spec.model, await windowOf(made.connectionId, made.spec.model));
+  startRunRow({ id: runId, kind: RUN_KIND.here, projectId: turn.session.project_id, agent: turn.agent.name, runtime: made.runtime.id, model: made.spec.model, connectionId: made.connection.id });
+  const w = watchOf(turn, made.spec.model, made.connection, await windowOf(made.connection.id, made.spec.model));
   const cutOf = () => turnOf(turn.session.id)?.cut ?? null;
   try {
     for await (const ev of made.runtime.start(made.spec)) handleAgentEvent(handlers, ev, w);
