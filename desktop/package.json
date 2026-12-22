@@ -1,7 +1,7 @@
 {
   "name": "@duckdock/desktop",
   "productName": "DuckDock",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "DuckDock desktop app",
   "author": "DuckDock",
   "private": true,

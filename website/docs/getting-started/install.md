@@ -149,7 +149,7 @@ repository).
 
 ## From a clone
 
-To run DuckDock from a clone of the repository:
+To run DuckDock from a clone of the repository you need [Bun](https://bun.sh) 1.5.0 or newer and git:
 
 ```sh
 git clone https://github.com/duckdock-ai/duckdock.git
