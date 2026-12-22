@@ -235,7 +235,7 @@ async function signedInElsewhere(c: Connection): Promise<boolean> {
 }
 
 type Placed = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
-const works = (c: Connection): boolean => !refusalOf(c);
+const works = (c: Connection): boolean => c.checked === null || !refusalOf(c);
 function addedOrder(runtime: string, skip = ''): Connection[] {
   const all = listConnections().filter((c) => c.id !== skip);
   return [...all.filter((c) => serves(c, runtime)), ...all.filter((c) => !serves(c, runtime))];

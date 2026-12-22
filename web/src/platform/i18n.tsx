@@ -2437,7 +2437,7 @@ const en: Dict = {
       skills: { title: 'Skills', hint: 'Instructions it loads when the work needs them' },
     },
     noSkills: 'No skills yet', noSkillsHint: 'Add them in Skills',
-    modelLead: 'Usually no need to change: without a choice the agent takes the default model of the account.',
+    modelLead: 'Usually no need to change: without a choice the agent works on the lead’s connection and model, or on the default model of the first working account when the lead’s does not work.',
     notSet: 'Not set', newerShort: 'Newer available', rulesWords: (n) => counted('en', n, { one: 'word', other: 'words' }),
     effortRowHint: 'How thoroughly the model thinks', off: 'Off', subagentsValue: (n) => `up to ${n}`,
     turnsValue: (n) => counted('en', n, { one: 'turn', other: 'turns' }), spentToday: (spent) => `today ${spent}`,
