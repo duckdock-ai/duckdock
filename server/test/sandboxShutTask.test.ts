@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { DUCKDOCK_HOME } from '../src/platform/home.js';
 
-const HELD_WITHIN_MS = 30_000;
-const TEST_WITHIN_MS = 60_000;
-const shut = realpathSync(tmpdir());
+const HELD_WITHIN_MS = 20_000;
+const TEST_WITHIN_MS = 30_000;
+const shut = realpathSync(dirname(DUCKDOCK_HOME));
 const NEVER_REACHED = 'http://127.0.0.1:9';
 
 const idShape = z.object({ id: z.string() });
@@ -16,11 +18,11 @@ const reportShape = z.object({ held: z.object({ text: z.string(), unstarted: z.b
 const taskShape = z.object({ id: z.string(), status: z.string(), report: z.string().optional() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 
 beforeAll(async () => {
-  dock = await startInstance({ CLAUDE_CONFIG_DIR: shut });
+  dock = await startApp({ env: { CLAUDE_CONFIG_DIR: shut } });
   repo = repository({ 'README.md': 'A repository for tests\n' });
 }, TEST_WITHIN_MS);
 

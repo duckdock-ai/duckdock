@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
-import { createConnection, createProject, deleteConnection, endRunRow, getConnection, newId, setConnection, RUN_KIND, startRunRow } from '../src/db.js';
+import { createConnection, createProject, type Connection, deleteConnection, endRunRow, getConnection, newId, setConnection, RUN_KIND, startRunRow } from '../src/db.js';
 import { connectionSpend, budgetWindow } from '../src/agents/connectionSpend.js';
 import { connectionSpendOf, connectionUpdate } from '../src/agents/connectionCommands.js';
 import { requireConnection, seal } from '../src/agents/connections.js';
 import { pricedOf } from '../src/agents/prices.js';
+import { checkRun } from '../src/agents/checkRuns.js';
+import { runSpend } from '../src/agents/runSpend.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 
@@ -41,13 +43,71 @@ test('an API key connection shows what DuckDock spent through it in dollars at l
   }
 });
 
-test('a model without a known price is named, since it is counted at the reference price', () => {
-  const local = made({ name: 'Own server', runtime: 'claude-code', auth: 'endpoint', base_url: 'http://127.0.0.1:9', models: 'house-model' });
+test('a remote model without a known price is named, since its figures are an estimate at the reference price', () => {
+  const remote = made({ name: 'Own server', runtime: 'claude-code', auth: 'endpoint', base_url: 'https://models.example.com', models: 'house-model' });
   try {
-    spent(local.id, 'house-model', 1000, 10);
-    expect(run(connectionSpendOf, { id: local.id }, operator).unpriced).toEqual(['house-model']);
+    spent(remote.id, 'house-model', 1000, 10);
+    const shown = run(connectionSpendOf, { id: remote.id }, operator);
+    expect(shown.unpriced).toEqual(['house-model']);
+    expect(shown.here).toBe(false);
+    expect(shown.total).toBeGreaterThan(0);
   } finally {
-    deleteConnection(local.id);
+    deleteConnection(remote.id);
+  }
+});
+
+function ranThrough(c: Connection, model: string) {
+  return async () => {
+    await checkRun(c, 'duckdock', model, async () => ({ spent: { tokens_in: 323_854, tokens_out: 8825 }, model }));
+    const work = runSpend(model);
+    work.servedBy(c);
+    work.pulse({ started: 0, input: 41_733, tokens: 5391, thinking: null, thought: 0 });
+    const id = newId();
+    startRunRow({ id, kind: RUN_KIND.work, projectId: project.id, agent: 'Coder', runtime: 'duckdock', model, connectionId: c.id });
+    endRunRow(id, 'ok', work.total(), model);
+    return run(connectionSpendOf, { id: c.id }, operator);
+  };
+}
+
+test('a local engine on this machine costs nothing, whatever the model is called', async () => {
+  for (const [provider, base_url] of [['ollama', 'http://localhost:11434/v1'], ['lmstudio', 'http://127.0.0.1:1234/v1'], ['ollama', 'http://[::1]:11434/v1']] as const) {
+    const here = made({ name: 'Local engine', runtime: 'duckdock', auth: 'endpoint', provider, base_url, models: 'qwen3:1.7b' });
+    try {
+      const shown = await ranThrough(here, 'qwen3:1.7b')();
+      expect({ base_url, total: shown.total, unpriced: shown.unpriced, here: shown.here }).toEqual({ base_url, total: 0, unpriced: [], here: true });
+    } finally {
+      deleteConnection(here.id);
+    }
+  }
+});
+
+test('an unknown address on this machine keeps the estimate until the person says it runs here', async () => {
+  const proxy = made({ name: 'Gateway', runtime: 'duckdock', auth: 'endpoint', provider: 'custom', base_url: 'http://127.0.0.1:4000/v1', models: 'house-model' });
+  try {
+    const before = await ranThrough(proxy, 'house-model')();
+    expect(before.here).toBe(false);
+    expect(before.total).toBeGreaterThan(0);
+    expect(before.unpriced).toEqual(['house-model']);
+    run(connectionUpdate, { id: proxy.id, runs_here: true }, operator);
+    const marked = getConnection(proxy.id);
+    if (!marked) throw new Error('not saved');
+    const after = await ranThrough(marked, 'house-model')();
+    expect(after.here).toBe(true);
+    expect(after.unpriced).toEqual([]);
+    expect(after.total).toBe(before.total);
+  } finally {
+    deleteConnection(proxy.id);
+  }
+});
+
+test('a local engine kind reached at a remote address is priced', async () => {
+  const cloud = made({ name: 'Ollama in the cloud', runtime: 'duckdock', auth: 'endpoint', provider: 'ollama', base_url: 'https://ollama.example.com/v1', models: 'qwen3:1.7b' });
+  try {
+    const shown = await ranThrough(cloud, 'qwen3:1.7b')();
+    expect(shown.here).toBe(false);
+    expect(shown.total).toBeGreaterThan(0);
+  } finally {
+    deleteConnection(cloud.id);
   }
 });
 

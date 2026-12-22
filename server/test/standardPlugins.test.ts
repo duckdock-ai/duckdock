@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { scratch } from './kit/temp.js';
+import { runProgram } from './kit/process.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const files = {
   '.claude-plugin/marketplace.json': JSON.stringify({
@@ -30,13 +31,13 @@ const files = {
   'plugins/builder/package.json': JSON.stringify({ name: 'builder', private: true, main: 'dist/index.js', scripts: { build: 'node -e "require(\'fs\').mkdirSync(\'dist\',{recursive:true});require(\'fs\').writeFileSync(\'dist/index.js\',\'\')"' } }),
 };
 
-let dock: Instance;
+let dock: App;
 let market: string;
 let projectId: string;
 let repo: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   market = repository({ 'README.md': 'tools\n' });
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(market, path)), { recursive: true }); writeFileSync(join(market, path), text); }
   git(market, 'add', '-A');
@@ -85,11 +86,11 @@ test('a plugin that asks for settings says what is missing and keeps its secret'
 }, TEST_WITHIN_MS);
 
 const zipped = (files: Record<string, string>): Uint8Array<ArrayBuffer> => {
-  const folder = mkdtempSync(join(tmpdir(), 'zip-src-'));
+  const folder = scratch('zip-src');
   for (const [path, body] of Object.entries(files)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), body); }
   const out = join(folder, 'out.zip');
-  const made = spawnSync('zip', ['-q', '-r', out, '.', '-x', 'out.zip'], { cwd: folder });
-  if (made.status !== 0) throw new Error('zip failed');
+  const made = runProgram(['zip', '-q', '-r', out, '.', '-x', 'out.zip'], { cwd: folder });
+  if (made.status !== 0) throw new Error(`zip failed: ${made.stderr}`);
   const bytes = new Uint8Array(readFileSync(out));
   rmSync(folder, { recursive: true, force: true });
   return bytes;

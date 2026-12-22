@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -8,11 +9,11 @@ import type { Skill } from '../src/knowledge/skills.js';
 import '../src/tasks/taskTools.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/improve/problems.js';
-import { errorText } from './errorText.js';
+import { errorText } from './kit/errorText.js';
 
 const base: ToolContext = { projectId: 'p', taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 const reviewer: ToolContext = { ...base, readOnly: true, role: 'review' };
-const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin: '', learned: '', path: '', enabled: true, pinned: false, loaded: 0, lastLoaded: null, stale: false, archived: false, unmet: [], shadowed: [] };
+const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin: '', learned: '', path: '', enabled: true, sourceOn: true, pinned: false, loaded: 0, lastLoaded: null, stale: false, archived: false, unmet: [], shadowed: [] };
 const loaded = (ctx: ToolContext) => runToolsOf(ctx).filter((tool) => tool.loaded).map((tool) => tool.name).sort();
 const offered = (ctx: ToolContext) => runToolsOf(ctx).map((tool) => tool.name);
 

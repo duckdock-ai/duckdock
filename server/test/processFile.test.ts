@@ -1,6 +1,6 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { projectCreate } from '../src/admin/projectSetup.js';
 import { layerAt, processDrift, processExport, processImport, processRead } from '../src/admin/processCommands.js';
@@ -12,12 +12,14 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import '../src/tasks/taskCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { getProject, listAgents, livePermissionRules, openNoticesOf, type Project } from '../src/db.js';
-import { repository } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { scratch } from './kit/temp.js';
+import { runProgram } from './kit/process.js';
 
 const operator = { kind: 'operator' } as const;
 const PROCESS = '.duckdock/process.yaml';
 const repos: string[] = [];
-const CHECK_WITHIN_MS = 120_000;
+const CHECK_WITHIN_MS = 30_000;
 
 async function projectNamed(name: string): Promise<Project> {
   const repo = repository({ 'README.md': 'x\n' });
@@ -114,8 +116,8 @@ test('a change to the process file merged into the base branch raises a notice, 
   const repo = from.repo_path;
   const changed = { ...files, [PROCESS]: (files[PROCESS] ?? '').replace('check_command: bun test', 'check_command: bun run check') };
   for (const [path, text] of Object.entries(changed)) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
-  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
-  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process'], { cwd: repo });
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process');
   await processDrift(from.id);
   expect(openNoticesOf(from.id).filter((one) => one.kind === 'improvement')).toHaveLength(1);
   await processDrift(from.id);
@@ -128,19 +130,19 @@ test('a change to the process file merged into the base branch raises a notice, 
 test('the check for CI refuses a file whose pipeline would not be published and passes a sound one, with no running DuckDock', async () => {
   const from = await described('ci');
   const files = filesOf(from);
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-process-'));
+  const folder = scratch('process');
   repos.push(folder);
   const check = (written: Record<string, string>) => {
     rmSync(join(folder, '.duckdock'), { recursive: true, force: true });
     for (const [path, text] of Object.entries(written)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), text); }
-    return Bun.spawnSync(['bun', join(import.meta.dir, '../../scripts/process-check.ts'), folder]);
+    return runProgram([process.execPath, join(import.meta.dir, '../../scripts/process-check.ts'), folder]);
   };
   const sound = check(files);
-  expect(sound.stdout.toString()).toContain('Flow ci');
-  expect(sound.exitCode).toBe(0);
+  expect(sound.stdout).toContain('Flow ci');
+  expect(sound.status).toBe(0);
   const broken = check({ ...files, [PROCESS]: (files[PROCESS] ?? '').replace('type: check', 'type: nope') });
-  expect(broken.exitCode).toBe(1);
-  expect(`${broken.stdout.toString()}${broken.stderr.toString()}`).toContain('nope');
+  expect(broken.status).toBe(1);
+  expect(`${broken.stdout}${broken.stderr}`).toContain('nope');
   for (const dir of repos) rmSync(dir, { recursive: true, force: true });
 }, CHECK_WITHIN_MS);
 
@@ -150,8 +152,8 @@ test('the process file on the base branch is read as it is, and a repository wit
   expect(await run(processRead, { project_id: from.id }, operator)).toEqual({ main: PROCESS, files: {} });
   const repo = from.repo_path;
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
-  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
-  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process'], { cwd: repo });
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process');
   const read = await run(processRead, { project_id: from.id }, operator);
   expect(read.main).toBe(PROCESS);
   expect(read.files).toEqual(files);
@@ -215,7 +217,7 @@ const tagged = (text: string, tag: string) => text.replaceAll('Deliver', `Delive
 const layered = (tag: string, layer = LAYER('../base')) => folderOf({ 'base/.duckdock/process.yaml': tagged(LAYER_BASE, tag), [`base/.duckdock/agents/coder-${tag}.md`]: tagged(BASE_AGENT, tag), [`layer/${PROCESS}`]: tagged(layer, tag) });
 
 function folderOf(files: Record<string, string>): string {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-layer-'));
+  const folder = scratch('layer');
   repos.push(folder);
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), text); }
   return folder;
@@ -239,9 +241,9 @@ test('a layer that names the project\'s own repository is laid over the base on 
   const project = await projectNamed('Layered own');
   const repo = project.repo_path;
   for (const [path, text] of Object.entries({ [PROCESS]: tagged(LAYER_BASE, 'own'), '.duckdock/agents/coder-own.md': tagged(BASE_AGENT, 'own') })) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
-  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
-  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Base'], { cwd: repo });
-  Bun.spawnSync(['git', 'remote', 'add', 'origin', 'git@github.com:Acme/App.git'], { cwd: repo });
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Base');
+  git(repo, 'remote', 'add', 'origin', 'git@github.com:Acme/App.git');
   const own = await layerAt(project, folderOf({ [PROCESS]: tagged(LAYER('github:acme/app'), 'own') }));
   expect(own.resolved.model.pipelines.map((one) => one.name)).toEqual(['Deliver own', 'Release own']);
   await expect(layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/other') }))).rejects.toThrow(/github:acme\/other/);

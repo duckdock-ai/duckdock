@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/platform/command.js';
 import { getAsk, getHereSession, getProject, type HereMode } from '../src/db.js';
@@ -9,9 +8,14 @@ import { digestOf } from '../src/here/digest.js';
 import { hereGet, hereOpen, hereSet, hereStop } from '../src/here/hereCommands.js';
 import { hereGuard } from '../src/here/hereGuard.js';
 import { askOf, endTurn } from '../src/here/hereState.js';
-import { git, repository, until } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { until } from './kit/wait.js';
 import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
+import { claudeCodeConnection } from './kit/connections.js';
+import { scratch } from './kit/temp.js';
+
+claudeCodeConnection();
 
 const operator = { kind: 'operator' } as const;
 const agentActor = { kind: 'agent', name: 'Coder', projectId: 'p', taskId: null } as const;
@@ -95,7 +99,7 @@ describe('binding a session to a folder', () => {
   });
 
   test('a plain folder becomes a project of its own; a missing folder and an agent are refused', async () => {
-    const plain = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-plain-')));
+    const plain = realpathSync(scratch('plain'));
     const opened = await run(hereOpen, { folder: plain }, operator);
     expect(getProject(opened.session.project_id)?.repo_path).toBe(plain);
     expect(run(hereOpen, { folder: join(plain, 'missing') }, operator)).rejects.toThrow();
@@ -164,7 +168,7 @@ describe('the guard of a folder session', () => {
 
 describe('the guard hook of Claude Code', () => {
   test('waits for a person only in a session that asks one, and blocks on failure in every session', () => {
-    const spec: RunSpec = { cwd: tmpdir(), prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }) };
+    const spec: RunSpec = { cwd: scratch('cwd'), prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }) };
     const hookOf = (one: RunSpec) => optionsFor(one, turnsOf()).hooks?.PreToolUse?.[0];
     expect(hookOf(spec)?.timeout).toBeUndefined();
     expect(hookOf(spec)?.onFailure).toBe('block');

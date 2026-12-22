@@ -9,7 +9,8 @@ import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { fakeServer } from './kit/server.js';
 
 const SERVICE = 'test.hub';
 const SITE = 'https://hub.test';
@@ -22,9 +23,7 @@ const MANY = 130;
 interface Hub { protection: unknown; rules: unknown[]; runs: CheckRun[]; statuses: CommitStatus[]; head: string; shortTotal: boolean }
 const hub: Hub = { protection: null, rules: [], runs: [], statuses: [], head: '', shortTotal: false };
 const pageOf = <T>(all: T[], url: URL): T[] => { const size = Number(url.searchParams.get('per_page') ?? 30); const page = Number(url.searchParams.get('page') ?? 1); return all.slice((page - 1) * size, page * size); };
-const server = Bun.serve({
-  port: 0, hostname: '127.0.0.1',
-  fetch: (request) => {
+const server = fakeServer((request) => {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path.endsWith(`/branches/${BASE}`) && !path.includes('/rules/')) return Response.json({ name: BASE, protected: hub.protection !== null, ...(hub.protection ? { protection: hub.protection } : {}) });
@@ -33,8 +32,8 @@ const server = Bun.serve({
     if (path.endsWith('/status')) return Response.json({ state: 'pending', total_count: hub.statuses.length, statuses: pageOf(hub.statuses, url) });
     if (path.endsWith('/pulls/7')) return Response.json({ number: 7, title: 'Swim', html_url: `${SITE}/${REPO}/pull/7`, state: 'open', merged_at: null, user: { login: 'duck' }, created_at: '', updated_at: '', head: { ref: 'swim', sha: hub.head, repo: null }, base: { ref: BASE } });
     return new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 const address = `http://127.0.0.1:${server.port}`;
 const removeService = addService({ ...github, id: SERVICE, base: address, fields: [...github.fields, { key: 'site', fallback: SITE }], test: { ...github.test, url: `${address}/user` } });
 const connectionId = createServiceConnection({ service: SERVICE, name: 'Hub', fields: seal(JSON.stringify({ token: 'made-up-token', site: SITE })), person_id: '' });
@@ -42,7 +41,7 @@ setServiceConnection(connectionId, { ok: 1, checked: Date.now() });
 const hostConnection = { id: connectionId, viewer: '' };
 const worktree = repository({ 'README.md': 'pond\n' });
 const project = createProject({ name: 'Checks', repo_path: worktree, base_branch: BASE, slots: 1 });
-afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(true); rmSync(worktree, { recursive: true, force: true }); });
+afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(); rmSync(worktree, { recursive: true, force: true }); });
 
 const run = (name: string, conclusion: string | null, app = ACTIONS, status = 'completed'): CheckRun => ({ id: Math.floor(Math.random() * 1e9), name, status, conclusion, details_url: `${SITE}/${REPO}/runs/${name}`, app: { slug: app === ACTIONS ? 'github-actions' : 'other', id: app }, output: { title: null, summary: null } });
 const requireBuild = () => { hub.rules = [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'build', integration_id: ACTIONS }] } }]; };

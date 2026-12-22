@@ -1,6 +1,5 @@
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { anthropicApi } from '../src/agents/anthropicApi.js';
@@ -8,9 +7,10 @@ import { runLoop, WITHDRAWN_TOOL, type LoopTool } from '../src/agents/adapters/d
 import { dbSessionStore } from '../src/agents/adapters/duckdock/dbSessionStore.js';
 import { memoryStore, type SessionStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
-import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './fakeTurns.js';
+import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './kit/model.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const TURNS = 10;

@@ -1,6 +1,6 @@
+import './kit/core.js';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { END, START, createAgent, createPipeline, createProject, createTask, getTask, listEvents, listProjects, readyTasks, runningTasks, setSetting, setTask, type Stage, type Task } from '../src/db.js';
 import { tick } from '../src/flows/dispatcher.js';
@@ -10,9 +10,10 @@ import { MACHINE_SLOTS_MAX, MACHINE_SLOTS_MIN, MEMORY_RECHECK_MS, measureMemoryW
 import { availableMemory } from '../src/platform/machine.js';
 import { m } from '../src/platform/i18n.js';
 import { GIB } from '../src/platform/units.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { run } from '../src/platform/command.js';
 import { configSet } from '../src/settings/config.js';
+import { scratch } from './kit/temp.js';
 
 const SETTLE_MS = 30_000;
 const PLENTY = 64 * GIB;
@@ -33,6 +34,7 @@ async function machineAtRest() {
 beforeEach(machineAtRest);
 afterEach(async () => {
   for (const key of ['machine_slots', 'machine_own_steps', 'memory_floor_mb']) setSetting(key, '');
+  setSetting('machine_checks', '1');
   free = PLENTY;
   failing = false;
   await sampleMemory();
@@ -41,7 +43,7 @@ afterEach(async () => {
 
 const agent = createAgent({ name: 'Worker', runtime: 'claude-code' });
 function projectWith(name: string, slots: number) {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-machine-'));
+  const folder = scratch('machine');
   folders.push(folder);
   return createProject({ name, repo_path: folder, base_branch: 'main', slots });
 }
@@ -88,6 +90,27 @@ test('below the memory floor no agent starts and the feed says why once', async 
   expect(statusOf(task)).toBe('ready');
   expect(getTask(task.id)?.activity).toBe(m().waitsForMemory);
   expect(feedOf(task).filter((text) => text === m().waitsForMemoryLine(SCARCE, GIB)).length).toBe(1);
+  parkAll([task]);
+});
+
+test('with the floor left empty a step that loads no model starts on a loaded machine with room for it', async () => {
+  free = 3.1 * GIB;
+  await sampleMemory();
+  const p = projectWith('Loaded machine', 3);
+  const task = queue(p.id, 'an agent on a model served elsewhere');
+  tick();
+  expect(statusOf(task)).not.toBe('ready');
+  expect(feedOf(task).some((text) => text.startsWith(m().waitsForMemory))).toBe(false);
+});
+
+test('with the floor left empty nothing starts once the free memory no longer holds one more agent and the reserve', async () => {
+  free = 1.5 * GIB;
+  await sampleMemory();
+  const p = projectWith('Nearly full machine', 3);
+  const task = queue(p.id, 'waits');
+  tick();
+  expect(statusOf(task)).toBe('ready');
+  expect(feedOf(task)).toContain(m().waitsForMemoryLine(1.5 * GIB, 2 * GIB));
   parkAll([task]);
 });
 
@@ -163,4 +186,32 @@ test('raising the machine limit starts a task that waits for a machine slot at o
   await run(configSet, { key: 'machine_slots', value: '2' }, { kind: 'operator' });
   expect(running(tasks).length).toBe(2);
   parkAll(tasks);
+});
+
+function checkingTask(projectId: string, title: string, kind: string = STEP.check): Task {
+  const check: Stage = { id: 'check', name: 'Check', agent_id: '', kind, ...(kind === STEP.command ? { settings: { command: 'true' } } : {}) };
+  const flow = createPipeline({ name: `Only a ${kind}`, stages: [check], edges: [{ from: START, to: check.id, on: PASS }, { from: check.id, to: END, on: PASS }] });
+  const task = createTask({ project_id: projectId, title, pipeline_id: flow.id });
+  return setTask(task.id, { status: 'ready' }) ?? task;
+}
+
+test('one check step runs at a time on the whole machine by default, across projects and kinds', () => {
+  const tasks = [1, 2].flatMap((n) => { const p = projectWith(`Checks ${n}`, 3); return [checkingTask(p.id, `check ${n}`), checkingTask(p.id, `command ${n}`, STEP.command)]; });
+  tick();
+  expect(running(tasks).length).toBe(1);
+  const waiting = tasks.filter((t) => statusOf(t) === 'ready');
+  expect(waiting.every((t) => getTask(t.id)?.activity === m().waitsForMachine)).toBe(true);
+  expect(feedOf(waiting[0] ?? tasks[0] as Task)).toContain(m().waitsForChecksLine(1));
+  parkAll(tasks);
+});
+
+test('the machine check limit is a setting and a check does not hold back an agent', async () => {
+  await run(configSet, { key: 'machine_checks', value: '2' }, { kind: 'operator' });
+  const p = projectWith('Two checks', 3);
+  const checks = [checkingTask(p.id, 'first'), checkingTask(p.id, 'second'), checkingTask(p.id, 'third')];
+  const work = queue(p.id, 'agent work');
+  tick();
+  expect(running(checks).length).toBe(2);
+  expect(statusOf(work)).toBe('running');
+  parkAll([...checks, work]);
 });

@@ -27,7 +27,7 @@ import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, pullStep } from '../../flow
 import { checksStep } from '../../hosting/checksStep.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
-import { CHECK_TIMEOUT_MS, checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { CHECK_TIMEOUT_MS, checkFailedInput, heldForHosts, policyOf, runCheck } from '../../flows/stepPolicy.js';
 import type { RunsAt } from '../../agents/adapters/types.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
@@ -134,7 +134,7 @@ export async function syncStep(project: Project, task: Task, stage: Stage, at?: 
   if (!outlook.behind) return ends(PASS, { note: m().syncUpToDate(into) });
   if (outlook.conflicts.length) return conflictAt(task, into, outlook.conflicts);
   try { await syncWithBase(project, task, into); } catch (e) {
-    if (e instanceof MergeConflict) return conflictAt(task, into, outlook.conflicts);
+    if (e instanceof MergeConflict) return conflictAt(task, into, e.files);
     throw e;
   }
   const red = await redAfterBase(project, task, { stage, into, at });
@@ -167,6 +167,8 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
       const check = await checked(project, task, { worktree: task.worktree, step: stage.name, timeoutMs, at });
       const output = { command: project.check_command, passed: check.ok, output: check.output };
+      const held = heldForHosts(check, m().checkDoing(project.check_command));
+      if (held) return held;
       if (check.ok) return ends(PASS, { note: m().checkPassed(project.check_command), output });
       return ends('fail', { note: m().checkFailed(project.check_command), input: checkFailedInput(project.check_command, check.output), output });
     },
@@ -181,6 +183,8 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
       const result = await runCheck(command, task.worktree, folderConfinement(project, task.worktree, task), timeoutMs, at);
       const output = { command, passed: result.ok, output: result.output };
+      const held = heldForHosts(result, m().commandDoing(stage.name, command));
+      if (held) return held;
       return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: checkFailedInput(command, result.output), output });
     },
   },

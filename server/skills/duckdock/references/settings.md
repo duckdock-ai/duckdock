@@ -184,7 +184,7 @@ These are set by the desktop app and its build; you need them only to run a pack
 
 | Variable | What it is |
 |---|---|
-| `DUCKDOCK_WEB_DIST` | A folder with the built interface. When set, the server serves the interface itself on `DUCKDOCK_WEB_PORT`, so the interface, the API and the event stream share one address. |
+| `DUCKDOCK_WEB_DIST` | A folder with the built interface. When set, the server serves the interface itself on its own port, `DUCKDOCK_PORT`, so the interface, the API and the event stream share one address; `DUCKDOCK_WEB_PORT` is not used then. From the source, `bun run build` at the root of the repository builds it into `web/dist`. |
 | `DUCKDOCK_SERVER_FILES` | The folder with the files the server reads at run time: the built-in skills, the Claude Code program and the browser server for agents. Started from source, the server finds them in the repository. |
 
 #### Other
@@ -225,7 +225,8 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `own_step_slots` | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
 | `machine_slots` | empty | How many agents run at once on this whole machine, across every project, on top of each project's slots, 1 to 64. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8. |
 | `machine_own_steps` | empty | How many of DuckDock's own steps run at once on this whole machine, on top of `own_step_slots` of each project, 1 to 128. Empty is twice the agents at once on the machine. |
-| `memory_floor_mb` | empty | Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says why in its feed. Empty is a tenth of the memory of the machine, at least 1024. |
+| `machine_checks` | `1` | How many of DuckDock's check steps (the project check, a command step, a sync and a merge, which run the project's tests and builds) run at once on this whole machine, across every project, 1 to 64. One by default, so the tests of one task do not take every core while you work. The commands an agent runs inside its own step are not counted. |
+| `memory_floor_mb` | empty | Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says why in its feed. Empty is 2048: room for one more agent, counted at 1 GB, and 1 GB left for the rest of the machine, whatever the size of its memory. |
 | `model_proxy_local` | `off` | Whether agents on this machine reach their model through DuckDock's model proxy, so the model key stays in DuckDock and never enters the agent's process: `on` or `off`. A place that is not this machine, such as a Docker container, always uses the proxy. |
 | `sandbox_sockets` | empty | Unix sockets a sandboxed agent, check or command step may connect to, one absolute path per line, such as `/var/run/docker.sock` for Docker or the path in `SSH_AUTH_SOCK` for ssh-agent. Empty lets none, so no run reaches Docker, ssh-agent, gpg-agent or another service of this machine over a socket. A socket listed here is open to every sandboxed run on this machine. On Linux the sandbox cannot tell sockets apart by path, so any line opens every socket the run can see. |
 | `hold_repeat_limit` | `2` | After how many identical stops in a row (the same step waiting for a person for the same reason, numbers and ids aside) a task waits as "same again" in For me and announces `hold.repeated`, 1 to 20. Moving to another step starts the count again. |
@@ -241,8 +242,8 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `desktop_update_check` | `on` | Whether the desktop app looks for a new version by itself: a short while after it starts, then every hour. `off` leaves only *Check for updates*. See Updates. |
 | `local_engine` | `off` | Whether the engine that runs downloaded models on this computer starts with DuckDock: `on` after starting it from Settings → Models, `off` after turning it off, which frees all the memory the models held. |
 | `desktop_update_preview` | `off` | Whether the desktop app is offered preview versions: the canary builds of `main`, about once a day and tested less. `off` offers only stable versions. |
-| `chat_connection` | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. |
-| `chat_model` | empty | Model the lead agent runs on. Empty means the default of its runtime. |
+| `chat_connection` | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. A task agent with no connection and no model of its own runs on it too while it works. |
+| `chat_model` | empty | Model the lead agent runs on. Empty means the default of its runtime. A task agent with no connection and no model of its own runs on it too, on the lead's connection. |
 | `chat_effort` | empty | How hard the lead agent thinks: `low`, `medium`, `high`, `xhigh` or `max`. Empty leaves it to the model. |
 | `chat_runtime` | `claude-code` | The runtime the lead agent runs on: `claude-code`, `codex` or `duckdock` (DuckDock's own). When its connection cannot serve that runtime, or the program is missing, the lead agent moves to DuckDock's own runtime, then to the runtime of the connection. See The lead agent. |
 | `service_<role>_model`, `service_<role>_connection` | empty | The model and the account of a piece of background work. The roles: `terms` (the search terms of the knowledge, `haiku` by default, off while empty, and on a connection that does not serve it its cheapest model), `doubt` (the doubter, the separate agent that challenges the result of a step), `writing` (the writing help), `digest` (the opening of the daily digest), `improvement` (the improvement review), `memory` (the review of a conversation, `haiku` by default), `research` (the Researcher agent's work; model only; `haiku` by default, and a research run moves once to the agent's own model when it goes to the web, runs out of turns or ends without a report, with the reason in the task's feed; empty keeps the agent's own model), `lessons` (the lesson review; model only, it goes on in the agent's own session), `commits` (the messages of DuckDock's commits after a step), `pictures` (the reading of pictures, screenshots and scanned pages in the documents of the repository) and `compaction` (the summary DuckDock's own runtime writes near the end of the model's window). Empty runs the work on the model and account of the lead agent (doubt, writing, digest, improvement, memory), or of the run itself (research, lessons, compaction); `terms`, `commits` and `pictures` are off while empty. `serviceModel.list` shows every role with its model, its default and what empty means. Commit messages are written only once a model or an account is chosen for `commits`; until then, and when an answer breaks the commit rules, a commit takes the task's title. Pictures are read only once a model or an account is chosen for `pictures`, and the model must see pictures. Changed with `serviceModel.set`. |
@@ -421,7 +422,9 @@ before.
 
 Agents and DuckDock's own steps queue separately. Agents take the project's `slots`. Checks, commands and
 merges take the DuckDock setting `own_step_slots` (4 by default), so a long check does not hold an agent's
-slot. A step that waits for a person takes no slot.
+slot. On top of that, only `machine_checks` check steps (the project check, commands, sync and
+merge, 1 by default) run at once on the whole machine, so tests do not take every core while you work. A step that
+waits for a person takes no slot.
 
 ### Facts from the repository
 

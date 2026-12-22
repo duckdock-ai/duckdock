@@ -3,10 +3,12 @@ import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { DELIVERY_HEADER, GITHUB_DELIVERY_HEADER, GITHUB_EVENT_HEADER, GITHUB_SIGNATURE_HEADER, SIGNATURE_HEADER, TIMESTAMP_HEADER, signatureOf } from '../src/tasks/webhookSignature.js';
 import { MAX_WEBHOOK_BODY_BYTES } from '../src/tasks/webhooks.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const HOUR_S = 3600;
 const idShape = z.object({ id: z.string() });
 const eventShape = z.object({ kind: z.string(), actor: z.string(), text: z.string() });
@@ -14,14 +16,14 @@ const deliveryShape = z.object({ delivery: z.string(), outcome: z.string(), kind
 const hookShape = z.object({ id: z.string(), path: z.string(), deliveries: z.array(deliveryShape) });
 const taskShape = z.object({ id: z.string(), title: z.string(), description: z.string() });
 
-let dock: Instance;
+let dock: App;
 let repo = '';
 let projectId = '';
 let hook: z.infer<typeof hookShape>;
 let secret = '';
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'hooks\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Hooks' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());

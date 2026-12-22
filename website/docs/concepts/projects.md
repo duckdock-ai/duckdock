@@ -123,7 +123,9 @@ before.
 
 Agents and DuckDock's own steps queue separately. Agents take the project's `slots`. Checks, commands and
 merges take the DuckDock setting <Setting>own_step_slots</Setting> (4 by default), so a long check does not hold an agent's
-slot. A step that waits for a person takes no slot.
+slot. On top of that, only <Setting>machine_checks</Setting> check steps (the project check, commands, sync and
+merge, 1 by default) run at once on the whole machine, so tests do not take every core while you work. A step that
+waits for a person takes no slot.
 
 ## Facts from the repository
 

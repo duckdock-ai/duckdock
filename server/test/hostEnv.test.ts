@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentEnv, hostEnv } from '../src/agents/adapters/hostEnv.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
@@ -8,6 +6,7 @@ import { shellTools } from '../src/agents/adapters/duckdock/shellTool.js';
 import { seal } from '../src/agents/connections.js';
 import { toolSpec } from '../src/agents/toolservers.js';
 import { effortOf } from '../src/platform/effort.shared.js';
+import { scratch } from './kit/temp.js';
 
 test('an effort level set in the shell does not reach agents, so the one chosen in DuckDock holds', () => {
   process.env.CLAUDE_CODE_EFFORT_LEVEL = 'max';
@@ -32,7 +31,7 @@ test('the agent\'s shell and tool servers do not inherit secrets from the server
     expect(env.GH_TOKEN).toBe('given');
     expect(env.PATH).toBe(process.env.PATH);
     expect(env.DUCKDOCK_HOME).toBe('/tmp/x');
-    const place = { scope: scopeOf(mkdtempSync(join(tmpdir(), 'duckdock-env-')), [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), env, isolation: null, proxy: null };
+    const place = { scope: scopeOf(scratch('env'), [], scratch('scratch')), env, isolation: null, proxy: null };
     const bash = shellTools(place).tools[0];
     const said = bash ? await bash.run({ command: 'echo "[$GITHUB_TOKEN$NPM_TOKEN$DB_PASSWORD][$GH_TOKEN]"' }, new AbortController().signal) : null;
     expect(said?.text).toBe('[][given]');
@@ -54,7 +53,7 @@ test('an agent\'s commands never stop at a pager, whatever pager the server\'s o
   Object.assign(process.env, { PAGER: 'less', GIT_PAGER: 'less -R' });
   try {
     const env = agentEnv({});
-    const place = { scope: scopeOf(mkdtempSync(join(tmpdir(), 'duckdock-env-')), [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), env, isolation: null, proxy: null };
+    const place = { scope: scopeOf(scratch('env'), [], scratch('scratch')), env, isolation: null, proxy: null };
     const bash = shellTools(place).tools[0];
     const said = bash ? await bash.run({ command: 'echo "[$PAGER][$GIT_PAGER][$GH_PAGER][$MANPAGER]"' }, new AbortController().signal) : null;
     expect(said?.text).toBe('[cat][cat][cat][cat]');

@@ -2,6 +2,7 @@ import { changePull, changeWatch, getTask, keepPulls, liveWatches, type PullWatc
 import { HTTP } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
+import { hostingTiming } from './timing.js';
 import type { SignedReply } from '../services/serviceCommands.js';
 import { DETAILS_BATCH, GITHUB, OPEN_PAGE_SIZE, PAGE_SIZE, factsOf, listPulls, pullDetails, type HostConnection, type RepoPlace, type RestRow } from './github.js';
 import { isLive, livesFirst } from '../shapes/pulls.shared.js';
@@ -9,7 +10,6 @@ import { branchMoved, checkRuns } from './githubWatch.js';
 import { asHostConnection, placeKey, samePlace, syncConnection, watchedRepos, type RepoOfProject } from './repos.js';
 
 export const PULL_POLL_MS = 60_000;
-export const PULL_ANEW_MS = 10_000;
 const LIMIT_WAIT_MS = 300_000;
 const MAX_SLEEP_MS = 60_000;
 const MAX_UPDATED_PAGES = 5;
@@ -172,7 +172,7 @@ export async function syncProject(projectId: string, anew: boolean): Promise<voi
   await Promise.all(mine.map((repos) => {
     const [place] = repos;
     const polled = place ? syncOf(place)?.polled ?? 0 : 0;
-    return anew && now - polled >= PULL_ANEW_MS ? pollOnce(repos) : Promise.resolve();
+    return anew && now - polled >= hostingTiming().pullAnewMs ? pollOnce(repos) : Promise.resolve();
   }));
 }
 

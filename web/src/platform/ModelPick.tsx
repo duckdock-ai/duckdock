@@ -4,7 +4,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import type { Connection } from './api';
+import type { Agent, Connection, LeadPlace } from './api';
 import { useT, type Dict } from './i18n';
 import { modelOptions, useModels, type OfferedModel } from './useModels';
 
@@ -13,6 +13,13 @@ const AUTOMATIC = '';
 const DIALOG_WIDTH = 480;
 
 export const effortsOf = (models: OfferedModel[] | null, model: string) => (models?.find((x) => (model ? x.id === model : x.standard))?.efforts ?? []);
+type OwnPlace = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
+export const followedLead = (lead: LeadPlace | null | undefined, agent: OwnPlace): LeadPlace | null => (lead && !agent.connection_id && !agent.model && (!agent.runtime || lead.runtimes.includes(agent.runtime)) ? lead : null);
+export function agentModelLabel(t: Dict, lead: LeadPlace | null | undefined, agent: OwnPlace, names: Record<string, string>): string {
+  if (agent.model) return names[agent.model] ?? agent.model;
+  const followed = followedLead(lead, agent);
+  return followed ? t.agents.sameAsLead(followed.model ? names[followed.model] ?? followed.model : followed.connection) : t.agents.modelDefault;
+}
 export const accountName = (t: Dict, connections: Connection[], id: string | null) => connections.find((c) => c.id === id)?.name ?? t.modelRoles.automatic;
 
 interface FieldProps { runtime: string | null; listFor?: string; connections: Connection[]; value: Picked; emptyModel: string; emptyAccount?: string | null; accountHint?: string; withEffort?: boolean; marks?: Partial<Record<keyof Picked, Record<string, string>>>; onChange: (picked: Picked) => void }

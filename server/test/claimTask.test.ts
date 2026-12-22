@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimTask, createProject, createTask, releaseRun, setTask, stillHeld } from '../src/db.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Claim', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-claim-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Claim', repo_path: scratch('claim'), base_branch: 'main', slots: 1 });
 
 test('a queued task is claimed once; a second claim and a claim of a task not in the queue get nothing', () => {
   const task = createTask({ project_id: project.id, title: 'Once' });

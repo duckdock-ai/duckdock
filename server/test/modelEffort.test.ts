@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { ANSWER_RESERVE_TOKENS, THINKING_BUDGET_TOKENS, UNKNOWN_SHAPE, anthropicThinking, effortWithin, openaiEffort, type ModelShape } from '../src/agents/modelEffort.js';
 import { openaiRequest } from '../src/agents/openaiTurn.js';
 import { modelProfile } from '../src/agents/modelLimits.js';
-import { fakeModel, json, turnRequest } from './fakeModel.js';
+import { fakeModel, json, turnRequest } from './kit/model.js';
 
 const OUTPUT = 32_000;
 const SMALL_OUTPUT = 4_500;

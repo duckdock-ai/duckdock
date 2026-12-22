@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFixture } from '../../evals/src/lib/fixture.js';
 import { createProject, createTask, saveMemory } from '../src/db.js';
 import { caseArchive } from '../src/evals/caseArchive.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { untilIdle } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
 const PERSON = { author: 'Ada', origin: 'person' as const };
-const PAUSE_MS = 5;
+const clockPast = (at: number) => untilIdle(() => Date.now() <= at, 'the clock to move on');
 
 test('an example replays from its start commit with no later commit, branch or knowledge written after the start', async () => {
   const repo = repository({ 'greet.ts': 'Helo\n' });
@@ -16,9 +17,9 @@ test('an example replays from its start commit with no later commit, branch or k
   const project = createProject({ name: 'leak', repo_path: repo, base_branch: 'main', slots: 1 });
   const task = createTask({ project_id: project.id, title: 'Fix the greeting' });
   const known = saveMemory({ ...PERSON, project_id: project.id, kind: 'decision', title: 'Greeting', body: 'Say hello politely.' });
-  await Bun.sleep(PAUSE_MS);
+  await clockPast(known.updated);
   const startedAt = Date.now();
-  await Bun.sleep(PAUSE_MS);
+  await clockPast(startedAt);
   saveMemory({ ...PERSON, id: known.id, project_id: project.id, kind: 'decision', title: 'Greeting', body: 'The fix: write Hello in greet.ts.' });
   saveMemory({ ...PERSON, project_id: project.id, kind: 'gotcha', title: 'Later lesson', body: 'Helo was a typo.' });
   saveMemory({ ...PERSON, project_id: project.id, kind: 'note', title: 'Written by the task', body: 'Fixed.', task_id: task.id });
@@ -34,7 +35,7 @@ test('an example replays from its start commit with no later commit, branch or k
   expect(archive.memory_versions.every((version) => Number(version.ts) <= startedAt)).toBe(true);
   expect(archive.tasks).toEqual([]);
 
-  const cell = join(mkdtempSync(join(tmpdir(), 'example-cell-')), 'repo');
+  const cell = join(scratch('example-cell'), 'repo');
   await buildFixture(cell, [], { repo, commit: start });
   expect(git(cell, 'log', '--oneline').split('\n')).toHaveLength(1);
   expect(git(cell, 'branch', '--list')).toBe('* main');

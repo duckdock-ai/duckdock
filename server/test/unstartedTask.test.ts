@@ -3,10 +3,12 @@ import { Database } from 'bun:sqlite';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DOWN = 'The model server is down';
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ held: z.object({ text: z.string(), unstarted: z.boolean().optional() }).nullish() });
@@ -15,13 +17,13 @@ const stateShape = z.object({ tasks: z.array(taskShape) });
 const weekShape = z.object({ score: z.object({ tasks: z.number(), failed: z.number(), first_time: z.number() }) });
 const runShape = z.array(z.object({ steps: z.array(z.object({ status: z.string(), note: z.string() })) }));
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let agentId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Never started' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());

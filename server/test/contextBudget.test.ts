@@ -7,7 +7,7 @@ import { commands } from '../src/platform/command.js';
 
 const SOURCE = join(import.meta.dir, '..', 'src');
 const LOADED_BY_THE_SERVER = /^import '\.\/(.+)';$/gm;
-for (const [, module] of readFileSync(join(SOURCE, 'index.ts'), 'utf8').matchAll(LOADED_BY_THE_SERVER)) await import(join(SOURCE, module ?? ''));
+for (const [, module] of readFileSync(join(SOURCE, 'server.ts'), 'utf8').matchAll(LOADED_BY_THE_SERVER)) await import(join(SOURCE, module ?? ''));
 
 const TASK_TOOLS_CHARS = 9_000;
 const COMMAND_CHARS = 1_600;

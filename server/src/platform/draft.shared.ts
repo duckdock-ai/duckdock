@@ -3,6 +3,8 @@ import type { PanelView, Section } from './screens.shared.js';
 export const NEW_ITEM = 'new';
 export const SAVE_FIELD = 'save';
 export const HIDDEN_DRAFT_FIELDS = ['id', 'project_id'];
+export const DRAFT_REF = 'ref:';
+export const refOf = (value: unknown): string | null => (typeof value === 'string' && value.startsWith(DRAFT_REF) ? value.slice(DRAFT_REF.length) : null);
 export const shownDraftKeys = (input: Record<string, unknown>): string[] => Object.keys(input).filter((key) => !HIDDEN_DRAFT_FIELDS.includes(key));
 
 export interface DraftPlace { view: PanelView; section?: Section; item?: string; task?: string }
@@ -18,6 +20,7 @@ export interface DraftItem {
   shows: unknown;
   change: TextChange | null;
   shape: unknown;
+  ref: string | null;
 }
 export interface Draft { id: string; project_id: string; summary: string; items: DraftItem[]; done?: boolean }
 export interface DraftEnd { id: string; saved: string | null }

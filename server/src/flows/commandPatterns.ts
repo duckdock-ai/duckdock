@@ -2,6 +2,7 @@ import { commandDenial } from './commandFloor.js';
 import { commandHit, opaqueCommand } from './catalogue.js';
 import { hasSubstitution, strippedCall, walk, type Call } from './shellCalls.js';
 import { MAX_SHELL_NESTING } from '../platform/shellWords.js';
+import { commandAllowedBy, NO_PLACE } from './commandMatch.js';
 
 export { commandAllowedBy, commandTouchedBy, matchOfPattern, pathPatternMatches, toolPatternMatches, type CommandMatcher } from './commandMatch.js';
 
@@ -24,13 +25,12 @@ function patternOf(call: Call): string | null {
   const tokens = [call.program, ...call.args];
   if (EXACT_PROGRAMS.includes(call.program)) return tokens.every(storable) ? tokens.join(WORD_GAP) : null;
   const arity = ARITY[tokens.slice(0, 2).join(WORD_GAP)] ?? ARITY[call.program] ?? DEFAULT_ARITY;
-  const prefix: string[] = [];
-  for (const word of tokens.slice(0, arity)) {
-    if (prefix.length && word.startsWith('-')) break;
-    prefix.push(word);
-  }
-  if (!prefix.every(storable)) return null;
-  return prefix.length < arity ? prefix.join(WORD_GAP) : `${prefix.join(WORD_GAP)}${WORD_GAP}${ANY_REST}`;
+  const head = tokens.slice(0, arity);
+  const flagAt = head.findIndex((word, at) => at > 0 && word.startsWith('-'));
+  const short = flagAt < 0 && head.length < arity;
+  const words = flagAt < 0 ? head : tokens;
+  if (!words.every(storable)) return null;
+  return short ? words.join(WORD_GAP) : [...words, ANY_REST].join(WORD_GAP);
 }
 
 const unremembered = (command: string) => [true, false].some((boxed) => commandHit(command, boxed)?.remember === false);
@@ -58,7 +58,8 @@ function patternsAt(command: string, depth: number): string[] | null {
     if (!found) return null;
     patterns.push(...found);
   }
-  return patterns.length ? [...new Set(patterns)] : null;
+  const unique = [...new Set(patterns)];
+  return unique.length && commandAllowedBy(unique, command, NO_PLACE) ? unique : null;
 }
 
 export const commandPatterns = (command: string): string[] | null => patternsAt(command, 0);

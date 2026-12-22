@@ -1,6 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import OpenAI from 'openai';
 import { z } from 'zod';
@@ -14,9 +13,10 @@ import type { ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { createConnection, deleteConnection, getConnection } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
-import { scriptedModel, type FakeTurn, type Protocol, type Received, type ScriptedModel } from './fakeTurns.js';
+import { scriptedModel, type FakeTurn, type Protocol, type Received, type ScriptedModel } from './kit/model.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const OUTPUT = 1000;

@@ -11,10 +11,10 @@ import { watchOverlaps } from '../src/tasks/overlapWatch.js';
 import { editedPath } from '../src/flows/agentEvents.js';
 import { mailbox } from '../src/chat/mailbox.js';
 import { NOTE } from '../src/flows/stepNotes.js';
-import { repository, until } from './instance.js';
+import { repository } from './kit/git.js';
+import { until, untilIdle } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 5000;
-const READ_APART_MS = 5;
 const operator = { kind: 'operator' } as const;
 const repo = repository({ 'cart.ts': 'export const total = 1;\n', 'search.ts': 'export const rank = 1;\n' });
 const project = createProject({ name: 'Shop', repo_path: repo, base_branch: 'main', slots: 2 });
@@ -49,7 +49,7 @@ test('two running tasks that edit the same file are both told, once, and so is t
   expect(found.toSorted()).toEqual([`${tax.id}>${totals.id}`, `${totals.id}>${tax.id}`].toSorted());
 
   const before = taskTouched(fresh(tax)).at;
-  await Bun.sleep(READ_APART_MS);
+  await untilIdle(() => Date.now() <= before, 'the clock to move past the first read');
   ranOver(tax);
   await until(async () => (taskTouched(fresh(tax)).at > before ? true : undefined), SEEN_WITHIN_MS, 'the second read');
   expect(found).toHaveLength(2);

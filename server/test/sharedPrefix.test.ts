@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { anthropicRequest } from '../src/agents/anthropicTurn.js';
@@ -27,8 +26,10 @@ import '../src/tasks/taskTools.js';
 import '../src/improve/problems.js';
 
 import { runSpend } from '../src/agents/runSpend.js';
+import { nextTurn } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
-const home = mkdtempSync(join(tmpdir(), 'duckdock-prefix-'));
+const home = scratch('prefix');
 afterAll(() => { rmSync(home, { recursive: true, force: true }); });
 
 function worktree(name: string): string {
@@ -84,7 +85,7 @@ test('a different agent prompt, model or tool list gives Claude Code a different
   expect(prefixKey(optionsFor({ ...first, withoutTools: ['Write'] }, turns()))).not.toBe(base);
 });
 
-const settled = async (promise: Promise<unknown>): Promise<boolean> => Promise.race([promise.then(() => true), Bun.sleep(0).then(() => false)]);
+const settled = async (promise: Promise<unknown>): Promise<boolean> => Promise.race([promise.then(() => true), nextTurn().then(() => false)]);
 
 test('a run that starts while another run with its prefix waits for the first answer waits for that answer, so it reads the prefix instead of writing it again', async () => {
   const opening = await prefixTurn('shared', new AbortController().signal);

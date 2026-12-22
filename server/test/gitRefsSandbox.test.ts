@@ -1,22 +1,23 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { bwrapArgs } from '../src/agents/adapters/duckdock/linuxSandbox.js';
 import { confined, sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { isolationOf } from '../src/flows/policy.js';
 import { gitPlacesOf } from '../src/flows/gitPlaces.js';
 import { commitWork, ensureWorktree } from '../src/platform/git.js';
+import { runProgram } from './kit/process.js';
+import { scratch as scratchFolder } from './kit/temp.js';
+import { git } from './kit/git.js';
 
-const SANDBOX_TEST_MS = 60_000;
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-refs-')));
+const SANDBOX_TEST_MS = 30_000;
+const root = realpathSync(scratchFolder('refs'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const repo = join(root, 'repo');
 const home = join(root, 'home');
 const scratch = join(root, 'scratch');
 const marker = join(root, 'ran-on-the-host');
-const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 for (const folder of [repo, home, scratch]) mkdirSync(folder, { recursive: true });
 git(repo, 'init', '-q', '-b', 'main');
 git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
@@ -29,7 +30,7 @@ const isolation = isolationOf({ worktree: mine.worktree, repo, home, scratch, re
 const tip = (ref: string) => git(repo, 'rev-parse', ref);
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
-  return spawnSync(how.file, how.args, { cwd: mine.worktree, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' } });
+  return runProgram([how.file, ...how.args], { cwd: mine.worktree, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' } });
 };
 
 test('a task branch has a folder of its own under refs, so a sandbox can open just that folder', () => {
@@ -89,7 +90,7 @@ describe.skipIf(!sandboxReady())('git inside the sandbox', () => {
     const own = isolationOf({ worktree: repo, repo, home, scratch, readOnly: false, user: homedir(), runtime: [], branch: null, local, ownCheckout: true });
     const inFolder = (command: string) => {
       const how = confined(command, own, 'local');
-      return spawnSync(how.file, how.args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' } });
+      return runProgram([how.file, ...how.args], { cwd: repo, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' } });
     };
     const committed = inFolder('git commit -q --allow-empty -m here && echo ok');
     expect(committed.stdout.trim() || committed.stderr).toBe('ok');

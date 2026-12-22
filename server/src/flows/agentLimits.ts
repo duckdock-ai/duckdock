@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { effortOf } from '../platform/effort.shared.js';
 import { INTERNET_OFF } from '../agents/internet.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
@@ -13,7 +14,7 @@ import { overBudget } from '../projects/budget.js';
 import { connectionBudgetSpent } from '../agents/connections.js';
 import type { Failure } from '../agents/providers.shared.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
-import { noteUnasked, openAsk, personKey } from './asks.js';
+import { holdForAnswer, noteUnasked, openAsk, personKey, toldOf } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
 import { actionsOf, type Action } from './permissionActions.js';
 import type { RunOutcome } from './runtools.js';
@@ -21,7 +22,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
-import { fileWriters, guard, isolated, isolationOf, localReachOf, pageAddressVerdict, runTemp, type Guarded } from './policy.js';
+import { fileWriters, guard, isolated, isolationOf, localReachOf, pageAddressVerdict, runTemp, toolCacheEnv, type Guarded } from './policy.js';
 import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
@@ -31,8 +32,8 @@ import { commandInside, unattended } from './unsandboxed.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
 
-export async function sandboxEnv(taskId: string, port: number): Promise<Record<string, string>> {
-  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), DUCKDOCK_NO_DIALOGS: '1', ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
+export async function sandboxEnv(taskId: string, port: number, cachesFor: string | null): Promise<Record<string, string>> {
+  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), ...(cachesFor ? toolCacheEnv(DUCKDOCK_HOME, cachesFor) : {}), DUCKDOCK_NO_DIALOGS: '1', ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
 }
 
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;
@@ -42,6 +43,7 @@ const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(
 const localOnly = (run: AgentRun) => offline(run.at.stage);
 const guardOnly = (run: AgentRun): boolean => run.guardOnly === true;
 export const runIsolated = (run: AgentRun): boolean => !guardOnly(run) && (isolated(run.at.project) || offline(run.at.stage) || readsOnly(run));
+export const cachesOf = (run: AgentRun): string | null => (runIsolated(run) ? run.at.project.repo_path : null);
 export const mayGuardInsteadOfSandbox = (run: AgentRun): boolean => !localOnly(run) && runIsolated(run);
 const hostsListed = (run: AgentRun): boolean => isolated(run.at.project) || guardOnly(run);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && hostsListed(run);
@@ -64,7 +66,22 @@ function asked(run: AgentRun, kind: string, subject: string, decision: Extract<D
   if (!run.outcome.asks.includes(ask.id)) run.outcome.asks.push(ask.id);
   return ask.id;
 }
+export const ASK_HOLD_MS = 90_000;
+const holding = new WeakMap<AgentRun, Promise<unknown>>();
+async function heldVerdict(run: AgentRun, id: string, unanswered: GuardVerdict, holdMs: number): Promise<GuardVerdict> {
+  const ask = getAsk(id);
+  if (!ask || !holdMs) return unanswered;
+  const waited = holdForAnswer(ask, holdMs, run.state.abort.signal);
+  holding.set(run, waited);
+  const answer = await waited;
+  if (holding.get(run) === waited) holding.delete(run);
+  if (!answer?.choice) return unanswered;
+  const at = run.outcome.asks.indexOf(id);
+  if (at >= 0) run.outcome.asks.splice(at, 1);
+  return answer.choice === 'refuse' ? { allow: false, reason: toldOf(answer, answer.choice, answer.note) } : { allow: true };
+}
 const nobodyToAsk = (run: AgentRun): boolean => guardOnly(run) && unattended(run.task);
+export const holdOf = (run: AgentRun): number => (nobodyToAsk(run) ? 0 : ASK_HOLD_MS);
 const unanswered = (subject: string): GuardVerdict => ({ allow: false, reason: m().unattendedRefused(subject) });
 const COMMAND_KIND = 'command';
 const readsInside = (run: AgentRun, action: Action): boolean => !action.subject || (readOnlyCommand(action.subject) && commandInside(action.subject, run.worktree));
@@ -86,7 +103,7 @@ const fromShell = (run: AgentRun, tool: string, decision: Extract<Decision, { ef
   if (tool !== NETWORK_ASK) return { why: '', decision };
   return { why: run.outcome.lastShell, decision: readsPages(run) ? { ...decision, risk: m().riskShellReach } : decision };
 };
-function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVerdict {
+async function askedReach(run: AgentRun, refused: GuardVerdict, tool: string, holdMs: number): Promise<GuardVerdict> {
   const reach = reachOf(refused);
   if (!asksForHosts(run)) return refused;
   const decision = decide({ kind: reach.kind, subject: reach.subject, where: whereOf(run), scoped: scopedOf(run) });
@@ -94,10 +111,10 @@ function askedReach(run: AgentRun, refused: GuardVerdict, tool: string): GuardVe
   if (decision.effect === 'allow') { ranUnasked(run, reach.kind, reach.subject, decision, reach.seen); return { allow: true }; }
   if (nobodyToAsk(run)) return unanswered(reach.subject);
   const shell = fromShell(run, tool, decision);
-  asked(run, reach.kind, reach.subject, shell.decision, shell.why);
-  return { allow: false, reason: reach.said };
+  const verdict = await heldVerdict(run, asked(run, reach.kind, reach.subject, shell.decision, shell.why), { allow: false, reason: reach.said }, holdMs);
+  return verdict.allow ? { allow: true } : verdict;
 }
-function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
+async function permitted(run: AgentRun, tool: string, input: Record<string, unknown>, holdMs: number): Promise<GuardVerdict> {
   for (const action of actionsOf(tool, input, run.worktree)) {
     const strict = guardOnly(run) && readsOnly(run) && action.kind === COMMAND_KIND && !readsInside(run, action);
     const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run), unmatchedAsks: strict });
@@ -105,8 +122,8 @@ function permitted(run: AgentRun, tool: string, input: Record<string, unknown>):
     if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
     if (decision.effect === 'ask') {
       if (nobodyToAsk(run)) return unanswered(action.subject);
-      asked(run, action.kind, action.subject, decision, action.why);
-      return { allow: false, reason: m().ask.asked(action.subject) };
+      const verdict = await heldVerdict(run, asked(run, action.kind, action.subject, decision, action.why), { allow: false, reason: m().ask.asked(action.subject) }, holdMs);
+      if (!verdict.allow) return verdict;
     }
   }
   return { allow: true };
@@ -135,7 +152,7 @@ export const reachesPublic = (run: AgentRun) => !localOnly(run) && decide({ kind
 export const readsPages = (run: AgentRun) => !localOnly(run) && decide({ kind: 'page', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
-  return [tempBrief(runIsolated(run)), guardOnly(run) ? (readsOnly(run) ? m().unsandboxedBrief : m().unsandboxedWorkBrief) : '', reach ? m().internetBrief(reach) : '', reach && readsPages(run) ? m().pagesOpenBrief : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [tempBrief(runIsolated(run)), guardOnly(run) ? (readsOnly(run) ? m().unsandboxedBrief : m().unsandboxedWorkBrief) : '', reach ? m().internetBrief(reach) : '', reach && readsPages(run) ? m().pagesOpenBrief : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', readsOnly(run) ? '' : m().serverBrief, port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
@@ -200,7 +217,7 @@ function denialCount() {
 const malformedCall = z.object({ tool: z.string(), raw: z.string() });
 function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, told: (tool: string, v: GuardVerdict) => GuardVerdict): GuardVerdict {
   const call = malformedCall.parse(input);
-  const repeat = repeats.check(call.tool, { malformed: call.raw });
+  const repeat = repeats.check(call.tool, { malformed: call.raw }, '');
   if (repeat.stop) return told(call.tool, repeat.stop);
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
@@ -210,20 +227,21 @@ async function inThePrivateNetwork(at: Guarded, tool: string, input: Record<stri
   return (await pageAddressVerdict(tool, input, at)) ?? verdict;
 }
 
-export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0): RunSpec['guard'] {
+export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0, holdMs = 0): RunSpec['guard'] {
   const { task, state: { runId }, worktree } = run;
   const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [], ...(isolation?.shut ? { shut: isolation.shut } : {}), localPorts: runPorts(run, port) };
   const agent = run.at.stage.name;
-  const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
+  const repeats = repeatsOf(run);
   const subagents = subagentGuard(run);
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
     const own = await inThePrivateNetwork(at, tool, toolInput, (counted ? subagents(tool, toolInput) : null) ?? guard(at, tool, toolInput));
-    if (own.host || own.page || own.search !== undefined) return told(tool, askedReach(run, own, tool));
+    if (own.host || own.page || own.search !== undefined) return told(tool, await askedReach(run, own, tool, holdMs));
+    await holding.get(run);
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
     const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id });
-    return told(tool, plugin.allow ? permitted(run, tool, toolInput) : plugin);
+    return told(tool, plugin.allow ? await permitted(run, tool, toolInput, holdMs) : plugin);
   };
   const denials = denialCount();
   return async (tool, toolInput, counted) => {
@@ -232,10 +250,9 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
     if (run.outcome.pausedFor.length) return { allow: false, reason: m().denialsPaused };
     const parked = counted ? spentOut(run) : '';
     if (parked) return told(tool, { allow: false, reason: parked, end: parked });
-    const repeat = counted ? repeats.check(tool, toolInput) : {};
-    const verdict = repeat.stop ? told(tool, repeat.stop) : await judged(tool, toolInput, counted);
+    const verdict = await judged(tool, toolInput, counted);
     if (!counted || run.outcome.asks.length) return verdict;
-    if (verdict.allow) { denials.allowed(); return repeat.note ? { ...verdict, note: repeat.note } : verdict; }
+    if (verdict.allow) { denials.allowed(); return verdict; }
     const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
     if (!paused) return verdict;
     if (nobodyToAsk(run)) { const ended = m().unattendedRefused(paused.join('\n')); return { allow: false, reason: ended, end: ended }; }
@@ -256,9 +273,26 @@ export function spentOut(run: AgentRun): string {
   return spent;
 }
 
+const runRepeats = new WeakMap<AgentRun, RepeatGuard>();
+function repeatsOf(run: AgentRun): RepeatGuard {
+  const known = runRepeats.get(run);
+  if (known) return known;
+  const made = repeatGuard((tool, times) => addEvent(run.task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId: run.state.runId, detail: JSON.stringify({ tool, agent: run.at.stage.name, repeat: times }) }));
+  runRepeats.set(run, made);
+  return made;
+}
+const joined = (verdicts: AfterVerdict[]): AfterVerdict => {
+  const note = verdicts.map((one) => one.note ?? '').filter(Boolean).join('\n\n');
+  const end = verdicts.find((one) => one.end)?.end;
+  return { ...(note ? { note } : {}), ...(end ? { end } : {}) };
+};
 export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {
   const failures = failureStreak((tool, times) => addEvent(run.task.id, 'guardrail', 'dock', m().failuresNote(tool, times), { runId: run.state.runId, detail: JSON.stringify({ tool, agent: run.at.stage.name, failures: times }) }));
-  return (outcome) => failures.check(outcome);
+  const repeats = repeatsOf(run);
+  return (outcome) => {
+    const repeat = repeats.check(outcome.tool, outcome.input, outcome.output);
+    return joined([failures.check(outcome), { ...(repeat.note ? { note: repeat.note } : {}), ...(repeat.stop?.end ? { end: repeat.stop.end } : {}) }]);
+  };
 }
 
 export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(port ? [port] : []), ...runningPorts(run.task.id)()];
@@ -286,9 +320,9 @@ type RepeatGuard = ReturnType<typeof repeatGuard>;
 function repeatGuard(note: (tool: string, times: number) => void) {
   const seen = new Map<string, number>();
   return {
-    check(tool: string, input: Record<string, unknown>): Repeat {
+    check(tool: string, input: Record<string, unknown>, result: string): Repeat {
       if (CHANGES_STATE.has(tool)) { seen.clear(); return {}; }
-      const key = `${tool} ${JSON.stringify(input)}`;
+      const key = `${tool} ${JSON.stringify(input)} ${createHash('sha256').update(result).digest('hex')}`;
       const times = (seen.get(key) ?? 0) + 1;
       seen.set(key, times);
       if (times >= REPEAT_LIMIT) return { stop: { allow: false, reason: m().denyRepeat(times), end: m().repeatEnded(tool, times) } };

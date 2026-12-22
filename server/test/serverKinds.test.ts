@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { findServer } from '../src/agents/serverKinds.js';
-import { fakeModel, json, type Reply } from './fakeModel.js';
+import { fakeModel, json, type Reply } from './kit/model.js';
 
 const route = (routes: Record<string, Reply>): Reply => (request) => (routes[new URL(request.url).pathname] ?? json(404, { error: 'not found' }))(request);
 const NOT_LISTENING = 'http://127.0.0.1:9';

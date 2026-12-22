@@ -1,14 +1,14 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { run } from '../src/platform/command.js';
 import { sourceFolders, sourcePick } from '../src/projects/projectCommands.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const fakeBin = mkdtempSync(join(tmpdir(), 'duckdock-fake-chooser-'));
+const fakeBin = scratch('fake-chooser');
 const opened = join(fakeBin, 'opened');
-const browsed = mkdtempSync(join(tmpdir(), 'duckdock-browsed-'));
+const browsed = scratch('browsed');
 const savedPath = process.env.PATH;
 const PICK_ANSWER = 'DUCKDOCK_PICK_ANSWER';
 const NO_DIALOGS = 'DUCKDOCK_NO_DIALOGS';
@@ -33,7 +33,7 @@ test('under a test run the folder list does not offer the chooser of the machine
 });
 
 test('a run without dialogs takes the stubbed answer as the chosen folder and offers it, without opening anything', async () => {
-  const chosen = mkdtempSync(join(tmpdir(), 'duckdock-chosen-'));
+  const chosen = scratch('chosen');
   process.env[PICK_ANSWER] = chosen;
   expect(await run(sourcePick, {}, operator)).toEqual({ path: chosen });
   expect((await run(sourceFolders, { path: browsed }, operator)).native).toBe(true);

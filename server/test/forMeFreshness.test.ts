@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, createTask } from '../src/db.js';
 import { improvementPropose, improvementReject } from '../src/improve/improvements.js';
 import { problemReport, problemResolve } from '../src/improve/problems.js';
 import { onAnnounced } from '../src/platform/bus.js';
 import { run, type Actor } from '../src/platform/command.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-for-me-'));
+const repo = scratch('for-me');
 afterAll(() => { rmSync(repo, { recursive: true, force: true }); });
 const project = createProject({ name: 'For me', repo_path: repo, base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };

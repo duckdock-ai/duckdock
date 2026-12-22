@@ -2,6 +2,10 @@ import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
+
+claudeCodeConnection();
 
 const USAGE = { input_tokens: 1, output_tokens: 1 };
 const DEAD_SESSION = 'session-of-another-account';
@@ -49,7 +53,7 @@ mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery,
 
 const { SUMMARY_SYSTEM } = await import('../src/agents/adapters/duckdock/compaction.js');
 const { addChat, createConnection, createProject, currentConversation, deleteConnection, deleteProject, getConversation, listChat, listConnections, updateConversation } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy, sendChat } = await import('../src/chat/chat.js');
 const { m } = await import('../src/platform/i18n.js');
@@ -57,7 +61,7 @@ const { modelFailure } = await import('../src/agents/providers.shared.js');
 
 const LONG_LINE_CHARS = 30_000;
 const EARLY_TURNS = 4;
-const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; await untilIdle(() => chatBusy(id), 'the chat to be idle'); };
 const made: { projects: string[]; connections: string[] } = { projects: [], connections: [] };
 afterAll(() => { made.projects.forEach(deleteProject); made.connections.forEach(deleteConnection); });
 const newProject = (name: string) => { const project = createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 }); made.projects.push(project.id); return project; };

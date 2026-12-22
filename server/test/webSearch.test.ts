@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
@@ -13,9 +12,10 @@ import { shownSearch, webSearchTool } from '../src/agents/adapters/duckdock/webS
 import type { Answer, ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import { anthropicSearch, feeTokens, openaiSearch, withFee } from '../src/agents/webSearch.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
-import { fakeModel, json } from './fakeModel.js';
+import { fakeModel, json } from './kit/model.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-search-'));
+const scratch = scratchFolder('search');
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const MODEL = 'claude-opus-5-5';
 const TURN = { input: 100, output: 20, cacheRead: 0, cacheWrite: 0 };

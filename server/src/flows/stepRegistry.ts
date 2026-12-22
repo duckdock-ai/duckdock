@@ -31,6 +31,7 @@ export interface StepType {
   tools?: string[];
   timed?: boolean;
   idles?: boolean;
+  runsChecks?: boolean;
   proves?: boolean;
   needsProof?: boolean;
   joins?: boolean;

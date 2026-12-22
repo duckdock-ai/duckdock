@@ -1,22 +1,21 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { projectCreate } from '../src/admin/projectSetup.js';
 import { greetingOf } from '../src/chat/projectGreeting.js';
-import { currentConversation, queuedInputs } from '../src/db.js';
+import { currentConversation, getProject, queuedInputs } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { run } from '../src/platform/command.js';
 import { placeInside } from '../src/platform/pathGuard.js';
 import { keepContextFiles, recentRepos, workspaceKind } from '../src/projects/sources.js';
-import { repository } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
 const repos: string[] = [];
 afterAll(() => { for (const repo of repos) rmSync(repo, { recursive: true, force: true }); });
 const base64 = (text: string) => Buffer.from(text).toString('base64');
-const committed = (folder: string) => execFileSync('git', ['-C', folder, 'ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const committed = (folder: string) => git(folder, 'ls-files').split('\n').filter(Boolean);
 
 test('a project made from a name and files alone keeps them in its own folder, committed for tasks and knowledge', async () => {
   const project = await run(projectCreate, { name: 'Market study', files: [{ path: 'notes/brief.md', data: base64('# Brief\n') }, { path: 'orders.csv', data: base64('id,total\n1,42\n') }] }, operator);
@@ -43,7 +42,7 @@ test('a file cannot be placed outside the project folder or into its git data', 
 });
 
 test('git data is refused however its name is spelled, and nothing a file sets runs', async () => {
-  const marker = join(mkdtempSync(join(tmpdir(), 'duckdock-ran-')), 'ran');
+  const marker = join(scratch('ran'), 'ran');
   repos.push(dirname(marker));
   const config = base64(`[core]\n\tfsmonitor = "touch ${marker}; false"\n`);
   for (const path of ['.GIT/config', '.Git/config', '.git\\config', 'notes\\..\\.git\\config', '.git./config', '.git /config', 'GIT~1/config', '.g‌it/config', '.git::$INDEX_ALLOCATION/config']) {
@@ -53,8 +52,8 @@ test('git data is refused however its name is spelled, and nothing a file sets r
 });
 
 test('a file is not written through a link that leaves the project folder', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-links-'));
-  const outside = mkdtempSync(join(tmpdir(), 'duckdock-outside-'));
+  const folder = scratch('links');
+  const outside = scratch('outside');
   repos.push(folder, outside);
   symlinkSync(outside, join(folder, 'away'));
   expect(placeInside(folder, 'away/x.txt')).toBeNull();
@@ -63,16 +62,27 @@ test('a file is not written through a link that leaves the project folder', () =
 });
 
 test('DuckDock commits the files it placed without running hooks or a file monitor the folder sets', async () => {
-  const marker = join(mkdtempSync(join(tmpdir(), 'duckdock-ran-')), 'ran');
+  const marker = join(scratch('ran'), 'ran');
   repos.push(dirname(marker));
   const folder = repository({ 'README.md': 'x\n' });
   repos.push(folder);
   writeFileSync(join(folder, '.git', 'hooks', 'pre-commit'), `#!/bin/sh\ntouch ${marker}\n`);
   chmodSync(join(folder, '.git', 'hooks', 'pre-commit'), 0o755);
-  execFileSync('git', ['-C', folder, 'config', 'core.fsmonitor', `touch ${marker}; false`]);
+  git(folder, 'config', 'core.fsmonitor', `touch ${marker}; false`);
   await keepContextFiles(folder, [{ path: 'brief.md', data: base64('# Brief\n') }]);
   expect(existsSync(marker)).toBe(false);
-  expect(execFileSync('git', ['-C', folder, '-c', 'core.fsmonitor=false', 'show', '--name-only', '--format=', 'HEAD'], { encoding: 'utf8' }).trim()).toBe('brief.md');
+  expect(git(folder, '-c', 'core.fsmonitor=false', 'show', '--name-only', '--format=', 'HEAD')).toBe('brief.md');
+});
+
+test('every new project starts on Auto, a plain folder without git as much as a repository', async () => {
+  const folder = scratch('plain-folder');
+  repos.push(folder);
+  writeFileSync(join(folder, 'notes.txt'), 'x\n');
+  const repo = repository({ 'README.md': 'x\n' });
+  repos.push(repo);
+  for (const made of [await run(projectCreate, { repo_path: folder }, operator), await run(projectCreate, { repo_path: repo }, operator), await run(projectCreate, { name: 'Own' }, operator)]) {
+    expect(getProject(made.id)?.permission_template).toBe('auto');
+  }
 });
 
 test('a linked folder names the project after itself', async () => {
@@ -100,7 +110,7 @@ test('the greeting asks the lead agent to greet the person by name, take their g
 });
 
 test('a usual place for code the server may not read leaves the recent repositories of the other places', () => {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-home-'));
+  const home = scratch('home');
   repos.push(home);
   const code = join(home, 'code');
   mkdirSync(join(code, 'shop', '.git'), { recursive: true });

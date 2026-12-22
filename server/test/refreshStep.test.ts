@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { seal } from '../src/agents/connections.js';
 import { createProject, createServiceConnection, createTask, deleteServiceConnection, openedByStep, setServiceConnection, setTask, type Stage, type Task } from '../src/db.js';
@@ -10,7 +9,9 @@ import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT, type StepResult } from '../src/shapes/stepResult.shared.js';
-import { git } from './instance.js';
+import { git } from './kit/git.js';
+import { fakeServer } from './kit/server.js';
+import { scratch } from './kit/temp.js';
 
 const SERVICE = 'test.refresh';
 const SITE = 'https://refresh.test';
@@ -22,11 +23,9 @@ const TEST_WITHIN_MS = 30_000;
 
 const conclusions = new Map<string, string>();
 const headOf = (where: string, ref: string) => git(where, 'rev-parse', ref);
-const origin = mkdtempSync(join(tmpdir(), 'duckdock-refresh-origin-'));
+const origin = scratch('refresh-origin');
 git(origin, 'init', '-q', '--bare', '-b', BASE);
-const server = Bun.serve({
-  port: 0, hostname: '127.0.0.1',
-  fetch: (request) => {
+const server = fakeServer((request) => {
     const path = new URL(request.url).pathname;
     if (path.endsWith(`/rules/branches/${BASE}`)) return Response.json([]);
     if (path.endsWith(`/branches/${BASE}`)) return Response.json({ name: BASE, protected: false });
@@ -39,8 +38,8 @@ const server = Bun.serve({
     if (path.endsWith('/status')) return Response.json({ state: 'pending', total_count: 0, statuses: [] });
     if (path.endsWith(`/pulls/${NUMBER}`)) return Response.json({ number: NUMBER, title: 'Swim', html_url: `${SITE}/${REPO}/pull/${NUMBER}`, state: 'open', merged_at: null, user: { login: 'duck' }, created_at: '', updated_at: '', head: { ref: BRANCH, sha: headOf(origin, BRANCH), repo: null }, base: { ref: BASE } });
     return new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 const address = `http://127.0.0.1:${server.port}`;
 const removeService = addService({ ...github, id: SERVICE, base: address, fields: [...github.fields, { key: 'site', fallback: SITE }], test: { ...github.test, url: `${address}/user` } });
 const connectionId = createServiceConnection({ service: SERVICE, name: 'Refresh hub', fields: seal(JSON.stringify({ token: 'made-up-token', site: SITE })), person_id: '' });
@@ -54,7 +53,7 @@ const commit = (where: string, file: string, text: string) => {
   return headOf(where, 'HEAD');
 };
 const clone = () => {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-refresh-work-'));
+  const folder = scratch('refresh-work');
   folders.push(folder);
   git(folder, 'clone', '-q', origin, '.');
   git(folder, 'config', `url.${origin}.insteadOf`, `${SITE}/${REPO}.git`);
@@ -64,7 +63,7 @@ const seed = clone();
 commit(seed, 'README.md', 'pond\n');
 git(seed, 'push', '-q', 'origin', BASE);
 const project = createProject({ name: 'Refresh', repo_path: seed, base_branch: BASE, slots: 1 });
-afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
+afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
 
 const stage: Stage = { id: 'refresh', name: 'Refresh', agent_id: '', kind: 'refresh' };
 let made = 0;

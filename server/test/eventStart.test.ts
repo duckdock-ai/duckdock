@@ -2,26 +2,25 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const firedShape = z.object({ task_id: z.string().nullable(), started: z.number(), problem: z.string() });
 const stateShape = z.object({ tasks: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })), triggers: z.array(z.object({ id: z.string(), problem: z.string(), watching: z.boolean() })) });
 
 const cards: { id: number; title: string; author: { name: string } }[] = [{ id: 1, title: 'Old card', author: { name: 'hen' } }];
 let refuse = false;
-const board = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  fetch: (request) => {
+const board = fakeServer((request) => {
     const url = new URL(request.url);
     if (refuse) return new Response('{"error":"down"}', { status: 503 });
     if (url.pathname === '/me') return Response.json({ ok: true });
     if (url.pathname === '/boards/main/cards') return Response.json({ cards: [...cards].reverse() });
     return new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 
 const plugin = (address: string) => `export default {
   id: 'board',
@@ -32,13 +31,13 @@ const plugin = (address: string) => `export default {
 };
 `;
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let triggerId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Events' }, idShape)).id;
   const folder = join(dock.home, 'plugins', 'board');
@@ -51,7 +50,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  await board.stop(true);
+  await board.stop();
   rmSync(repo, { recursive: true, force: true });
 });
 

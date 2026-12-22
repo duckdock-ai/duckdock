@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { confined, sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { guard, isolationOf, nodeCredentials, runTemp } from '../src/flows/policy.js';
+import { runProgram } from './kit/process.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-node-credentials-')));
+const base = realpathSync(scratch('node-credentials'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
 const brew = join(base, 'brew');
@@ -28,7 +29,7 @@ const homeTokens = [join(user, '.bunfig.toml'), join(user, '.yarnrc')];
 const ordinary = [join(user, '.nvm', 'versions', 'node', 'v20.1.0', 'bin', 'tool.js'), join(user, '.nvm', 'nvm.sh')];
 for (const file of [...secrets, ...homeTokens, ...ordinary]) { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, ordinary.includes(file) ? 'ordinary' : '//registry.npmjs.org/:_authToken=secret'); }
 mkdirSync(work, { recursive: true });
-spawnSync('git', ['init', '-q', work]);
+git(work, 'init', '-q');
 
 const env = runTemp(join(base, 'scratch'));
 const place = { worktree: work, repo: work, home: join(base, 'data'), scratch: env.TMPDIR ?? '', readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [], sockets: [] } };
@@ -36,7 +37,7 @@ const isolation = isolationOf({ ...place, nodePrefixes: [brew] });
 const at = { cwd: work, readOnly: false, hosts: null, unreadable: isolation.denyRead, ...(isolation.shut ? { shut: isolation.shut } : {}) };
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
-  return spawnSync(how.file, how.args, { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: user, ...env } });
+  return runProgram([how.file, ...how.args], { cwd: work, env: { PATH: process.env.PATH ?? '', HOME: user, ...env } });
 };
 
 test('the npm, pnpm and yarn credentials of Node version managers and system prefixes are found by name', () => {

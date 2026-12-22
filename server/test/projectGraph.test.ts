@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { codeGraph } from '../src/models/codeGraph.js';
 import { findingsOf, projectGraph } from '../src/models/projectGraph.js';
 import { FINDING, UNIT_KIND, type CodeGraph, type CodeUnit } from '../src/models/codeGraph.shared.js';
 import { git } from '../src/platform/git.js';
 import { areaOf } from '../src/models/codeMap.shared.js';
+import { scratch } from './kit/temp.js';
 
 const area = (name: string) => areaOf(`src/${name}/x.ts`).id;
 const unit = (file: string, name: string, lines = 3): CodeUnit => ({ id: `${file}#${name}`, file, name, kind: UNIT_KIND.function, line: 1, end: lines, head: '', entry: false });
@@ -41,7 +41,7 @@ test('every finding of a kind is listed when asked by kind, past the overview li
 });
 
 test('methods of a class that extends or implements another are reached through it, so they are not unused', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'graph-'));
+  const root = scratch('graph');
   mkdirSync(join(root, 'src'));
   writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, target: 'es2022', module: 'esnext' }, include: ['src'] }));
   writeFileSync(join(root, 'src/guard.ts'), [

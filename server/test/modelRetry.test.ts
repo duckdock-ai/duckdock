@@ -6,7 +6,7 @@ import { anthropicTurn } from '../src/agents/anthropicTurn.js';
 import { openaiTurn } from '../src/agents/openaiTurn.js';
 import { RETRY_TIMING, retryDelay, steadyTurn, type RetryTiming } from '../src/agents/modelRetry.js';
 import { ModelError, ModelLimited, type TurnEvent } from '../src/agents/adapters/duckdock/transcript.js';
-import { anthropicAnswer, anthropicError, anthropicStreamError, drained, fakeModel, inTurn, json, stalled, turnRequest, type Reply } from './fakeModel.js';
+import { anthropicAnswer, anthropicError, anthropicStreamError, drained, fakeModel, inTurn, json, stalled, turnRequest, type Reply } from './kit/model.js';
 
 const OUTPUT = 1000;
 const QUICK_MS = 5;
@@ -75,7 +75,8 @@ test('stopping the run while it waits for a retry ends it without another attemp
 });
 
 test('the OpenAI port retries a server error the same way', async () => {
-  const model = fakeModel([json(500, { error: { message: 'boom', type: 'server_error' } })]);
+  const boom = json(500, { error: { message: 'boom', type: 'server_error' } });
+  const model = fakeModel([boom, boom]);
   const client = new OpenAI({ baseURL: model.url, apiKey: 'key', maxRetries: 0 });
   const twice = { ...QUICK, retries: 1 };
   const error = await drained(steadyTurn(turnRequest(), (attempt, quiet) => openaiTurn(client, attempt, OUTPUT, quiet), twice)).then(() => null, (e: unknown) => e);

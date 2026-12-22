@@ -1,16 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository, revision } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 240_000;
-const WAIT_MS = 90_000;
-const ANEW_AFTER_MS = 10_500;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DAY_MS = 86_400_000;
 const SITE = 'https://github.com';
 const REPO = 'duck/pond';
@@ -54,7 +55,7 @@ const hub = {
   commentId: 100,
 };
 let origin = '';
-const headOf = (branch: string) => spawnSync('git', ['rev-parse', branch], { cwd: origin, encoding: 'utf8' }).stdout.trim();
+const headOf = (branch: string) => revision(origin, branch);
 const pullOf = (n: number) => hub.pulls.find((p) => p.number === n);
 
 function runsAt(sha: string): Run[] {
@@ -115,9 +116,7 @@ function repos(url: URL, request: Request): Response {
   if (who) return Response.json({ permission: hub.permissions[who[1] ?? ''] ?? 'none' });
   return Response.json({ message: 'Not Found' }, { status: 404 });
 }
-const host = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: (request) => {
+const host = fakeServer((request) => {
     const url = new URL(request.url);
     hub.calls.push(`${request.method} ${url.pathname}`);
     const log = /^\/job-logs\/(\d+)$/.exec(url.pathname);
@@ -127,8 +126,8 @@ const host = Bun.serve({
     if (url.pathname === '/graphql' && request.method === 'POST') return graphql(request);
     if (url.pathname.startsWith(`/repos/${REPO}/`)) return repos(url, request);
     return Response.json({ message: 'Not Found' }, { status: 404 });
-  },
-});
+  }
+);
 
 const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 const opening = () => sse('message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
@@ -141,9 +140,7 @@ const isResult = (one: Message) => one.role === 'user' && JSON.stringify(one.con
 const lastAsk = (messages: Message[]) => messages.findLast((one) => one.role === 'user' && !isResult(one));
 const stepOf = (messages: Message[]) => messages.slice(messages.lastIndexOf(lastAsk(messages) ?? { role: '', content: '' }) + 1).filter(isResult).length;
 const model = { turns: 0, tries: 0 };
-const fake = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (request) => {
+const fake = fakeServer(async (request) => {
     if (new URL(request.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages, tools } = askedShape.parse(await request.json());
     const ask = JSON.stringify(lastAsk(messages)?.content ?? '');
@@ -158,10 +155,10 @@ const fake = Bun.serve({
     else return step ? said('Done.') : calls('report_result', { summary: 'Nothing to do.' });
     plan.push(() => calls('report_result', { summary: `Fixed: ${ask.slice(0, 40)}` }));
     return (plan[step] ?? (() => said('Done.')))();
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let watchTask = '';
@@ -172,11 +169,11 @@ const taskWhen = (id: string, held: (task: z.infer<typeof taskShape>) => boolean
 const watching = (task: z.infer<typeof taskShape>) => task.status === 'ready' && task.stage_id === '$watch' && (task.wake ?? 0) > Date.now() + DAY_MS;
 const historyOf = async (id: string) => (await dock.get(`/api/tasks/${id}/events`, eventsShape)).map((one) => one.text).join('\n');
 const pullId = async (n: number) => (await dock.call('pull.list', { project_id: projectId, filter: 'open' }, listShape)).pulls.find((p) => p.number === n)?.id ?? '';
-const syncNow = async () => { await Bun.sleep(ANEW_AFTER_MS); await dock.call('pull.sync', { project_id: projectId }, z.unknown()); };
+const syncNow = async () => { await dock.call('pull.sync', { project_id: projectId }, z.unknown()); };
 const forbidden = () => hub.calls.filter((call) => /\/merge|\/reviews|AutoMerge|approve/i.test(call));
 
 beforeAll(async () => {
-  origin = mkdtempSync(join(tmpdir(), 'duckdock-host-'));
+  origin = scratch('host');
   git(origin, 'init', '-q', '--bare', '-b', 'main');
   repo = repository({ 'README.md': 'The pond\n', 'swim.txt': 'sink\n' });
   git(repo, 'remote', 'add', 'origin', `${SITE}/${REPO}.git`);
@@ -190,7 +187,7 @@ beforeAll(async () => {
   git(repo, 'push', '-q', 'origin', 'feed');
   git(repo, 'checkout', '-q', 'main');
   git(repo, 'branch', '-qD', 'swim', 'feed');
-  dock = await startInstance({ DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}` });
+  dock = await startApp({ env: { DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}` }, hosting: { pullAnewMs: 0 } });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
   await dock.call('service.connect', { service: 'github', name: 'GitHub', values: { token: 'made-up' }, for: 'shared' }, z.object({ ok: z.literal(true) }));
@@ -206,8 +203,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  await host.stop(true);
-  await fake.stop(true);
+  await host.stop();
+  await fake.stop();
   for (const folder of [repo, origin]) rmSync(folder, { recursive: true, force: true });
 });
 
@@ -233,6 +230,7 @@ test('a watch reacts only to what is wrong: a real failure and a writer\'s remar
 
 test('a watch that waits spends nothing: unchanged checks answer 304 and no agent turn starts', async () => {
   await syncNow();
+  await taskWhen(watchTask, watching, 'the watch to settle after the sync');
   const before = { turns: model.turns, notModified: hub.checksNotModified };
   await syncNow();
   expect(hub.checksNotModified).toBeGreaterThan(before.notModified);

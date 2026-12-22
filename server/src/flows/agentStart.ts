@@ -42,10 +42,11 @@ import { extensionRunParts } from './extensionPoints.js';
 import { AgentRun, Started, agentSessions, takeSteered } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
-import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
+import { CHECK_TIMEOUT_MS, heldForHosts, policyOf, runCheck } from './stepPolicy.js';
+import type { Held } from '../shapes/stepResult.shared.js';
 import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxed.js';
-import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, cachesOf, holdOf, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 import { researchModel } from './researchModel.js';
 
@@ -70,6 +71,7 @@ async function performerOf(run: AgentRun) {
   run.place = await openPlace(place);
   if (run.place.keepsKeysOut && !runtime.ownTools && !proxiable(connection) && !isLocal(place)) throw new Error(m().subscriptionOffPlace);
   run.spend.ranOn(model);
+  run.spend.servedBy(connection);
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: runtimeId, model, connectionId: connection.id });
   return { agent, runtime, connection, model };
 }
@@ -88,6 +90,8 @@ export function enterForSteps(opened: Opened, project: Project, task: Pick<Task,
   return opened.enter({ taskId: task.id, worktree, git: () => gitReach(project, worktree, branch), readOnly: false, check });
 }
 
+export class PrepareFailed extends Error { constructor(message: string, readonly held: Held | null = null) { super(message); } }
+const WRITE_REFUSED = /\b(EPERM|EACCES|EROFS|PermissionDenied|Operation not permitted|Permission denied|Read-only file system)\b/i;
 export async function workplace(project: Project, task: Task, opened: Opened): Promise<{ worktree: string; branch: string }> {
   const { worktree, branch, made } = await opened.workspace.prepare(project, task);
   if (!task.placed_on) setTask(task.id, { placed_on: opened.place.id }, false);
@@ -97,10 +101,14 @@ export async function workplace(project: Project, task: Task, opened: Opened): P
   if (!made || !command) return { worktree, branch };
   setTask(task.id, { activity: m().preparing(command), heartbeat: Date.now() }, false);
   const entered = await enterForSteps(opened, project, task, worktree, branch);
-  const prepared = await runCheck(command, worktree, folderConfinement(project, worktree, { id: task.id, branch }), CHECK_TIMEOUT_MS, entered.at).finally(() => entered.close());
+  const confinement = folderConfinement(project, worktree, { id: task.id, branch });
+  const prepared = await runCheck(command, worktree, confinement, CHECK_TIMEOUT_MS, entered.at).finally(() => entered.close());
   if (!prepared.ok) {
     await dropWorktree(project, worktree);
-    throw new Error(m().prepareFailed(command, prepared.output));
+    const held = heldForHosts(prepared, m().preparingDoing(command));
+    if (held) throw new PrepareFailed(held.text, held);
+    const sandboxed = confinement !== null && entered.at?.confines !== true;
+    throw new PrepareFailed(sandboxed && WRITE_REFUSED.test(prepared.output) ? m().prepareWriteRefused(command, prepared.output) : m().prepareFailed(command, prepared.output));
   }
   addEvent(task.id, 'system', 'dock', m().prepared(command));
   return { worktree, branch };
@@ -190,7 +198,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   noteNeeded(fresh, runId, sessionId);
 
   const port = browses(agent, stage) ? await freePort() : 0;
-  const sandbox = await sandboxEnv(task.id, port);
+  const sandbox = await sandboxEnv(task.id, port, cachesOf(run));
   const linked = linkedProjects(project);
   const { skills, listed, pointer } = taskSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
   if (listed.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(listed.map((s) => s.name).join(', ')), { runId });
@@ -212,7 +220,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
   const { isolation, ...limits } = limitsOf(run, runtime, env);
   const afterPerson = sessionId !== null && !!taskReport(fresh).held;
-  const guard = guardOf(run, isolation, port);
+  const guard = guardOf(run, isolation, port, holdOf(run));
   const browser = await browserFor(run, port, guard);
   const spec: RunSpec = {
     cwd: worktree,
@@ -237,6 +245,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     after: afterOf(run),
     ...inboxOf(run, runtime),
     waitsOnPerson: personWaits(run, afterPerson),
+    asksPerson: holdOf(run) > 0,
     resumedAfterPerson: afterPerson,
     ...withoutToolsOf(run),
     repoSettings,

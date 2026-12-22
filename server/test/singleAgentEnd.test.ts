@@ -4,10 +4,13 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ decided: z.object({ kind: z.string(), text: z.string() }).nullish(), held: z.object({ text: z.string(), question: z.boolean().optional() }).nullish() });
 const taskShape = z.object({ id: z.string(), status: z.string(), decides: z.boolean().optional(), evidence: z.array(z.object({ kind: z.string(), state: z.string(), open: z.number().nullable() })).optional(), stage_id: z.string().nullable(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), ahead: z.array(z.object({ kind: z.string() })).optional() });
@@ -49,9 +52,7 @@ const SCRIPTS: Record<string, ((n: number) => Response)> = {
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const asked = new Map<string, number>();
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages } = askedShape.parse(await req.json());
     const whole = JSON.stringify(messages[0]?.content ?? '');
@@ -60,10 +61,10 @@ const model = Bun.serve({
     const script = title ? SCRIPTS[title] : undefined;
     if (title) asked.set(title, (asked.get(title) ?? 0) + 1);
     return script ? script(answered(messages)) : said('Done.');
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let coder: string;
@@ -71,7 +72,7 @@ let researcher: string;
 let brief: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Single agents' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
@@ -83,7 +84,7 @@ beforeAll(async () => {
   brief = (await dock.call('agent.create', { name: 'Fake brief coder', runtime: 'duckdock', connection_id: connection, model: 'fake', max_turns: 1 }, idShape)).id;
   researcher = (await dock.call('agent.create', { name: 'Fake researcher', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const waiting = (id: string) => until(async () => { const task = await taskOf(id); return task?.status === 'review' ? task : undefined; }, WAIT_MS, 'the task to wait for the person');

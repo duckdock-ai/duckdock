@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createConnection, deleteConnection } from '../src/db.js';
 import { duckdock } from '../src/agents/adapters/duckdock/runtime.js';
@@ -9,10 +8,11 @@ import { hooksConfig, hookHash } from '../src/agents/adapters/codexHooks.js';
 import { codexRoles } from '../src/agents/adapters/codexTools.js';
 import type { AgentEvent, RunSpec } from '../src/agents/adapters/types.js';
 import { runPartsOf } from '../src/plugins/standard/runParts.js';
-import { scriptedModel } from './fakeTurns.js';
+import { scriptedModel } from './kit/model.js';
+import { scratch } from './kit/temp.js';
 
 const made: string[] = [];
-const folder = (prefix: string) => { const one = mkdtempSync(join(tmpdir(), prefix)); made.push(one); return one; };
+const folder = (prefix: string) => { const one = scratch(prefix.replace(/-$/, '')); made.push(one); return one; };
 const plugin = folder('duckdock-parity-plugin-');
 const data = folder('duckdock-parity-data-');
 const work = folder('duckdock-parity-work-');

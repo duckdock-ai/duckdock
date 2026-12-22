@@ -1,0 +1,70 @@
+{
+  "realProcess": {
+    "serverPort.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "the port a server process asks for, takes and writes for others is what is tested"
+    },
+    "duckdockRestart.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "work that survives the server process stopping and starting again is what is tested"
+    },
+    "machineKeyRenewed.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "the machine key a server process makes anew on each start is what is tested"
+    },
+    "localApiAccess.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "requests over a real socket from other addresses and origins are what is tested"
+    },
+    "hostAccess.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "the host names a listening server accepts over a real socket are what is tested"
+    },
+    "autonomyRun.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "a task waiting when the server process starts again goes on: the restart of the process is what is tested"
+    },
+    "plugins.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "plugins found and kept across a restart of the server process are what is tested"
+    },
+    "pluginUi.test.ts": {
+      "rules": [
+        "instance"
+      ],
+      "why": "a built-in part turned off stays off after the server process starts again"
+    },
+    "loopbackServers.test.ts": {
+      "rules": [
+        "serve"
+      ],
+      "why": "which listener gets a request when two servers share a port is what is tested, so it binds the ports itself"
+    },
+    "localServer.live.test.ts": {
+      "rules": [
+        "network"
+      ],
+      "why": "downloads the pinned engine and a tiny pinned model from the internet; runs only with DUCKDOCK_LOCAL_LIVE=1, in its own CI step"
+    }
+  },
+  "longLimit": {
+    "localServer.live.test.ts": {
+      "withinMs": 600000,
+      "why": "downloads the pinned engine and a tiny pinned model and starts the engine; runs only with DUCKDOCK_LOCAL_LIVE=1, in its own CI step"
+    }
+  }
+}

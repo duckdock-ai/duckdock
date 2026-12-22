@@ -10,25 +10,23 @@ import { fillTerms } from '../src/knowledge/terms.js';
 import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
 import { BACKGROUND_KINDS, RUN_KIND } from '../src/db.js';
 import { weekOf } from '../src/notify/week.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
 import { dollarsOf } from '../src/agents/prices.js';
+import { fakeServer } from './kit/server.js';
 
 const MODEL = 'gpt-5-mini';
 const IN = 1000;
 const OUT = 100;
 const TERMS_WITHIN_MS = 5000;
-const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch(request) {
+const server = fakeServer((request) => {
     const path = new URL(request.url).pathname;
     if (path.endsWith('/models')) return Response.json({ object: 'list', data: [{ id: MODEL, object: 'model', created: 0, owned_by: 'fake' }] });
     return Response.json({ id: 'c', object: 'chat.completion', created: 0, model: MODEL, choices: [{ index: 0, message: { role: 'assistant', content: 'ru: термин\nen: term' }, finish_reason: 'stop' }], usage: { prompt_tokens: IN, completion_tokens: OUT, total_tokens: IN + OUT } });
-  },
 });
 const own = createConnection({ name: 'Background', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: MODEL, secret: seal('key') });
 setConnection(own.id, { ok: 1, checked: Date.now() });
 const project = createProject({ name: 'Background spend', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-afterAll(() => { server.stop(true); deleteConnection(own.id); forgetSettingsStartingWith('service_writing'); forgetSettingsStartingWith('knowledge_terms'); });
+afterAll(() => { server.stop(); deleteConnection(own.id); forgetSettingsStartingWith('service_writing'); forgetSettingsStartingWith('knowledge_terms'); });
 const rowsOf = (kind: string) => orm.select().from(runs).where(eq(runs.connection_id, own.id)).all().filter((row) => row.kind === kind);
 
 test('a connection check records its spend on the connection as a background run', async () => {

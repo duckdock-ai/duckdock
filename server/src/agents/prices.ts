@@ -1,5 +1,7 @@
 import { catalogLists, catalogModel, type Catalog, type CatalogCost } from './modelCatalog.js';
 import { splitOf, type Billed } from '../shapes/tokens.shared.js';
+import { isLoopbackAddress } from '../platform/net.js';
+import { providerSpec } from './providers.shared.js';
 
 export interface Price { input: number; write5m: number; write1h: number; read: number; output: number }
 export interface Weights { fresh: number; write: number; writeHour: number; read: number; out: number }
@@ -8,6 +10,8 @@ export const REFERENCE_MODEL = 'claude-opus-5-5';
 export const HOUR_WRITE_TIMES_INPUT = 2;
 export const MODEL_ALIASES: Readonly<Record<string, string>> = { fable: 'claude-fable-5-2', mythos: 'claude-mythos-5-2', opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' };
 const CONTEXT_SUFFIX = /\[[^\]]*\]$/;
+const LOCAL_HOST_NAME = /^(?:localhost|.+\.localhost)$/;
+const IPV6_BRACKETS = /^\[|\]$/g;
 
 const priceFrom = (cost: CatalogCost): Price => ({
   input: cost.input,
@@ -39,6 +43,10 @@ const REFERENCE = referencePrice();
 
 export const priceOf = (model: string): Price => catalogPrice(model) ?? REFERENCE;
 
+const hostOnThisMachine = (host: string): boolean => LOCAL_HOST_NAME.test(host) || isLoopbackAddress(host);
+export interface Served { provider: string; base_url: string; runs_here: number }
+export const servedHere = (c: Served): boolean => c.runs_here === 1 || (providerSpec(c.provider)?.onThisMachine === true && hostOnThisMachine(URL.parse(c.base_url)?.hostname.toLowerCase().replace(IPV6_BRACKETS, '') ?? ''));
+
 const PER_MILLION = 1_000_000;
 export const dollarsOf = (weighted: number): number => (weighted * REFERENCE.input) / PER_MILLION;
 export const weightedOfDollars = (dollars: number): number => Math.round((dollars * PER_MILLION) / REFERENCE.input);
@@ -49,7 +57,8 @@ export function weightsOf(model: string): Weights {
   return { fresh: price.input / unit, write: price.write5m / unit, writeHour: price.write1h / unit, read: price.read / unit, out: price.output / unit };
 }
 
-export function weighedOf(model: string, spent: Billed): number {
+export function weighedOf(model: string, spent: Billed, free = false): number {
+  if (free) return 0;
   const w = weightsOf(model);
   const split = splitOf(spent);
   const hour = Math.min(spent.cache_write_hour ?? 0, split.write);
@@ -57,7 +66,7 @@ export function weighedOf(model: string, spent: Billed): number {
 }
 
 export interface Priced { tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cache_write_hour: number; weighted: number }
-export const pricedOf = (model: string, spent: Billed): Priced => ({ tokens_in: spent.tokens_in, tokens_out: spent.tokens_out, cache_read: spent.cache_read ?? 0, cache_write: spent.cache_write ?? 0, cache_write_hour: spent.cache_write_hour ?? 0, weighted: weighedOf(model, spent) });
+export const pricedOf = (model: string, spent: Billed, free = false): Priced => ({ tokens_in: spent.tokens_in, tokens_out: spent.tokens_out, cache_read: spent.cache_read ?? 0, cache_write: spent.cache_write ?? 0, cache_write_hour: spent.cache_write_hour ?? 0, weighted: weighedOf(model, spent, free) });
 
 const REFERENCE_WEIGHTS = weightsOf(REFERENCE_MODEL);
 export const WEIGHTS_TEXT = `each run is weighed by the price of its own model, in units of one fresh input token of ${REFERENCE_MODEL}: on ${REFERENCE_MODEL} fresh input counts once, a cache write ${REFERENCE_WEIGHTS.write} times (${REFERENCE_WEIGHTS.writeHour} times for a write kept for an hour), a cache read ${REFERENCE_WEIGHTS.read} times and output ${REFERENCE_WEIGHTS.out} times; a cheaper model counts less, and a model without a known price counts as ${REFERENCE_MODEL}`;

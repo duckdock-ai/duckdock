@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/platform/command.js';
 import { getHereSession } from '../src/db.js';
 import { hereOpen, hereTurnChanges, hereUndo } from '../src/here/hereCommands.js';
 import { beginTurn, endTurn } from '../src/here/hereState.js';
 import { keepTurnStart } from '../src/here/turnUndo.js';
-import { git, repository } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { claudeCodeConnection } from './kit/connections.js';
+import { scratch } from './kit/temp.js';
+
+claudeCodeConnection();
 
 const operator = { kind: 'operator' } as const;
 
@@ -43,7 +46,7 @@ test('undo puts back what the last turn changed and keeps what the person had ch
 });
 
 test('a plain folder without git can undo its last turn too, and nothing is undone while the agent works', async () => {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-plain-')));
+  const folder = realpathSync(scratch('plain'));
   writeFileSync(join(folder, 'notes.md'), 'first\n');
   const session = await opened(folder);
   await keepTurnStart(session);

@@ -2,16 +2,17 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { startInstance, until, type Instance } from './instance.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const shown = z.object({ plugins: z.array(z.object({ id: z.string(), state: z.string() })) });
 const speaker = (word: string) => `export default { id: 'dropped', register(api) { api.command({ name: 'dropped.say', effect: 'read', description: 'Say the word.', input: api.z.object({}), run: () => ({ word: '${word}' }) }); } };\n`;
 
-let dock: Instance;
+let dock: App;
 
-beforeAll(async () => { dock = await startInstance(); }, TEST_WITHIN_MS);
+beforeAll(async () => { dock = await startApp(); }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); });
 
 const stateOf = async (id: string) => (await dock.get('/api/state', shown)).plugins.find((p) => p.id === id)?.state;

@@ -1,16 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { BatteryTask } from '../../evals/src/battery/types.js';
 import { applyEdits } from '../../evals/src/lib/fixture.js';
 import { nothingMade, type GradeContext } from '../../evals/src/lib/grade.js';
 import { mapCallsOf, MAP_CASES, suite } from '../../evals/src/map/index.js';
+import { scratch } from './kit/temp.js';
 
 const FULL = 1;
 const HALF = 0.5;
-const WITHIN_MS = 60_000;
-const root = mkdtempSync(join(tmpdir(), 'eval-map-'));
+const WITHIN_MS = 30_000;
+const root = scratch('eval-map');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 function treeOf(one: BatteryTask, solved: boolean): string {

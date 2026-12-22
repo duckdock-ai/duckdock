@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, currentConversation, listChat, listTasks, openConversation, updateConversation, type Conversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -10,8 +8,9 @@ import { actionOf } from '../src/chat/action.shared.js';
 import { proposalOf } from '../src/chat/proposal.shared.js';
 import type { LeadMode } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const folder = (name: string) => mkdtempSync(join(tmpdir(), `duckdock-${name}-`));
+const folder = (name: string) => scratch(name);
 const server = createProject({ name: 'Server', repo_path: folder('server'), base_branch: 'main', slots: 1 });
 const web = createProject({ name: 'Web', repo_path: folder('web'), base_branch: 'main', slots: 1 });
 const task = (title: string) => ({ title, description: 'From the chat.', changes_files: true, route_reason: 'It changes code.', objective: 'Show the change.', deliver: 'A change to the code.', write_scope: 'src/', check: 'bun test passes.' });

@@ -1,6 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
+
+claudeCodeConnection();
 
 const prompts: string[] = [];
 const ANSWER = 'The fee rounding is waiting for your call on half-cents.';
@@ -24,7 +28,7 @@ function fakeQuery({ prompt }: { prompt: string | AsyncIterable<SDKUserMessage> 
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery, getSessionMessages: async () => [] }));
 
 const { createConversation, createProject, currentConversation, getConversation, getTask, listChat, listEvents, peopleStore, setTask } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy } = await import('../src/chat/chat.js');
 const { chatStop } = await import('../src/chat/chatCommands.js');
@@ -43,7 +47,7 @@ const made = (title: string, status: 'backlog' | 'running' | 'review' = 'backlog
   setTask(task.id, { status }, false);
   return task.id;
 };
-const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (id: string) => { await untilIdle(() => chatBusy(id), 'the chat to be idle'); };
 const spoken = (lines: { role: string; text: string }[]) => lines.filter((line) => line.role === 'user' || line.role === 'agent');
 const said = (id: string) => spoken(listChat(id)).map((line) => [line.role, line.text]);
 

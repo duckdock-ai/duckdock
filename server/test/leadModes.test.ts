@@ -1,8 +1,6 @@
 import { currentConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, listChat, listTasks, openConversation, updateConversation, type Conversation } from '../src/db.js';
 import { dockTools } from '../src/chat/leadTools.js';
@@ -11,8 +9,9 @@ import { proposalRun } from '../src/chat/proposals.js';
 import { actionOf } from '../src/chat/action.shared.js';
 import { CommandError, run, type LeadMode } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-modes-'));
+const repo = scratch('modes');
 const project = createProject({ name: 'Modes', repo_path: repo, base_branch: 'main', slots: 1 });
 const operator = { kind: 'operator' as const };
 

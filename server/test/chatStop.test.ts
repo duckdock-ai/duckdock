@@ -1,8 +1,12 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
-import { listingModels } from './claudeModelList.js';
+import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
+
+claudeCodeConnection();
 
 const PARTIAL = 'Here is the first half of a long answer';
 const prompts: string[] = [];
@@ -37,7 +41,7 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: listingModels(fakeQuery) }));
 
 const { admitInput, createProject, currentConversation, listChat } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { chatBusy, chatQueue, sendChat } = await import('../src/chat/chat.js');
 const { chatSendNow, chatStop } = await import('../src/chat/chatCommands.js');
@@ -48,7 +52,7 @@ const project = createProject({ name: 'Stop', repo_path: '/nowhere', base_branch
 const picture = { type: 'image/png', data: 'iVBORw0KGgo=' };
 const operator = { kind: 'operator' } as const;
 const sendNowProject = createProject({ name: 'Send now', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-const idle = async () => { while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async () => { await untilIdle(() => chatBusy(currentConversation(project.id, signedBy()).id), 'the chat to be idle'); };
 
 test('Stop keeps what the lead wrote, gives the queued messages back and runs nothing by itself', async () => {
   sendChat(project.id, LONG);
@@ -78,7 +82,7 @@ test('Send now keeps what the lead wrote as cut short and starts the next turn w
   await streamed;
   sendChat(sendNowProject.id, 'Make it short instead');
   run(chatSendNow, { project_id: sendNowProject.id }, operator);
-  while (chatBusy(currentConversation(sendNowProject.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve));
+  await untilIdle(() => chatBusy(currentConversation(sendNowProject.id, signedBy()).id), 'the chat to be idle');
   const said = listChat(currentConversation(sendNowProject.id, signedBy()).id).map((line) => [line.role, line.text]);
   expect(said).toContainEqual(['agent', PARTIAL]);
   expect(said.findIndex(([role, text]) => role === 'agent' && text === PARTIAL)).toBeLessThan(said.findIndex(([role, text]) => role === 'user' && text === 'Make it short instead'));
@@ -92,7 +96,7 @@ test('Stop before the lead has started its runtime ends the turn without running
   const before = prompts.length;
   sendChat(early.id, 'Never mind');
   run(chatStop, { project_id: early.id }, operator);
-  while (chatBusy(currentConversation(early.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve));
+  await untilIdle(() => chatBusy(currentConversation(early.id, signedBy()).id), 'the chat to be idle');
   expect(prompts).toHaveLength(before);
   expect(listChat(currentConversation(early.id, signedBy()).id).map((line) => line.role)).toEqual(['user', 'system']);
 });

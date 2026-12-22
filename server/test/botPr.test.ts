@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOKEN_PERMISSIONS, appJwt, tokenPermissions, touchesWorkflows, basicHeader, mintToken, openPull, pushEnv, readBotEnv, readKey, redact, revokeToken } from '../../scripts/bot-github.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer, type FakeServer } from './kit/server.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 const NOW = 1_800_000_000;
@@ -14,16 +15,13 @@ const repository = { owner: 'duckdock-ai', name: 'duckdock' };
 type Seen = { method: string; path: string; authorization: string | null; body: unknown };
 const seen: Seen[] = [];
 let pullStatus = 201;
-let server: ReturnType<typeof Bun.serve>;
+let server: FakeServer;
 let api = '';
 
 const decode = (part: string | undefined): unknown => JSON.parse(Buffer.from(part ?? '', 'base64url').toString('utf8'));
 
 beforeAll(() => {
-  server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch(req) {
+  server = fakeServer(async (req) => {
       const url = new URL(req.url);
       const text = await req.text();
       seen.push({ method: req.method, path: `${url.pathname}${url.search}`, authorization: req.headers.get('authorization'), body: text ? JSON.parse(text) : null });
@@ -33,12 +31,11 @@ beforeAll(() => {
       if (url.pathname === '/repos/duckdock-ai/duckdock/pulls') return Response.json([{ html_url: 'https://github.com/duckdock-ai/duckdock/pull/8', user: { login: 'duckdock-ai[bot]' } }]);
       if (url.pathname === '/installation/token') return new Response(null, { status: 204 });
       return Response.json({ message: 'Not Found' }, { status: 404 });
-    },
   });
   api = `http://127.0.0.1:${server.port}`;
 });
 
-afterAll(() => server.stop(true));
+afterAll(() => server.stop());
 
 describe('bot pull requests', () => {
   test('the app JWT is RS256, signed by the key, issued by the App ID, within ten minutes', () => {
@@ -120,7 +117,7 @@ describe('bot pull requests', () => {
   });
 
   test('a key file others can read is refused', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'bot-key-'));
+    const folder = scratch('bot-key');
     const file = join(folder, 'key');
     writeFileSync(file, privateKey);
     chmodSync(file, 0o644);

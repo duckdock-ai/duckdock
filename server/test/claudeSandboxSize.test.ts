@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { isolationOf, realOf } from '../src/flows/policy.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const HIDDEN_FOLDERS = 2400;
 const MOST_ENTRIES = 64;
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-claude-size-')));
+const base = realpathSync(scratchFolder('claude-size'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
 const duck = join(user, '.duckdock');

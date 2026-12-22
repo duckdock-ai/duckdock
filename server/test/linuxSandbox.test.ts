@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { platform, tmpdir } from 'node:os';
+import { platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { BWRAP_RUNNER, bwrapArgs, bwrapReady } from '../src/agents/adapters/duckdock/linuxSandbox.js';
 import { isolationOf } from '../src/flows/policy.js';
@@ -10,9 +10,10 @@ import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
 import type { Isolation } from '../src/agents/adapters/types.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const onLinux = platform() === 'linux';
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'bwrap-test-')));
+const root = realpathSync(scratchFolder('bwrap-test'));
 const work = join(root, 'work');
 const scratch = join(root, 'scratch');
 const secrets = join(root, 'secrets');

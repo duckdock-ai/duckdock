@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { chatCompat, chatRequest, openaiChatTurn, openaiChatTurns, type ChatBody, type ChatStreams } from '../src/agents/openaiChatTurn.js';
@@ -12,8 +11,9 @@ import { runLoop } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, Message, ModelPort, ToolDecl, TurnEvent, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const OUTPUT = 1000;
@@ -201,4 +201,30 @@ test('a cut answer stops for length and keeps its text, a filtered one is a refu
   expect(cut.message.parts).toEqual([{ type: 'text', text: '<tool_call>{"name":"Bash"' }]);
   const filtered = await answerOf(openaiChatTurn(fakeStreams([[chunk({ content: '' }, 'content_filter')]]), request([]), OUTPUT, { compat: LOCAL }));
   expect(filtered.stop).toBe('refusal');
+});
+
+async function shownOf(events: AsyncIterable<TurnEvent>): Promise<{ drafted: string; thought: string; answer: Answer | null }> {
+  const seen = { drafted: '', thought: '', answer: null as Answer | null };
+  for await (const ev of events) {
+    if (ev.kind === 'text' && ev.thinking) seen.thought += ev.text;
+    else if (ev.kind === 'text') seen.drafted += ev.text;
+    else if (ev.kind === 'answer') seen.answer = ev.answer;
+  }
+  return seen;
+}
+
+test('reasoning tags of a local model never reach the answer or the streamed text', async () => {
+  const lone = await shownOf(openaiChatTurn(fakeStreams([[chunk({ reasoning: 'let me see' }), chunk({ content: '</' }), chunk({ content: 'think>\n\nDone: the price' }), chunk({ content: ' shows -$5.00.' }, 'stop')]]), request([]), OUTPUT, { compat: LOCAL }));
+  expect(lone.answer?.message.parts).toEqual([{ type: 'text', text: 'Done: the price shows -$5.00.' }]);
+  expect(lone.drafted).toBe('Done: the price shows -$5.00.');
+  expect(lone.thought).toBe('let me see');
+
+  const inline = await shownOf(openaiChatTurn(fakeStreams([[chunk({ content: '<thi' }), chunk({ content: 'nk>plan the fix</th' }), chunk({ content: 'ink>Fixed.' }, 'stop')]]), request([]), OUTPUT, { compat: LOCAL }));
+  expect(inline.answer?.message.parts).toEqual([{ type: 'text', text: 'Fixed.' }]);
+  expect(inline.drafted).toBe('Fixed.');
+  expect(inline.thought).toBe('plan the fix');
+
+  const plain = await shownOf(openaiChatTurn(fakeStreams([[chunk({ content: 'a < b' }), chunk({ content: ' holds' }, 'stop')]]), request([]), OUTPUT, { compat: LOCAL }));
+  expect(plain.answer?.message.parts).toEqual([{ type: 'text', text: 'a < b holds' }]);
+  expect(plain.drafted).toBe('a < b holds');
 });

@@ -1,10 +1,9 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { currentConversation, updateConversation } from '../src/db.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProject, getProject, listAgents } from '../src/db.js';
+import { createProject, getProject, listAgents, listTasks, taskNeeds } from '../src/db.js';
+import '../src/tasks/taskCommands.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
 import '../src/knowledge/skillCommands.js';
 import { leadPrompt } from '../src/chat/chat.js';
@@ -15,8 +14,9 @@ import { onAnnounced } from '../src/platform/bus.js';
 import { shownDraftKeys, type Draft } from '../src/platform/draft.shared.js';
 import { projectPartOf } from '../src/platform/settingPlaces.shared.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Drafts', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-drafts-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Drafts', repo_path: scratch('drafts'), base_branch: 'main', slots: 1 });
 const conversationId = currentConversation(project.id, signedBy()).id;
 const lead = { kind: 'lead' as const, projectId: project.id, conversationId, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = {
@@ -165,4 +165,40 @@ test('a draft in a shared conversation saves with the rights of the person who p
   run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true }] }, { kind: 'operator', person: cal });
   expect(JSON.stringify(await answer)).toContain('"saved":false');
   expect(JSON.stringify(commandNamed('skill.list')?.run({}, operator))).not.toContain('pressed-by-cal');
+});
+
+test('a plan with an epic and tasks that wait for each other is one draft: later changes name earlier ones by ref', async () => {
+  const command = commandNamed('task.create');
+  if (!command) throw new Error('task.create is not registered');
+  const shown: Draft[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+  const task = (title: string, ref: string, more: Record<string, unknown> = {}) => ({ command, ref, title, input: { project_id: project.id, title, ...more } });
+  const answer = propose(desk, 'A plan', [task('Plan epic', 'epic', { kind: 'epic' }), task('Plan step one', 'one', { parent_id: 'ref:epic' }), task('Plan step two', 'two', { parent_id: 'ref:epic', needs: ['ref:one'] })]);
+  stop();
+  const draft = shown[0];
+  if (!draft) throw new Error('no draft was shown');
+  expect(draft.items.map((item) => item.ref)).toEqual(['epic', 'one', 'two']);
+  run(draftSave, { project_id: project.id, id: draft.id }, operator);
+  await answer;
+  const made = listTasks().filter((one) => one.title.startsWith('Plan '));
+  const named = (title: string) => made.find((one) => one.title === title);
+  expect(named('Plan step one')?.parent_id).toBe(named('Plan epic')?.id ?? 'missing');
+  expect(named('Plan step two')?.parent_id).toBe(named('Plan epic')?.id ?? 'missing');
+  expect(taskNeeds(named('Plan step two') ?? {})).toEqual([named('Plan step one')?.id ?? 'missing']);
+});
+
+test('what the person saves from a draft is marked saved, so the interface does not replay it as the lead agent\'s own change', async () => {
+  const command = commandNamed('task.create');
+  if (!command) throw new Error('task.create is not registered');
+  const drafts: Draft[] = [];
+  const points: { saved?: boolean | undefined }[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) drafts.push(event.draft); }, point: (event) => { points.push(event); } });
+  const answer = propose(desk, 'One task', [{ command, title: 'Saved by the person', input: { project_id: project.id, title: 'Saved by the person' } }]);
+  const draft = drafts[0];
+  if (!draft) throw new Error('no draft was shown');
+  run(draftSave, { project_id: project.id, id: draft.id }, operator);
+  await answer;
+  stop();
+  expect(points.length).toBeGreaterThan(0);
+  expect(points.every((point) => point.saved === true)).toBe(true);
 });

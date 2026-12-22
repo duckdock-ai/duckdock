@@ -1,6 +1,5 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting, setTask } from '../src/db.js';
@@ -11,8 +10,9 @@ import { waitingOf } from '../src/people/waiting.js';
 import { CommandError, run, type Actor, type PersonRef } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Deciders', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-deciders-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Deciders', repo_path: scratch('deciders'), base_branch: 'main', slots: 1 });
 const kept = (['roles', 'access'] as const).map((key) => [key, getSetting(key)] as const);
 afterAll(() => { for (const [key, value] of kept) { if (value === undefined) forgetSetting(key); else setSetting(key, value); } });
 setSetting('roles', JSON.stringify([

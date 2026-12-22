@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { CALL_TOOL, SEARCH_TOOL } from '../src/agents/adapters/duckdock/deferral.js';
@@ -9,8 +8,9 @@ import { nativeTool } from '../src/agents/adapters/duckdock/runtime.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, Message, ModelPort, Part, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-deferral-'));
+const scratch = scratchFolder('deferral');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const TOKENS = { input: 100, output: 20, cacheRead: 40, cacheWrite: 0 };

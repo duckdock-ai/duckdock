@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createQuitFlow, quitPromptFor, type QuitSteps } from '../../desktop/src/app/quitGuard.js';
 import { DESKTOP_TEXTS } from '../../desktop/src/app/texts.js';
+import { nextTurn } from './kit/wait.js';
 
 interface Held { prevented: boolean; preventDefault: () => void }
 const quitEvent = (): Held => ({ prevented: false, preventDefault() { this.prevented = true; } });
@@ -19,7 +20,7 @@ function flow(given: Partial<QuitSteps> & { up?: boolean }) {
     finalQuit: () => { steps.push('final quit'); quitNow(); },
   });
   quitNow = () => { const event = quitEvent(); events.push(event); beforeQuit(event); };
-  return { steps, events, quitNow: () => quitNow(), settled: () => new Promise((resolve) => setTimeout(resolve)) };
+  return { steps, events, quitNow: () => quitNow(), settled: nextTurn };
 }
 
 test('with no server to stop the quit goes on at once and is never held', () => {

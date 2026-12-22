@@ -139,7 +139,10 @@ export interface Messages {
   licenseBad: string;
   licenseExpired: string;
   licenseFromEnv: string;
-  leadAsks: (name: string, input: string) => string;
+  leadAsks: (act: string, input: string) => string;
+  leadActs: Record<string, string>;
+  leadAllow: string;
+  leadDeny: string;
   leadAsksHeader: string;
   leadRefusedWhy: (why: string) => string;
   leadRefused: string;
@@ -281,6 +284,8 @@ export interface Messages {
   leadMailbox: (lines: string, more: number) => string;
   archiveOnlyDone: string;
   flowStepUnreached: (step: string) => string;
+  flowNoStart: (first: string) => string;
+  edgeNamesNoStep: (from: string, to: string, end: string, steps: string[]) => string;
   flowNoLine: (step: string, outcome: string) => string;
   chartTitle: (flow: string) => string;
   modelToolLacks: {
@@ -289,6 +294,7 @@ export interface Messages {
     checker: (_needs: number, _has: number, checker: string) => string;
   };
   modelToolMissing: (lacks: string) => string;
+  chartValue: { none: string; items: (n: number) => string; fields: (n: number) => string; yes: string; no: string };
   modelNotSet: (step: string) => string;
   modelsNotFound: (step: string, folder: string) => string;
   modelsPassed: (step: string, count: number) => string;
@@ -686,6 +692,7 @@ export interface Messages {
   waitsForMachine: string;
   waitsForMemoryLine: (free: number, floor: number) => string;
   waitsForMachineLine: (n: number) => string;
+  waitsForChecksLine: (n: number) => string;
   memoryUnknown: string;
   waitsForSystemProblem: string;
   maybeRepeat: string;
@@ -743,6 +750,7 @@ export interface Messages {
   claimedCheck: (passed: boolean) => string;
   claimedCriterion: (met: boolean) => string;
   researchMoved: (small: string, own: string, reason: string) => string;
+  researchModelUnchecked: (small: string, own: string, reason: string) => string;
   researchMovedInput: (reason: string) => string;
   researchReason: Record<'web' | 'turns' | 'no_report' | 'failed', string>;
   checkRunning: (command: string) => string;
@@ -752,6 +760,14 @@ export interface Messages {
   carried: (paths: string) => string;
   notCarried: (paths: string) => string;
   prepareFailed: (command: string, output: string) => string;
+  dockStepAsker: string;
+  hostsRefusedLine: (hosts: string[]) => string;
+  preparingDoing: (command: string) => string;
+  checkDoing: (command: string) => string;
+  commandDoing: (step: string, command: string) => string;
+  stepHostsAsked: (doing: string, hosts: string[]) => string;
+  stepHostsRefused: (doing: string, hosts: string[], output: string) => string;
+  prepareWriteRefused: (command: string, output: string) => string;
   checkFailed: (command: string) => string;
   verdictLine: (verdict: 'pass' | 'changes') => string;
   claimsUnbacked: (missing: string) => string;
@@ -864,6 +880,8 @@ export interface Messages {
   rememberRunning: string;
   rememberFailed: (detail: string) => string;
   browserBrief: (port: number) => string;
+  serverBrief: string;
+  leadCommandsOffer: (from: string, prepare: string, check: string) => string;
   operatorRework: (comment: string) => string;
   runStarted: (agent: string, runtime: string, where: string) => string;
   stageStarted: (stage: string, agent: string, runtime: string, where: string) => string;
@@ -1086,6 +1104,8 @@ export interface Messages {
   agentNameTaken: (name: string) => string;
   agentRuntimeUnknown: (runtime: string, known: string[]) => string;
   agentConnectionUnknown: (id: string) => string;
+  sameAsLead: (model: string, connection: string) => string;
+  firstWorkingModel: string;
   agentHasNoDefault: string;
   pipelineNameRequired: string;
   taskNeedsProjectAndTitle: string;
@@ -1105,6 +1125,7 @@ export interface Messages {
   marketplaceTaken: (name: string) => string;
   standardSourceUnsupported: (plugin: string, type: string) => string;
   standardPathMissing: (plugin: string, path: string) => string;
+  standardNameNotAFolder: (name: string) => string;
   standardPluginMissing: (plugin: string, market: string) => string;
   standardInstalled: (id: string) => string;
   standardMissing: (id: string) => string;
@@ -1528,6 +1549,7 @@ export interface Messages {
   chatFileNotText: (name: string) => string;
   chatAttachedFile: (name: string, text: string, cut: number) => string;
   chatStopped: string;
+  laterRunFailed: (command: string, reason: string) => string;
   leadStoppedAt: (partial: string) => string;
   leadCutAt: (partial: string) => string;
   chatInterrupted: string;

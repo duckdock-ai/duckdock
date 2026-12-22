@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { shellTools } from '../src/agents/adapters/duckdock/shellTool.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
@@ -9,8 +8,9 @@ import type { RunAsk, RunsAt, RunSpec } from '../src/agents/adapters/types.js';
 import { runLaunch } from '../src/flows/confinement.js';
 import { runCheck } from '../src/flows/stepPolicy.js';
 import { HERE } from '../src/places/local.js';
+import { scratch } from './kit/temp.js';
 
-const root = mkdtempSync(join(tmpdir(), 'duckdock-prefix-'));
+const root = scratch('prefix');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const log = join(root, 'through.log');
 const recorder = join(root, 'through');
@@ -38,7 +38,7 @@ test('the Bash of DuckDock\'s own runtime starts its command through the place, 
 test('a check and a process a run starts go through the place', async () => {
   writeFileSync(log, '');
   expect(await runCheck('echo checked', work, null, ANSWER_MS, through)).toMatchObject({ ok: true });
-  const launched = await runLaunch({ readOnly: false, guard: allow, isolation: undefined, env: {}, ports: () => [], cwd: work, at: through })('echo served', 0);
+  const launched = await runLaunch({ readOnly: false, guard: allow, isolation: undefined, env: {}, ports: () => [], cwd: work, at: through })('echo served', 0, join(work, 'served.log'));
   expect(launched.file).toBe(recorder);
   expect(launched.args.slice(-2)).toEqual(['-c', 'echo served']);
   expect(passed().some((line) => line.endsWith('-c echo checked'))).toBe(true);

@@ -11,7 +11,7 @@ import { agentCreate } from '../src/agents/agentCommands.js';
 import { marketplaceAdd, standardEnable, standardInstall, standardList } from '../src/plugins/standard/library.js';
 import { createPipeline, createProject, createTask, getProject, type Stage } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 const market = repository({ 'README.md': 'tools\n' });

@@ -1,17 +1,16 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, currentConversation, listChat, listTasks, openConversation, updateConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { dockTools } from '../src/chat/leadTools.js';
 import { proposalOf } from '../src/chat/proposal.shared.js';
-import { proposalRun } from '../src/chat/proposals.js';
+import { proposalRun, proposeChange } from '../src/chat/proposals.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const home = createProject({ name: 'Home', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-choice-home-')), base_branch: 'main', slots: 1 });
-const other = createProject({ name: 'Other', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-choice-other-')), base_branch: 'main', slots: 1 });
+const home = createProject({ name: 'Home', repo_path: scratch('choice-home'), base_branch: 'main', slots: 1 });
+const other = createProject({ name: 'Other', repo_path: scratch('choice-other'), base_branch: 'main', slots: 1 });
 const operator = { kind: 'operator' as const };
 const ASKED = 'make a task in Other to add the totals';
 const task = (title: string, extra: Record<string, unknown> = {}) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.', objective: 'Answer the person.', deliver: 'An answer.', check: 'The person reads it.', ...extra });
@@ -32,6 +31,16 @@ test('the same change proposed again in a turn replaces itself on the card', asy
   const card = proposalOf(present(cards().at(-1), 'card').text);
   expect(card?.items.map((one) => one.shown)).toEqual(['Second try.']);
   expect(String(said)).toContain('do not call it again');
+});
+
+test('two changes of one command with no title of their own stay two changes on the card', () => {
+  const place = { projectId: home.id, conversationId: openConversation(home.id, signedBy()).id, turn: {} };
+  const autonomy = (id: string) => ({ command: 'task.set_autonomy', title: 'task.set_autonomy', shown: `id: ${id}`, input: { id, autonomy: 'autonomous' } });
+  proposeChange(place, autonomy('A'));
+  proposeChange(place, autonomy('B'));
+  proposeChange(place, autonomy('A'));
+  const card = proposalOf(present(listChat(place.conversationId).filter((line) => line.role === 'proposal').at(-1), 'card').text);
+  expect(card?.items.map((one) => one.input.id)).toEqual(['A', 'B']);
 });
 
 test('Do it runs only the changes the person kept', async () => {

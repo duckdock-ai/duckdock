@@ -70,6 +70,9 @@ jobs:
       - name: The engineering standard matches the code
         if: ${{ !cancelled() }}
         run: bun run docs
+      - name: Tests keep the test standard
+        if: ${{ !cancelled() }}
+        run: bun run tests:standard
 
   schema:
     name: Migrations, schema, proofs
@@ -109,11 +112,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           cache: ${{ !inputs.commit && 'true' || 'false' }}
-      - name: Git identity for tests that commit
-        run: |
-          git config --global user.name "DuckDock CI"
-          git config --global user.email "ci@duckdock.invalid"
-          git config --global init.defaultBranch main
       - name: Server tests; failed files rerun once to report which are flaky, the job fails either way
         run: bun scripts/test-ci.ts
       - name: The pinned local engine serves a tiny pinned model; this step downloads both and skips when the hosts do not answer
@@ -121,6 +119,14 @@ jobs:
         env:
           DUCKDOCK_LOCAL_LIVE: '1'
         run: bun test test/localServer.live.test.ts
+      - name: The tests left the checkout as they found it
+        run: |
+          left="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$left" ]; then
+            printf '%s\n' "$left"
+            echo "::error title=The tests changed the checkout::A test or a step wrote into the repository; it writes into its own root from server/test/kit instead."
+            exit 1
+          fi
 
   web:
     name: Interface build

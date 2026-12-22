@@ -3,7 +3,10 @@ import { realpathSync } from 'node:fs';
 import { getConnection, listAgents, listConnections, setConnection } from '../src/db.js';
 import { hereOpen } from '../src/here/hereCommands.js';
 import { run } from '../src/platform/command.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
+import { claudeCodeConnection } from './kit/connections.js';
+
+claudeCodeConnection();
 
 const operator = { kind: 'operator' } as const;
 

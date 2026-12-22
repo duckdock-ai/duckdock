@@ -38,8 +38,10 @@ runtime when the official SDK can reach it:
 - an OpenAI API key;
 - any address added under one of the OpenAI-compatible providers below.
 
-An agent with no connection of its own takes the first working connection that serves its runtime
-(<Label>First for the runtime</Label>).
+An agent with no connection and no model of its own runs on the [lead agent](../concepts/lead-agent.md#where-it-runs)'s
+connection and model (“Same as the lead” with the model). When the lead's connection does not work, or cannot serve
+the agent's runtime, the agent takes the first working connection that serves its runtime, in the order the
+connections were added. An agent's own connection or model, and the model chosen for a kind of work, still come first.
 
 The [lead agent](../concepts/lead-agent.md#where-it-runs) follows the same rules. When its connection cannot
 serve the runtime it is set to, it moves to the DuckDock runtime, so the chat works with only an OpenAI key or

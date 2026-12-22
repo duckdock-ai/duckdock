@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { exportProject, importProject, PARTS } from '../src/admin/transfer.js';
@@ -6,7 +7,7 @@ import { run } from '../src/platform/command.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { createProject, createTask, getTask, listTasks, setTask, updatePipeline, START, type Stage } from '../src/db.js';
 import { PASS } from '../src/shapes/pipeline.shared.js';
-import { repository } from './instance.js';
+import { repository } from './kit/git.js';
 
 const operator = { kind: 'operator' } as const;
 const parts = new Set(PARTS);

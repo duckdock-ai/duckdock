@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, startInstance, type Instance } from './instance.js';
+import { git } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { scratch } from './kit/temp.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const SHA_CHARS = 40;
 const shown = z.object({ id: z.string(), state: z.string(), error: z.string(), version: z.string(), commands: z.array(z.string()) });
 const answer = z.object({ says: z.string() });
@@ -14,7 +15,7 @@ const stateShape = z.object({ plugin_sources: z.record(z.string(), z.object({ fr
 const code = (id: string, says: string) => `export default { id: '${id}', register(api) { api.command({ name: '${id}.say', effect: 'read', description: 'Says a word.', input: api.z.object({}), run: () => ({ says: '${says}' }) }); } };\n`;
 const manifest = (id: string, version: string) => JSON.stringify({ id, name: id, version, api: 1, entry: 'index.js' });
 
-let dock: Instance;
+let dock: App;
 let work: string;
 
 function folder(name: string, id: string, version: string, says: string): string {
@@ -32,8 +33,8 @@ function commit(at: string, message: string): string {
 const say = (id: string) => dock.call(`${id}.say`, {}, answer);
 
 beforeAll(async () => {
-  dock = await startInstance();
-  work = mkdtempSync(join(tmpdir(), 'duckdock-plugin-sources-'));
+  dock = await startApp();
+  work = scratch('plugin-sources');
 });
 afterAll(async () => {
   await dock.stop();

@@ -104,3 +104,6 @@ button.snoozed-title:hover { text-decoration: underline; text-underline-offset: 
 .improve-reject { display: flex; flex-direction: column; gap: var(--spacing-2); flex: 1 1 100%; min-width: 0; }
 .mine-recent .made-chips { flex: 0 1 auto; max-width: 55%; justify-content: flex-end; }
 .ready-batch-list { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.mine-after li > button { flex-direction: column; gap: 2px; }
+.mine-after li > button > * { max-width: 100%; }
+.mine-after li > button > span:first-child { color: var(--color-text-primary); }

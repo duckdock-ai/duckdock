@@ -1,8 +1,12 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
-import { listingModels } from './claudeModelList.js';
+import { listingModels } from './kit/claudeModels.js';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { claudeCodeConnection } from './kit/connections.js';
+import { untilIdle } from './kit/wait.js';
+
+claudeCodeConnection();
 
 const prompts: string[] = [];
 const textOf = (message: SDKUserMessage | undefined): string => {
@@ -22,7 +26,7 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: listingModels(fakeQuery) }));
 
 const { admitInput, changeInputs, createProject, currentConversation, inputOf, listChat, newId } = await import('../src/db.js');
-const { claudeLeadReady } = await import('./leadRun.js');
+const { claudeLeadReady } = await import('./kit/lead.js');
 claudeLeadReady();
 const { CHAT_QUEUE_MAX, chatBusy, chatHeld, chatQueue } = await import('../src/chat/chat.js');
 const { recoverChatInputs } = await import('../src/chat/chatRecovery.js');
@@ -33,7 +37,7 @@ const { m } = await import('../src/platform/i18n.js');
 const operator = { kind: 'operator' } as const;
 type Project = ReturnType<typeof createProject>;
 const fresh = (name: string) => createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-const idle = async (project: Project) => { await Promise.resolve(); while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (project: Project) => { await Promise.resolve(); await untilIdle(() => chatBusy(currentConversation(project.id, signedBy()).id), 'the chat to be idle'); };
 
 function admitted(project: Project, text: string, { asked = true, started = false } = {}): string {
   const id = newId();

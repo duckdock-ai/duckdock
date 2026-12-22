@@ -122,8 +122,8 @@ test.each(VISIBLE)('a command whose words are all visible is not opaque: %p', (c
   expect(opaqueCommand(command)).toBe(false);
 });
 
-const READ_ONLY = ['ls -la', 'cat a b', 'git status', 'git log --oneline -5', 'git diff HEAD~1', 'git branch -a', 'grep -rn x src | head -5', 'rg x', 'find . -name "*.ts"', 'wc -l a', 'pwd', 'echo hi', 'jq . a.json', 'git show HEAD', 'ls > /dev/null 2>&1', 'cd src && ls'];
-const NOT_READ_ONLY = ['rm a', 'echo hi > a', 'cat a >> b', 'git commit -m x', 'git branch new', 'find . -delete', 'find . -exec rm {} \\;', 'sed -i s/a/b/ f', 'sort -o out in', 'npm test', 'tee a', 'python -c 1', 'git push', 'ls; rm x', 'echo $(rm x)'];
+const READ_ONLY = ['ls -la', 'cat a b', 'git status', 'git log --oneline -5', 'git diff HEAD~1', 'git branch -a', 'grep -rn x src | head -5', 'rg x', 'find . -name "*.ts"', 'wc -l a', 'pwd', 'echo hi', 'jq . a.json', 'git show HEAD', 'ls > /dev/null 2>&1', 'cd src && ls', 'sed -n 1,40p src/a.ts', 'sed -n 12p a b', 'ls -la src && cat src/a.ts && ls vite.config.* 2>/dev/null; cat vite.config.* 2>/dev/null; sed -n 1,40p src/a.test.ts'];
+const NOT_READ_ONLY = ['rm a', 'echo hi > a', 'cat a >> b', 'git commit -m x', 'git branch new', 'find . -delete', 'find . -exec rm {} \\;', 'sed -i s/a/b/ f', 'sort -o out in', 'npm test', 'tee a', 'python -c 1', 'git push', 'ls; rm x', 'echo $(rm x)', 'sed -n 1w out f', 'sed -n "1,40p;w out" f', 'sed -n 1p -i f', 'sed -n 1p --in-place=.bak f', 'sed -n -e 1p f', 'sed 1,40p f', 'sed -n 1,40p f > out'];
 test.each(READ_ONLY)('a command that only reads is read-only: %p', (command) => {
   expect(readOnlyCommand(command)).toBe(true);
 });
@@ -144,6 +144,20 @@ test('patterns are computed from parsed words by the arity of the program', () =
   expect(commandPatterns('git status && git diff')).toEqual(['git status *', 'git diff *']);
   expect(commandPatterns("sh -c 'git status'")).toEqual(['git status *']);
   expect(commandPatterns('rm -rf build')).toEqual(['rm -rf build']);
+});
+
+const REMEMBERED = ['npm -v', 'npm --version', 'pnpm -r test', 'git status', 'npm', 'ls -la src', 'npm run build -- --watch', '"git" -C sub log --oneline', 'cargo +nightly build', 'rm -rf build', 'git status && npm -v'];
+test.each(REMEMBERED)('the rule an answer saves allows the command it was asked for: %p', (command) => {
+  const patterns = commandPatterns(command);
+  expect(patterns).not.toBeNull();
+  expect(commandAllowedBy(patterns ?? [], command, { folder: '' })).toBe(true);
+});
+
+test('a flag before the subcommand keeps the asked words and allows what follows them', () => {
+  expect(commandPatterns('npm -v')).toEqual(['npm -v *']);
+  expect(commandPatterns('pnpm -r test')).toEqual(['pnpm -r test *']);
+  expect(commandPatterns('npm')).toEqual(['npm']);
+  expect(commandAllowedBy(['npm -v *'], 'npm install', { folder: '' })).toBe(false);
 });
 
 const UNREMEMBERED = ['git push origin main', 'python -c "x"', 'bash build.sh', 'echo "$(date)"', 'cat <(ls)', "bash <<'EOF'\nls\nEOF", 'npm publish', 'psql -c "drop table t"', 'git push --force', 'reboot', 'npm publish --tag next', 'xargs rm < list', 'find . -exec rm {} \\;', 'rm "my file"', 'sudo ls', '$X go'];

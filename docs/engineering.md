@@ -16,7 +16,7 @@ web (React)  ──HTTP /api, SSE /api/stream──►  entries  ──►  comm
 | Storage | `server/src/db.ts`, `server/src/platform/bus.ts`, `server/src/platform/git.ts` | Tables, row types, read and write functions, the event bus, worktrees | Rules about who may do what |
 | Commands | `server/src/platform/command.ts`, `server/src/tasks/taskCommands.ts` | Every change: input schema, author rights, mutation, event | Anything about HTTP, MCP or a tool's wording |
 | Dispatcher | `server/src/flows/dispatcher.ts` | Queue, slots, stage transitions, the project check | Input parsing for people or agents |
-| Entries | `server/src/index.ts` and `server/src/routes/` (HTTP), `server/src/chat/leadTools.ts` + `server/src/chat/leadDesk.ts` (lead agent tools), `server/src/flows/runtools.ts` + `server/src/flows/bridge.ts` (task agent tools), `server/src/chat/operator.ts` (external MCP) | Translating a request into a command call and a refusal into that entry's answer | Rules. An entry never decides whether a change is allowed |
+| Entries | `server/src/server.ts`, `server/src/index.ts` and `server/src/routes/` (HTTP), `server/src/chat/leadTools.ts` + `server/src/chat/leadDesk.ts` (lead agent tools), `server/src/flows/runtools.ts` + `server/src/flows/bridge.ts` (task agent tools), `server/src/chat/operator.ts` (external MCP) | Translating a request into a command call and a refusal into that entry's answer | Rules. An entry never decides whether a change is allowed |
 | Web | `web/src/*` | Showing state, calling `/api`, showing a command's refusal | Rules, and copies of server checks |
 
 Imports go down only: an entry may import commands and storage reads; a command may import storage and
@@ -63,7 +63,7 @@ another direct write.
    `run`. Refuse with `CommandError` and a text from `m()`.
 2. **Entries.** Wire each entry that needs it, and keep the wiring to one call:
    `app.post('/api/tasks/:id/stop', (c) => command(c, taskStop, { id: c.req.param('id') }))`.
-   Give every entry its own actor: `{ kind: 'operator' }` in `server/src/index.ts` and `server/src/routes/`,
+   Give every entry its own actor: `{ kind: 'operator' }` in `server/src/server.ts` and `server/src/routes/`,
    `{ kind: 'lead', projectId }` in `server/src/chat/leadTools.ts`, `{ kind: 'agent', ... }` (`agentActor`) in
    `server/src/flows/runtools.ts`, `{ kind: 'external', name }` in `server/src/chat/operator.ts`.
    A command the lead agent may run needs no tool of its own: the `command` tool reaches every command
@@ -181,7 +181,7 @@ Used:
 | Discriminated union | `Actor` (`server/src/platform/command.ts`), `AgentEvent` and `ToolSpec` (`server/src/agents/adapters/types.ts`), `ChatSignal` (`web/src/platform/api.ts`) | A state with variants is a union with a literal tag (`kind` or `type`), not a set of optional fields and booleans |
 | String-literal union for fixed sets | `Status` (`server/src/db/schema/tasks.ts`), `MemoryKind` (`server/src/db/schema/knowledge.ts`), `View` (`web/src/platform/route.ts`) | No enums; task states are fixed and listed once. A set that plugins extend, such as step kinds, is a registry, not a union |
 | Adapter | `AgentRuntime` in `server/src/agents/adapters/types.ts`, implemented by `server/src/agents/adapters/claude.ts` and `server/src/agents/adapters/codex.ts`, registered in `runtimes` (`server/src/agents/adapters/index.ts`) | The dispatcher knows only `AgentRuntime` and `AgentEvent`; nothing outside `adapters` imports a runtime's SDK for running task agents |
-| Event bus → SSE | `bus` in `server/src/platform/bus.ts`; `bus.emit('change', { type, ... })`; sent to the browser by `/api/stream` in `server/src/index.ts`; read in `web/src/shell/App.tsx` | The interface never polls for data a change event can deliver |
+| Event bus → SSE | `bus` in `server/src/platform/bus.ts`; `bus.emit('change', { type, ... })`; sent to the browser by `/api/stream` in `server/src/server.ts`; read in `web/src/shell/App.tsx` | The interface never polls for data a change event can deliver |
 | Tool table | `DockTool[]` (`memoryTools`, `runTools`), `McpTool[]` (`operatorTools` in `server/src/chat/operator.ts`) | A tool is a plain object: name, description, input schema, `run` |
 | Plain functions and module-level stores | `active` in `server/src/flows/agentRun.ts`, `runs` in `server/src/flows/bridge.ts`, `busy` in `server/src/chat/chat.ts` | State lives in one module as a private `Map` and is reached through that module's exported functions |
 | Named cache | `cache({ name, ttlMs, maxEntries, dropOn })` in `server/src/platform/cache.ts`; `agents.models` in `server/src/agents/models.ts` | A value kept only to avoid asking again is a named cache with a size limit, a time to live or none, and the bus events that make it wrong; never a module `Map` with a timestamp. A `Map` that holds state stays a `Map` |
@@ -229,7 +229,7 @@ Rules:
   every run a sandbox `DUCKDOCK_HOME` and the same flag (`sandboxEnv` in `server/src/flows/agentLimits.ts`).
   Never start anything on 4400/4401 or write to `~/.duckdock`.
 - A test or a tool that starts DuckDock's server passes `DUCKDOCK_PORT=0` and reads the port from
-  `listening.json` (`startInstance` in `server/test/instance.ts`); it never takes a free port, lets it go
+  `listening.json` (`startInstance` in `server/test/kit/instance.ts`); it never takes a free port, lets it go
   and binds it later, which another program can take in between.
 - Text for a person goes through the dictionary even when it is an error. Text addressed to an agent
   (tool descriptions and tool answers such as `'summary is required'`, what a step hands to the next
@@ -271,7 +271,7 @@ existing code and not written in new code.
 
 ## 7. API conventions
 
-**HTTP** (`server/src/index.ts`, `server/src/routes/`)
+**HTTP** (`server/src/server.ts`, `server/src/index.ts`, `server/src/routes/`)
 
 - Routes are `/api/<plural noun>` and `/api/<plural noun>/:id`; `GET` reads, `POST` creates, `PATCH`
   changes the given fields, `DELETE` removes. An action that is not a field change is a sub-path with
@@ -363,6 +363,7 @@ Tool answers are short plain text that tells the agent what to do next (`'Record
    | Versions | `bun run versions` (`scripts/version.ts`) | Manifests that do not carry one version |
    | Secrets | `bun run secrets` (`scripts/staged-guard.mjs --tracked`) | A tracked file of secrets, a key in a file, a file over 1 MB, conflict markers |
    | Docs | `bun run docs` (`scripts/docs-drift.ts`) | A path in this file that does not exist, an area table that differs from the folders, a server folder missing from the layer restrictions, a tracked file outside `THIRD_PARTY.md` that names a product DuckDock was studied against or cites an integration as its model (`scripts/reference-names.ts`); on the docs site (`website/docs`) a quoted label not in the English dictionary, a setting, command, environment variable or command line the code does not have, a setting missing from the settings table |
+   | Test standard | `bun run tests:standard` (`scripts/test-standard.ts`, data in `server/test/kit/standard.json`) | A test file that starts a process, a server, a real sleep, a folder in `os.tmpdir()`, a DuckDock process or the network outside the kit, or gives a test a limit above 30 s without a reason (§12) |
    | Migrations | `bun run migrations --check` (`scripts/migrations.ts`) | A schema change without its generated migration |
    | Schema | `bun run schema` (`server/src/db/proveSchema.ts`) | A new database that differs from one migrated step by step |
    | Proofs | `bun run prove:quick` (`scripts/prove.mjs`) | A pipeline, among every one of up to two steps, whose walk breaks a proven property |
@@ -440,12 +441,111 @@ Known gaps, kept here so nobody mistakes them for the pattern. Each is a follow-
 
 ## 12. Tests and what verified means
 
-Tests live in `server/test/` and run with `bun run test`; the preload `server/test/home.ts` gives every
-run its own `DUCKDOCK_HOME`, so a test never opens the live data, and its own empty `TMPDIR`, so what a
-run start reads from the temporary folder never depends on what other test files left there. The preload is named in both
-`server/bunfig.toml` and the root `bunfig.toml`, so `bun test` from either folder gets it, and under a test
-run (`NODE_ENV=test`) `server/src/platform/home.ts` refuses the default `~/.duckdock` with a reason
-(`server/test/testsNeverTouchLiveHome.test.ts`).
+Tests live in `server/test/` and run with `bun run test`. Every test file runs on one kit,
+`server/test/kit/`, and the standard below is checked by `bun run tests:standard`
+(`scripts/test-standard.ts`, part of `bun run check:static`).
+
+**The kit.** One helper per need; a test that needs something the kit lacks adds it to the kit, not to
+the test file.
+
+| Need | Helper |
+|---|---|
+| Data folder, temporary folder, home folder, database | the preloads `server/test/kit/fileRoot.ts` and `server/test/kit/preload.ts` |
+| The network | fenced by the preload (`server/test/kit/network.ts`); `openNetwork` only in a live test listed in `realProcess` |
+| A temporary folder | `scratch`; `shortScratch` for a unix socket, whose path must stay short (`server/test/kit/temp.ts`) |
+| Wait for a state | `until`, `untilIdle`, `within`, `nextTurn` (`server/test/kit/wait.ts`) |
+| Move time | `fakeClock`; `letTimePass` only for a time that passes inside code the test does not drive (`server/test/kit/clock.ts`) |
+| DuckDock's HTTP API | `startApp` (`server/test/kit/app.ts`) |
+| DuckDock as its own process | `startInstance` (`server/test/kit/instance.ts`), only for the files in `realProcess` |
+| A model | `scriptedModel`, `fakeModel` (`server/test/kit/model.ts`); `repeat` on the last turn, `everyTurnUsed` |
+| A fake outside service | `fakeServer`, `answerLate` for one that answers slowly (`server/test/kit/server.ts`) |
+| A git repository | `repository`, `git`, `commitAll` (`server/test/kit/git.ts`) |
+| A process, a fake program on `PATH`, a fake local engine, a test file run on its own | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram`, `runFixtureFile` (`server/test/kit/process.ts`) |
+| The lead agent's options | `server/test/kit/lead.ts` |
+| Core plugins | `import './kit/core.js'` in the file that needs them |
+| The Claude Code connection | `claudeCodeConnection` (`server/test/kit/connections.ts`) |
+| Files a test reads | `server/test/kit/fixtures/` |
+
+**The preload.** `server/test/kit/fileRoot.ts` and `server/test/kit/preload.ts` are named, in that order, in
+both `server/bunfig.toml` and the root `bunfig.toml`, so `bun test` from either folder gets them. The first
+gives each test file its own root folder with a `DUCKDOCK_HOME`, a `TMPDIR` and a home folder inside: `HOME`,
+the XDG folders and `os.homedir()` point into the root, the home has a git identity of its own, and the
+sign-ins of the environment the suite starts with (`*_API_KEY`, `*_TOKEN`, `ANTHROPIC_*`, `CLAUDE_CONFIG_DIR`
+and the like) are removed. It runs as a preload of its own because Bun fixes the exports of `node:os` the first
+time a module imports them, and `os.homedir()` must be replaced before that. So a test never opens the live
+data, never reads the person's settings or sign-ins and never reads what another file left; a
+`claudeCodeConnection` keeps its Claude Code files in the test home (`server/test/testsHaveTheirOwnHome.test.ts`); under a test run (`NODE_ENV=test`) `server/src/platform/home.ts` refuses the default
+`~/.duckdock` with a reason (`server/test/testsNeverTouchLiveHome.test.ts`). The database is a copy of a
+template that `scripts/test-ci.ts` migrates once per run (`server/test/kit/template.ts`), as a test database
+is loaded from a schema and not migrated step by step; a file run alone migrates its own. The preload
+imports only the storage and makes no connection, so a file starts as a fresh DuckDock does: a file that
+needs the core plugins, the server or a connection asks the kit for it. When the file
+ends, the preload fails it if a process it started is still running, and the root is deleted as soon as
+the file's process has exited, so work still finishing in the background never writes into a deleted
+folder (`server/test/kitPreload.test.ts`).
+
+**What a test may start.**
+
+- **In the test process before a real server.** A command goes through `run`, an HTTP route through
+  `startApp`, which builds the app in the test process and answers through `app.request()`; it also
+  listens on `127.0.0.1` for agents that call back. The free memory of the machine is an outside input: the
+  app reads a fixed, plentiful amount, so whether a task waits for memory never depends on what else the
+  machine runs (a test about that sets its own reading, `server/test/machineSlots.test.ts`). `stop` waits for
+  the checks the app started with, so none of them outlives the file. `startInstance` starts `server/src/index.ts` as its own
+  process and is allowed only for the files listed in `realProcess` in `server/test/kit/standard.json`,
+  each with the reason the real process is what it tests. That list is the only exception to the check:
+  an entry names the rules its file may break and why (`loopbackServers` binds its own ports, because which
+  listener gets a request is what it tests). Every other test file keeps the whole standard.
+- **Processes through the kit.** `startProcess` records every process a test starts. One started inside
+  a test must have ended when the test ends, one started in `beforeAll` when the file ends; otherwise the
+  test or the file fails and the process is killed. The preload also fails the file for any child
+  process of the test process still running at its end.
+- **Servers through the kit.** A fake outside service is `fakeServer`, which listens on `127.0.0.1`,
+  the address its requests go to. On macOS a server on every address shares its port with a later
+  listener on `127.0.0.1` from another process, which then gets its requests
+  (`server/test/loopbackServers.test.ts`). No real network and no real key: an outside service is its
+  recorded answer.
+- **No network.** The preload fences `fetch`, `WebSocket`, `Bun.connect`, `node:net` sockets and `node:http`
+  requests: anything but this machine (an address starting with `127.`, `::1`, `localhost`, a unix socket) is refused with the
+  host named, and recorded. The preload fails the test, or the file, for every recorded attempt, so a call the
+  code swallowed still fails (`server/test/testsStayOffTheNetwork.test.ts`). Programs a test starts are outside
+  the fence. A live test that downloads on purpose calls `openNetwork` and is listed in `realProcess` with the
+  `network` rule.
+- **A scripted model answers only what was scripted.** A request past the last turn is answered with an error
+  and fails the test, as the network does; a turn meant to answer every later request is the last one and says
+  `repeat: true`. `everyTurnUsed()` checks that the code asked for every scripted turn
+  (`server/test/scriptedModelTurns.test.ts`).
+- **Folders through the kit.** `scratch` makes a folder inside the file's root, which the preload
+  deletes, so a run leaves nothing behind. `os.tmpdir()` is not called in a test.
+
+**Time.**
+
+- **No real sleeps.** A test waits for an event, or polls a state with `until` and a named limit. A time
+  the test is about (a cache's time to live, a poll interval, a threshold) is moved with
+  `fakeClock` or given to the module as a parameter, such as the pull and checks intervals
+  `startApp({ hosting })` passes to `server/src/hosting/timing.ts`; never an environment variable read
+  only by tests.
+  What is left is a time that passes inside code the test does not drive, such as a back-off in a
+  process it started: `letTimePass` with a constant named for that time, never to wait for a state.
+- **Time limits.** A test that starts DuckDock, a process or a model names its limit as a constant
+  (`TEST_WITHIN_MS`). A test file takes at most a few seconds; one that needs more is split or its work
+  made smaller. `bun run tests:standard` reads every limit given to a test or a hook, and a wait closing a
+  callback, and fails one above 30 s, or one that is not a number named in the file or the kit. A file
+  that needs more is listed in `longLimit` in `server/test/kit/standard.json` with its limit and the reason;
+  today only the live download of the local engine is.
+- **No retries.** A test that passes only sometimes is a bug in the test or the code: find which.
+  `bun run test` and CI run `scripts/test-ci.ts`: every test file in its own process, several at a time
+  (locally a quarter of the cores, at least one; in CI every core; `DUCKDOCK_TEST_WORKERS` sets the number,
+  and the eval cells set it to 1), so a file starts with only what the preload made (`server/test/fileStartsClean.test.ts`). The files
+  that failed run once more only to say which failures are flaky; the job fails either way.
+- **The checkout stays as it was.** The last step of the CI test job fails if `git status --porcelain`
+  shows any file the tests or a step changed or left in the repository.
+
+**Naming.** A file is named after the behaviour it covers (`pullWatch.test.ts`), a test after what a
+person or an agent sees (`a review step gets the verdict and only tools that change nothing`).
+
+**Cleanup.** What a test starts it stops in its own `afterEach` or `afterAll`: an app, a model, a
+fake service, a process. Folders are left to the preload.
 
 - **A fix comes with a test that fails before it.** Write the test from the reported failure, see it
   fail on the old code, then fix. A test written after the fix and never seen failing proves nothing.
@@ -460,13 +560,6 @@ run (`NODE_ENV=test`) `server/src/platform/home.ts` refuses the default `~/.duck
 - **A server a test starts listens on `127.0.0.1`**, the address its requests go to (`hostname` in
   `Bun.serve`). On macOS a server on every address shares its port with a later listener on
   `127.0.0.1` from another process, which then gets its requests (`server/test/loopbackServers.test.ts`).
-- **No sleeps to wait for a state and no retries in a test.** Wait for the event, or poll the state
-  with a named timeout (`server/test/instance.ts`); a sleep is only for letting a time pass that the
-  test is about, such as a cache's time to live, and its constant says so. A test that passes only sometimes is a bug in the test or the code: find which. `bun run test` and CI run
-  `scripts/test-ci.ts`: every test file in its own process, several at a time, so a file starts with only
-  what the preload made (`server/test/fileStartsClean.test.ts`) and never sees the data, modules or
-  registries another file left. The files that failed run once more only to say which failures are flaky;
-  the job fails either way.
 - **A change to the interface** is verified on a running copy with its own ports and data folder:
   long text, empty and error states, two window sizes; a screenshot or the steps taken go in the
   summary. Pure logic behind a screen (a reducer, a parser) also gets a test.
@@ -526,7 +619,7 @@ one that changes on every run.
 - **Importing a module opens no data.** The database, its migrations, the starter agents and the data
   folder itself are opened only by an entry point that calls `openDatabase()` (`server/src/db/open.ts`):
   the server (`server/src/index.ts`), the proofs, the search evaluation, the map evaluation (`server/src/map/mapEval.ts`) and the test preload
-  (`server/test/home.ts`). A module never reads or writes data, starts a fill or creates a folder at
+  (`server/test/kit/preload.ts`). A module never reads or writes data, starts a fill or creates a folder at
   import; a start belongs to a function the entry point calls. Before `openDatabase()` every read
   fails with that reason, and `server/test/importOpensNothing.test.ts` imports every server module
   with an empty `HOME` and fails when anything is opened or created.

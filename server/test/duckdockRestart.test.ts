@@ -1,15 +1,18 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startInstance, type Instance } from './kit/instance.js';
+import { until } from './kit/wait.js';
 import { MIN_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/compaction.js';
 import { m } from '../src/platform/i18n.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 90_000;
-const WAIT_MS = 30_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), sessions: z.string(), pending_input: z.string(), steers: z.boolean() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
@@ -21,7 +24,7 @@ const asked: Asked[] = [];
 const toolAsked: Asked[] = [];
 const refused: string[] = [];
 const TOOL_MODEL = 'tooly';
-const marks = mkdtempSync(join(tmpdir(), 'duckdock-mark-'));
+const marks = scratch('mark');
 const MARK = join(marks, 'running');
 const SLOW_COMMAND = `touch ${MARK} && sleep 30`;
 const STEER_MODEL = 'steered';
@@ -86,16 +89,14 @@ function answer(body: Asked): Response {
   if (body.model !== TOOL_MODEL) return streamed(answers[asked.length - 1] ?? 'done');
   return toolAsked.length === 1 ? toolUse(SLOW_COMMAND) : streamed('I checked what the command left behind.');
 }
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     const path = new URL(req.url).pathname;
     if (path === '/v1/messages') return answer(askedShape.parse(await req.json()));
     if (path === '/api/show') return z.object({ model: z.string() }).parse(await req.json()).model === SMALL_MODEL ? Response.json({ parameters: `num_ctx ${SMALL_WINDOW}`, model_info: { 'qwen3.context_length': MIN_WINDOW_TOKENS * 2 } }) : new Response('not found', { status: 404 });
     if (path === '/api/ps') return Response.json({ models: [] });
     return new Response('not found', { status: 404 });
-  },
-});
+  }
+);
 
 let dock: Instance;
 let repo: string;
@@ -121,7 +122,7 @@ beforeAll(async () => {
   cutAgentId = (await dock.call('agent.create', { name: 'Interrupted', runtime: 'duckdock', connection_id: connection, model: CUT_MODEL }, idShape)).id;
   smallAgentId = (await dock.call('agent.create', { name: 'Cramped', runtime: 'duckdock', connection_id: connection, model: SMALL_MODEL }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); rmSync(marks, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); rmSync(marks, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const settled = (id: string, requests: number, seen = asked) => until(async () => {

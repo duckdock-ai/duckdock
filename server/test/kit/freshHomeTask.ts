@@ -12,14 +12,14 @@ await Bun.write(join(repo, 'README.md'), 'fresh\n');
 git('add', '.');
 git('commit', '-q', '-m', 'start');
 
-const { openDatabase, createProject, listAgents, listConnections, getTask } = await import('../src/db.js');
+const { openDatabase, createProject, listAgents, listConnections, getTask } = await import('../../src/db.js');
 openDatabase();
-await import('../src/plugins/core/index.js');
-await import('../src/flows/dispatcher.js');
-const { run } = await import('../src/platform/command.js');
-const { connectionCreate } = await import('../src/agents/connectionCommands.js');
-const { checkConnection } = await import('../src/agents/connections.js');
-const { taskCreate } = await import('../src/tasks/taskCommands.js');
+await import('../../src/plugins/core/index.js');
+await import('../../src/flows/dispatcher.js');
+const { run } = await import('../../src/platform/command.js');
+const { connectionCreate } = await import('../../src/agents/connectionCommands.js');
+const { checkConnection } = await import('../../src/agents/connections.js');
+const { taskCreate } = await import('../../src/tasks/taskCommands.js');
 
 const before = listConnections().map((c) => c.name);
 const operator = { kind: 'operator' } as const;

@@ -1,19 +1,19 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import { startedAt } from '../src/platform/processStarted.js';
 import { liveShells, reapShells, shellLog, START_TOLERANCE_MS } from '../src/agents/adapters/duckdock/shellReaper.js';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
+import { startProcess, stopProcess } from './kit/process.js';
+import { scratch } from './kit/temp.js';
+import { untilIdle } from './kit/wait.js';
 
 const SHORT_WAIT_MS = 300;
 const groupAlive = (pid: number): boolean => { try { process.kill(-pid, 0); return true; } catch { return false; } };
 
 function placeWith(log: ShellPlace['processes']): ShellPlace {
-  const work = mkdtempSync(join(tmpdir(), 'duckdock-reap-'));
-  return { scope: scopeOf(work, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-'))), env: { PATH: process.env.PATH ?? '' }, isolation: null, proxy: null, processes: log };
+  const work = scratch('reap');
+  return { scope: scopeOf(work, [], scratch('scratch')), env: { PATH: process.env.PATH ?? '' }, isolation: null, proxy: null, processes: log };
 }
 
 test('a shell left running by a server that died is killed before its session resumes, and a normal end clears the record', async () => {
@@ -28,15 +28,15 @@ test('a shell left running by a server that died is killed before its session re
   expect(left && groupAlive(left.pid)).toBe(true);
   expect(Math.abs((startedAt(left?.pid ?? 0) ?? 0) - (left?.started ?? 0))).toBeLessThan(START_TOLERANCE_MS);
   reapShells(store, session);
-  await Bun.sleep(SHORT_WAIT_MS);
+  await untilIdle(() => !!left && groupAlive(left.pid), 'the reaped shell to end').catch(() => true);
   expect(left && groupAlive(left.pid)).toBe(false);
   expect(liveShells(store.read(session) ?? [])).toEqual([]);
 
-  const stranger = Bun.spawn(['sleep', '30'], { detached: true });
+  const stranger = startProcess(['sleep', '30'], { detached: true });
   store.append(session, { kind: 'shell', pid: stranger.pid, started: Date.now() - START_TOLERANCE_MS * 10, live: true });
   reapShells(store, session);
   expect(groupAlive(stranger.pid)).toBe(true);
-  stranger.kill();
+  await stopProcess(stranger);
 
   const ending = shellLog(store);
   ending.bind(session);

@@ -1,10 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import { mkdtempSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { listingModels, SHOWN_DEFAULT } from './claudeModelList.js';
+import { listingModels, SHOWN_DEFAULT } from './kit/claudeModels.js';
+import { scratch } from './kit/temp.js';
 
 const CLI_DEFAULT = 'claude-fable-5-2';
 const started: string[] = [];
@@ -22,7 +22,7 @@ mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: listingMod
 
 const { claudeCode } = await import('../src/agents/adapters/claude.js');
 const { listModels } = await import('../src/agents/models.js');
-const work = realpathSync(mkdtempSync(join(tmpdir(), 'claude-default-model-')));
+const work = realpathSync(scratch('claude-default-model'));
 
 async function startedOn(model: string): Promise<string | undefined> {
   let reported: string | undefined;

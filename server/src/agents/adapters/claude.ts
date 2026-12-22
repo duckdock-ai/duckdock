@@ -17,6 +17,7 @@ import { m } from '../../platform/i18n.js';
 import { madeNames, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type RunsAt, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
 import { standardModel } from '../models.js';
+import { sandboxScratchOf } from './claudeScratch.js';
 
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -116,7 +117,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
       PostToolUse: [{
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUse') return {};
-          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms });
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms, output: input.tool_response });
           const notes = [after.note, input.agent_id ? '' : near.touched(toolInput(input.tool_input)), input.agent_id ? '' : known.touched(toolInput(input.tool_input)), !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : '', input.agent_id ? '' : turns.elapsed?.() ?? ''].filter(Boolean).join('\n\n');
           return { ...(notes ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notes } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
@@ -124,7 +125,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
       PostToolUseFailure: [{
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUseFailure' || input.is_interrupt) return {};
-          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: false, ms: input.duration_ms });
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: false, ms: input.duration_ms, output: input.error });
           return { ...(after.note ? { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: after.note } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
@@ -147,12 +148,12 @@ function resumeOptions({ sessionId, fork, resumeAt }: RunSpec): Pick<Options, 'r
   return { resume: sessionId, ...(fork ? { forkSession: true } : {}), ...(resumeAt ? { resumeSessionAt: resumeAt } : {}) };
 }
 
-interface Answered { tool: string; input: unknown; id: string; ok: boolean; ms: number | undefined }
+interface Answered { tool: string; input: unknown; id: string; ok: boolean; ms: number | undefined; output: unknown }
 function answered(spec: RunSpec, turns: Turns, call: Answered): AfterVerdict {
   const ms = call.ms ?? 0;
   turns.took.set(call.id, ms);
   const input = call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : {};
-  return spec.after?.({ tool: call.tool, input, ok: call.ok, ms }) ?? {};
+  return spec.after?.({ tool: call.tool, input, ok: call.ok, ms, output: typeof call.output === 'string' ? call.output : JSON.stringify(call.output ?? null) }) ?? {};
 }
 function endedBy(turns: Turns, reason: string) {
   turns.ended ??= reason;
@@ -300,6 +301,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
   yield { type: 'pulse', pulse: meter.pulse() };
   const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
   const opened = openedFor(spec, turns);
+  const scratchLeft = await sandboxScratchOf(spec);
   try {
     const session = query({ prompt: opened.prompt, options: { ...options, includePartialMessages: true } });
     spec.halt?.addEventListener('abort', () => { session.interrupt().catch(() => spec.abort.abort()); }, { once: true });
@@ -326,6 +328,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
   } finally {
     opened.close();
     opening.answered();
+    scratchLeft();
   }
   if (!finished) yield { type: 'finished', ok: false, error: turns.ended ?? m().sessionNoResult };
 }

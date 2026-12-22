@@ -53,7 +53,7 @@ change it rule by rule. Your own rules stay when you pick another preset.
 | Preset | What an agent may do without asking |
 |---|---|
 | **Read only** | Read the project, read web pages and search the web, and report. It changes no file: the sandbox closes writing too. Every command but reading asks. |
-| **Ask** | Read the project and run read-only commands. Any other command, a web page or a search of a site that is not listed, and an address the shell reaches, ask first. A project in a plain folder, not a git repository, starts here. |
+| **Ask** | Read the project and run read-only commands. Any other command, a web page or a search of a site that is not listed, and an address the shell reaches, ask first. |
 | **Auto** | The default. Work inside the sandbox: edit its working copy, run the project's checks and commands, reach the public internet from the shell (install packages, download files), read web pages and search the web; each address is written down in what ran without asking. The private network stays closed: loopback, private ranges, link-local and cloud metadata addresses, CGNAT, unique-local and the like are refused, checked on the address a name resolves to. Still asked: uploading files, copying to another machine, raw sockets, secrets and tokens going out, publishing, cloud and database commands, rewriting history outside the sandbox. Pushes stay refused. |
 | **Full access** | Fewer questions: only publishing, cloud and database commands ask, and the shell reaches any address. The sandbox and the hard floor still hold. |
 
@@ -124,6 +124,20 @@ folders: the global `npmrc` of each Node that nvm, fnm, Volta, asdf, mise or Hom
 Every run gets a temporary folder of its own, readable only by your user, and `TMPDIR` points there. The
 shared temporary folder of your user, where other tasks, checks and programs keep their files, is hidden from
 an isolated agent like the home folder is. One task cannot read what another task left there.
+
+#### Package caches of the project
+
+The package caches in your home folder stay read-only for an isolated run, so a task cannot change what your
+own installs use. Each project gets caches of its own in the data folder (`tool-caches`), which its runs, its
+checks and its preparation command may write, and the cache variables of the common package managers point
+there: `BUN_INSTALL_CACHE_DIR`, `npm_config_cache`, `YARN_CACHE_FOLDER`, `npm_config_store_dir` (pnpm),
+`PIP_CACHE_DIR`, `UV_CACHE_DIR`, `POETRY_CACHE_DIR`, `GOCACHE`, `GOMODCACHE` and `DENO_DIR`. A first install
+in a project downloads its packages once; later tasks of the project use them. Cargo keeps its registry inside
+`CARGO_HOME` together with its settings, so it is not moved: a Rust project that fetches crates needs the
+sandbox off or the crates fetched beforehand.
+
+When a command in the sandbox fails and its output shows a refused write, DuckDock says the sandbox refused it
+rather than asking you to fix the command.
 
 #### Allowed hosts
 
@@ -289,9 +303,9 @@ question first. *Agent isolation* in *Project settings › Access and environmen
 DuckDock checks each call itself:
 
 - **A step that only reads** gets no tool that changes a file. Its shell runs on its own only read-only
-  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `git log`,
-  `git diff`, `git show` and the like, joined only by pipes, without redirections, substitutions or flags that
-  write files or start programs. Any other command, a command it can't read, and a path outside the project
+  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `sed -n 1,40p`, `git log`,
+  `git diff`, `git show` and the like, joined by pipes, `&&`, `||` or `;`, without substitutions, redirections
+  into files (`2>/dev/null` is fine) or flags that write files or start programs. Any other command, a command it can't read, and a path outside the project
   are asked first, the way a host is.
 - **A step that changes files** works in its own working copy, as everywhere. Nothing confines its shell to
   that copy, so the project's permission preset decides each command, as it does in a project with isolation

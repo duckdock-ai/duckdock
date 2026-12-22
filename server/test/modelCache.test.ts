@@ -3,7 +3,7 @@ import type { Usage as SdkUsage } from '@anthropic-ai/sdk/resources/messages';
 import { anthropicRequest, anthropicUsage } from '../src/agents/anthropicTurn.js';
 import { openaiRequest } from '../src/agents/openaiTurn.js';
 import { PERSON_WAIT_CACHE_TTL, type Message, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
-import { turnRequest } from './fakeModel.js';
+import { turnRequest } from './kit/model.js';
 
 const OUTPUT = 1000;
 const WRITTEN = 500;

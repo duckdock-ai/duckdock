@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
 import { runLoop } from '../src/agents/adapters/duckdock/loop.js';
@@ -12,7 +11,9 @@ import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { FETCH_BYTES, pageText, webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
 import type { LoopTool, ToolAnswer } from '../src/agents/adapters/duckdock/loop.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
+import { scratch } from './kit/temp.js';
 
 const SHORT_TIMEOUT_MS = 300;
 const LONG_REPEAT = 40_000;
@@ -28,13 +29,13 @@ const PAGES: Record<string, () => Response> = {
   '/oversized': () => new Response('x'.repeat(FETCH_BYTES * OVERSIZED_TIMES), { headers: { 'content-type': 'text/plain' } }),
   '/article': () => new Response(ARTICLE, { headers: { 'content-type': 'text/html' } }),
 };
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: (req) => (PAGES[new URL(req.url).pathname] ?? (() => new Response('<html><body><h1>Hi</h1><script>x()</script><p>there &amp; back</p></body></html>', { headers: { 'content-type': 'text/html' } })))() });
-afterAll(() => server.stop(true));
+const server = fakeServer((req) => (PAGES[new URL(req.url).pathname] ?? (() => new Response('<html><body><h1>Hi</h1><script>x()</script><p>there &amp; back</p></body></html>', { headers: { 'content-type': 'text/html' } })))());
+afterAll(() => server.stop());
 
 function placeOf(isolated: boolean, proxy: string | null = null): ShellPlace {
-  const work = mkdtempSync(join(tmpdir(), 'duckdock-shell-'));
-  const outside = mkdtempSync(join(tmpdir(), 'duckdock-outside-'));
-  const scope = scopeOf(work, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-')));
+  const work = scratch('shell');
+  const outside = scratch('outside');
+  const scope = scopeOf(work, [], scratch('scratch'));
   return { scope, env: { PATH: process.env.PATH ?? '', HOME: outside, ANTHROPIC_API_KEY: 'sk-secret', OPENAI_API_KEY: 'sk-other' }, isolation: isolated ? { write: [work], denyWrite: [join(work, '.git', 'hooks')], denyRead: [outside], read: [work], local: { any: false, ports: [], never: [], sockets: [] } } : null, proxy };
 }
 const bashTool = (place: ShellPlace): LoopTool => shellTools(place).tools[0] ?? fail('Bash');

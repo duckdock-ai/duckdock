@@ -12,7 +12,7 @@ import { sourceHosts } from '../admin/versionControl.js';
 import { taskOpenCopy } from '../tasks/openCopy.js';
 import { onProjectDelete, projectBranches, projectRepository, projectDelete, projectUpdate, sourceFolders, sourcePick } from '../projects/projectCommands.js';
 import { projectCreate, projectImport } from '../admin/projectSetup.js';
-import { skillCreate, skillDelete, skillEdit, skillEnable, skillFileRemove, skillFileWrite, skillHistory, skillImport, skillInspect, skillInstall, skillDiscard, skillList, skillPin, skillRollback, skillShow } from '../knowledge/skillCommands.js';
+import { skillCreate, skillDelete, skillEdit, skillEnable, skillFileRemove, skillFileWrite, skillHistory, skillImport, skillInspect, skillInstall, skillDiscard, skillList, skillPin, skillRollback, skillShow, skillSource } from '../knowledge/skillCommands.js';
 import { github } from '../projects/sources.js';
 import { snapshotRestore } from '../tasks/taskCommands.js';
 import { exportProject, parseParts } from '../admin/transfer.js';
@@ -93,6 +93,7 @@ export function projectRoutes(app: Hono<Env>): void {
   app.post('/api/skills/install', async (c) => command(c, skillInstall, await c.req.json()));
   app.delete('/api/skills/quarantine/:id', (c) => command(c, skillDiscard, { id: c.req.param('id') }));
   app.post('/api/skills/import', async (c) => command(c, skillImport, await c.req.json()));
+  app.patch('/api/skill-sources/:source', async (c) => command(c, skillSource, { ...(await body(c)), source: c.req.param('source') }));
   app.patch('/api/skills/:name', async (c) => command(c, skillEnable, { ...(await body(c)), name: c.req.param('name') }));
   app.put('/api/skills/:name', async (c) => command(c, skillEdit, { ...(await body(c)), name: c.req.param('name') }));
   app.put('/api/skills/:name/file', async (c) => command(c, skillFileWrite, { ...(await body(c)), name: c.req.param('name') }));

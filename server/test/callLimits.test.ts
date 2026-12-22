@@ -1,6 +1,5 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { callStep, eachStep } from '../src/flows/callStep.js';
@@ -14,8 +13,9 @@ import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { PASS } from '../src/shapes/pipeline.shared.js';
 import { createProject, createTask, setTask, updatePipeline, END, START, type Stage, type Task } from '../src/db.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Calls', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-calls-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Calls', repo_path: scratch('calls'), base_branch: 'main', slots: 1 });
 const operator = { kind: 'operator' } as const;
 const leaf = run(pipelineSave, { name: 'Leaf', steps: [{ name: 'Look', type: STEP.human }] }, operator);
 

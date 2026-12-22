@@ -2,19 +2,20 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
 
 const made = z.object({ id: z.string() });
 const changes = z.object({ branch: z.string(), base: z.string(), files: z.array(z.object({ path: z.string(), status: z.string(), additions: z.number(), deletions: z.number() })) });
 const change = z.object({ before: z.string().nullable(), after: z.string().nullable(), binary: z.boolean() });
 const commit = (repo: string, message: string) => { git(repo, 'add', '-A'); git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', message); };
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n', 'old.txt': 'goes away\n', '.gitignore': 'secret.env\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Changes' }, made)).id;
   git(repo, 'checkout', '-q', '-b', 'feature');

@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
+import { runProgram } from './kit/process.js';
 
-const OPEN_WITHIN_MS = 60_000;
+const OPEN_WITHIN_MS = 30_000;
 const MODE_BITS = 0o777;
 const OWNER_FOLDER = 0o700;
 const OWNER_FILE = 0o600;
@@ -16,13 +17,13 @@ const present = (home: string) => DATABASE_FILES.filter((name) => existsSync(joi
 const modeOf = (path: string) => statSync(path).mode & MODE_BITS;
 
 function openIn(home: string) {
-  const ran = Bun.spawnSync([process.execPath, '-e', `const { openDatabase } = await import(${JSON.stringify(DB)}); openDatabase();`], { env: { ...process.env, DUCKDOCK_HOME: home }, stdout: 'pipe', stderr: 'pipe' });
-  expect(ran.stderr.toString()).toBe('');
-  expect(ran.exitCode).toBe(0);
+  const ran = runProgram([process.execPath, '-e', `const { openDatabase } = await import(${JSON.stringify(DB)}); openDatabase();`], { env: { ...process.env, DUCKDOCK_HOME: home } });
+  expect(ran.stderr).toBe('');
+  expect(ran.status).toBe(0);
 }
 
 test('a new data folder is closed to other users, and so are the database and its journal', () => {
-  const parent = mkdtempSync(join(tmpdir(), 'duckdock-modes-'));
+  const parent = scratch('modes');
   const home = join(parent, 'data');
   openIn(home);
   expect(modeOf(home)).toBe(OWNER_FOLDER);
@@ -32,7 +33,7 @@ test('a new data folder is closed to other users, and so are the database and it
 }, OPEN_WITHIN_MS);
 
 test('a data folder left open by an older version is closed on start, with the files in it', () => {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-modes-'));
+  const home = scratch('modes');
   chmodSync(home, OPEN_FOLDER);
   openIn(home);
   for (const name of present(home)) chmodSync(join(home, name), OPEN_FILE);

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { noteListening } from '../src/platform/listening.js';
+import { noteListening } from '../../src/platform/listening.js';
 
 const home = process.env.DUCKDOCK_HOME;
 const asked = Number(process.env.DUCKDOCK_PORT);

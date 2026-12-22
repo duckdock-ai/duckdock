@@ -1,24 +1,21 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
+import { fakeServer, type FakeServer } from './kit/server.js';
+import { startProcess } from './kit/process.js';
 
 const CLI = join(import.meta.dir, '..', '..', 'cli', 'bin', 'duckdock.mjs');
-const LOOPBACK = '127.0.0.1';
-const ANY_PORT = 0;
-const CLI_WITHIN_MS = 60_000;
+const CLI_WITHIN_MS = 30_000;
 const NOT_FOUND = 404;
 
 interface Asked { method: string; path: string }
-const servers: ReturnType<typeof Bun.serve>[] = [];
-afterEach(async () => { for (const one of servers.splice(0)) await one.stop(true); });
+const servers: FakeServer[] = [];
+afterEach(async () => { for (const one of servers.splice(0)) await one.stop(); });
 
 function duckdock(ready: boolean) {
   const asked: Asked[] = [];
   const steps = [{ id: 'agent', state: ready ? 'done' : 'todo', title: 'Agent', required: true, value: ready ? 'Connected' : 'Not connected', hint: '', checkable: true, fix: null }];
-  const server = Bun.serve({
-    hostname: LOOPBACK, port: ANY_PORT,
-    fetch: (request) => {
+  const server = fakeServer((request) => {
       const url = new URL(request.url);
       asked.push({ method: request.method, path: `${url.pathname}${url.search}` });
       if (url.pathname === '/healthz') return new Response('ok');
@@ -27,15 +24,14 @@ function duckdock(ready: boolean) {
       if (url.pathname === '/api/setup/check') return Response.json({ ok: true, detail: 'Answered' });
       if (url.pathname === '/api/people/owner-link') return Response.json({ path: '/owner/once' });
       return new Response('', { status: NOT_FOUND });
-    },
   });
   servers.push(server);
-  return { url: `http://${LOOPBACK}:${server.port}`, asked };
+  return { url: server.url, asked };
 }
 
 async function cli(url: string, args: string[]): Promise<string> {
-  const env = { ...process.env, DUCKDOCK_URL: url, DUCKDOCK_HOME: mkdtempSync(join(tmpdir(), 'duckdock-cli-')), DUCKDOCK_NO_DIALOGS: '1', NO_COLOR: '1' };
-  const ran = Bun.spawn(['bun', CLI, ...args], { env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+  const env = { ...process.env, DUCKDOCK_URL: url, DUCKDOCK_HOME: scratch('cli'), DUCKDOCK_NO_DIALOGS: '1', NO_COLOR: '1' };
+  const ran = startProcess([process.execPath, CLI, ...args], { env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
   const [out] = await Promise.all([new Response(ran.stdout).text(), ran.exited]);
   return out;
 }

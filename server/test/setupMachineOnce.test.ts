@@ -5,7 +5,7 @@ import { cacheStats } from '../src/platform/cache.js';
 import { run } from '../src/platform/command.js';
 import { createConnection, deleteConnection, listConnections, setConnection } from '../src/db.js';
 
-const MACHINE_CHECKS_MS = 60_000;
+const MACHINE_CHECKS_MS = 30_000;
 const machineLooks = () => cacheStats().find((one) => one.name === 'setup.machine')?.loads ?? 0;
 const operator = { kind: 'operator' } as const;
 

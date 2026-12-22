@@ -9,6 +9,7 @@ import { pluginState as pluginStateTable } from '../src/db/schema/index.js';
 import { openPluginStore, pluginDataDir, readStoreSpec, type PluginMigration } from '../src/plugins/store.js';
 import { MAX_STATE_NAMESPACE_BYTES, MAX_STATE_ROWS, MAX_STATE_VALUE_BYTES, pluginState } from '../src/plugins/state.js';
 import { dataWithoutPlugin, forgetPluginData, pluginDataOf } from '../src/plugins/pluginData.js';
+import { fakeClock } from './kit/clock.js';
 
 const EXPIRES_AFTER_MS = 5;
 const WAIT_PAST_MS = 30;
@@ -71,10 +72,12 @@ test('plugin state keeps JSON per plugin and namespace, forgets expired keys and
   theirs.set('seen', 'other');
   expect(mine.get('seen')).toEqual({ n: 1 });
   expect(pluginState('stateful').get('seen')).toBeUndefined();
+  const clock = fakeClock();
   mine.set('brief', true, { ttl_ms: EXPIRES_AFTER_MS });
-  await Bun.sleep(WAIT_PAST_MS);
+  clock.advance(WAIT_PAST_MS);
   expect(mine.get('brief')).toBeUndefined();
   expect(mine.entries().map((one) => one.key)).toEqual(['seen']);
+  clock.restore();
   expect(() => mine.set('nothing', undefined)).toThrow('JSON');
   expect(() => mine.set('big', 'x'.repeat(MAX_STATE_VALUE_BYTES))).toThrow(String(MAX_STATE_VALUE_BYTES));
   expect(() => pluginState('stateful', 'Bad Namespace')).toThrow('namespace');

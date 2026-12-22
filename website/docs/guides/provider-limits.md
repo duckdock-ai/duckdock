@@ -38,7 +38,7 @@ DuckDock looks for another connection the agent can use.
 
 | The agent | Where its run can move |
 |---|---|
-| has no connection of its own | The next working connection of the same runtime. |
+| has no connection of its own | The next working connection of the same runtime, in the order the connections were added (the lead's connection is tried first while it works). |
 | has its own connection | Another working connection of the same provider. |
 
 Then one of two things happens, and the task's feed says which:

@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import '../src/flows/dispatcher.js';
@@ -16,8 +15,9 @@ import { m } from '../src/platform/i18n.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { REFERENCE_MODEL, weighedOf } from '../src/agents/prices.js';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-spend-guard-'));
+const copy = scratch('spend-guard');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const stage: Stage = { id: 's1', name: 'Coder', agent_id: '', kind: 'work' };
 const TURN = { input: 200, output: 50, cacheRead: 0, cacheWrite: 0 };
@@ -85,9 +85,9 @@ test('a command that keeps failing with different arguments gets a note and then
 
 test('a success of the failing tool starts its count again', () => {
   const after = afterOf(runOf('Recovers'));
-  for (let i = 1; i < REPEAT_LIMIT; i += 1) after({ tool: 'Bash', input: {}, ok: false, ms: 1 });
-  expect(after({ tool: 'Bash', input: {}, ok: true, ms: 1 })).toEqual({});
-  expect(after({ tool: 'Bash', input: {}, ok: false, ms: 1 })).toEqual({});
+  for (let i = 1; i < REPEAT_LIMIT; i += 1) after({ tool: 'Bash', input: { command: `try ${i}` }, ok: false, ms: 1, output: 'failed' });
+  expect(after({ tool: 'Bash', input: { command: 'fixed' }, ok: true, ms: 1, output: 'ok' })).toEqual({});
+  expect(after({ tool: 'Bash', input: { command: 'again' }, ok: false, ms: 1, output: 'failed' })).toEqual({});
 });
 
 test('in Claude Code a guard or post-call verdict that ends the run stops the session with its reason', async () => {

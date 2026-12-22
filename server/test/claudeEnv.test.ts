@@ -1,15 +1,18 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { leadOptions } from './leadRun.js';
+import { leadOptions } from './kit/lead.js';
 import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { createProject, currentConversation, getProject, listConnections, type Project } from '../src/db.js';
 import { present } from '../src/platform/present.shared.js';
+import { claudeCodeConnection } from './kit/connections.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-claude-env-'));
+claudeCodeConnection();
+
+const repo = scratch('claude-env');
 const SERVER_SECRETS = { GITHUB_TOKEN: 'ghp-server', AWS_SECRET_ACCESS_KEY: 'aws-server', AWS_REGION: 'eu-west-1', STRIPE_API_KEY: 'sk-server' };
 const before = Object.fromEntries(Object.keys(SERVER_SECRETS).map((name) => [name, process.env[name]]));
 Object.assign(process.env, SERVER_SECRETS);

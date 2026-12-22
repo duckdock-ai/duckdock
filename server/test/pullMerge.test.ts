@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
-const STEP_WITHIN_MS = 30_000;
-const TEST_WITHIN_MS = 90_000;
+const STEP_WITHIN_MS = 20_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const stateShape = z.object({ tasks: z.array(z.object({ id: z.string(), status: z.string() })) });
 
@@ -27,22 +29,22 @@ esac
 exit 1
 `;
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let remote: string;
 let fake: string;
 let projectId: string;
 
 beforeAll(async () => {
-  fake = mkdtempSync(join(tmpdir(), 'duckdock-fake-gh-'));
+  fake = scratch('fake-gh');
   mkdirSync(join(fake, 'bin'));
   writeFileSync(join(fake, 'bin', 'gh'), fakeHost);
   chmodSync(join(fake, 'bin', 'gh'), 0o755);
-  remote = mkdtempSync(join(tmpdir(), 'duckdock-remote-'));
+  remote = scratch('remote');
   git(remote, 'init', '-q', '--bare');
   repo = repository({ 'README.md': 'A repository for tests\n' });
   git(repo, 'remote', 'add', 'origin', remote);
-  dock = await startInstance({ PATH: `${join(fake, 'bin')}:${process.env.PATH ?? ''}`, FAKE_GH_DIR: fake });
+  dock = await startApp({ env: { PATH: `${join(fake, 'bin')}:${process.env.PATH ?? ''}`, FAKE_GH_DIR: fake } });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Requests' }, idShape)).id;
 }, TEST_WITHIN_MS);
 

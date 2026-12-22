@@ -1,6 +1,6 @@
+import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentFromTemplate, agentTemplates } from '../src/flows/agentTemplates.js';
 import { getAgent, templateRulesOf } from '../src/db.js';
@@ -8,9 +8,10 @@ import { decide, type Scoped } from '../src/flows/permissions.js';
 import { run } from '../src/platform/command.js';
 import { pipelineFromTemplate } from '../src/flows/templateCommands.js';
 import { m } from '../src/platform/i18n.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-agent-templates-'));
+const folder = scratch('agent-templates');
 const where = { folder, boxed: false };
 const scoped = (agent: string): Scoped => ({ project: '', person: 'local', step: '', agent, task: '', session: '' });
 const asked = (agent: string, subject: string, kind = 'command') => decide({ kind, subject, where, scoped: scoped(agent) }).effect;

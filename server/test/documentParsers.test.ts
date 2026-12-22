@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDocument, placePictures, textOnly, type ParsedDocument } from '../src/knowledge/documentParsers.js';
 
-const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
+const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const read = (name: string) => new Uint8Array(readFileSync(join(FIXTURES, name)));
 const textOf = (parsed: ParsedDocument) => (parsed.kind === 'markdown' ? parsed.text : parsed.kind === 'pages' ? parsed.pages.map((p) => p.text).join('\n') : '');
 

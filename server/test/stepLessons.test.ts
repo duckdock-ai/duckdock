@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
 import { run } from '../src/platform/command.js';

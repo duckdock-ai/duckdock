@@ -1,6 +1,5 @@
 import { m } from '../platform/i18n.js';
-import { baseName, gitOptionsEnd, type DenyKey } from './commandFloor.js';
-import { commandLines } from '../platform/shellWords.js';
+import type { DenyKey } from './commandFloor.js';
 import { opaqueCommand } from './commandKinds.js';
 import { commandAllowedBy, commandMatches, editMatches, NO_PLACE, type CommandMatch, type Place } from './commandMatch.js';
 import { quietTarget, walk, writesTo } from './shellCalls.js';
@@ -101,17 +100,20 @@ export const EDIT_CATALOGUE: EditEntry[] = [
 const READ_PROGRAMS = [
   'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'pwd', 'echo', 'printf', 'which', 'stat', 'du', 'df', 'cut',
   'jq', 'basename', 'dirname', 'realpath', 'readlink', 'cd', 'true', 'false', 'test', 'whoami', 'uname', 'diff', 'cmp', 'nl',
-  'column', 'less', 'more', 'type',
+  'column', 'type',
 ];
-const GIT_GLOBAL_RUNNERS = ['-c', '--config-env', '--exec-path'];
-const GIT_RUNS_OR_WRITES = ['-c', '--config-env', '--exec-path', '--output', '--ext-diff', '--textconv', '--open-files-in-pager', '-O'];
+const PLAIN_SETTINGS = ['LANG', 'LANGUAGE', 'LC_ALL', 'LC_COLLATE', 'LC_CTYPE', 'LC_MESSAGES', 'LC_NUMERIC', 'LC_TIME', 'TZ', 'NO_COLOR', 'FORCE_COLOR', 'CLICOLOR', 'COLUMNS', 'TERM'];
+const GIT_GLOBAL_RUNNERS = ['-c', '--config-env', '--exec-path', '-p', '--paginate'];
+const GIT_RUNS_OR_WRITES = ['-c', '--config-env', '--exec-path', '--output', '--ext-diff', '--textconv', '--filters', '--exec', '--open-files-in-pager', '-O'];
 const BRANCH_CHANGES = ['-d', '-D', '-m', '-M', '-c', '-C', '-u', '-f', '--delete', '--move', '--copy', '--force', '--set-upstream-to', '--unset-upstream', '--edit-description'];
+const readOnly = (match: CommandMatch): CommandMatch => ({ ...match, settings: PLAIN_SETTINGS, ...(match.programs.some((one) => GIT.includes(one)) ? { globalWithout: GIT_GLOBAL_RUNNERS } : {}) });
 export const READ_ONLY_COMMANDS: CommandMatch[] = [
   ...READ_PROGRAMS.map((program): CommandMatch => ({ programs: [program] })),
-  { programs: ['sort'], without: ['-o', '--output'] },
-  { programs: ['rg'], without: ['--pre', '--pre-glob'] },
+  { programs: ['sort'], without: ['-o', '--output', '--compress-program', '-T', '--temporary-directory'] },
+  { programs: ['rg'], without: ['--pre', '--pre-glob', '--hostname-bin', '--search-zip', '-z'] },
   { programs: ['tree'], without: ['-o'] },
   { programs: ['uniq'], noOperands: true },
+  { programs: ['sed'], words: [['-n', '--quiet', '--silent']], printsLines: true, without: ['-i', '--in-place', '-e', '--expression', '-f', '--file'] },
   { programs: ['file'], without: ['-C', '--compile'] },
   { programs: ['date'], without: ['-s', '--set'] },
   { programs: ['find'], without: ['-delete', '-exec', '-execdir', '-ok', '-okdir', '-fprint', '-fprint0', '-fprintf', '-fls'] },
@@ -121,7 +123,7 @@ export const READ_ONLY_COMMANDS: CommandMatch[] = [
   { programs: GIT, words: [['tag']], noOperands: true },
   { programs: GIT, words: [['reflog']], noOperands: true },
   { programs: GIT, words: [['stash', 'reflog'], ['list', 'show']] },
-];
+].map(readOnly);
 
 const effectOf = (shape: Shape, boxed: boolean): Effect3 => (boxed ? shape.inBox : shape.outside);
 const rank = (hit: CatalogueHit) => (hit.effect === 'deny' ? 2 : 0) + (hit.remember ? 0 : 1);
@@ -146,11 +148,4 @@ export function editHit(path: string, boxed: boolean, entries: EditEntry[] = EDI
 }
 
 const writesFiles = (command: string) => (walk(command)?.pieces ?? []).some((piece) => { const target = writesTo(piece); return target !== null && !quietTarget(target); });
-function gitConfigured(argv: string[]): boolean {
-  const at = argv.findIndex((word) => GIT.includes(baseName(word)));
-  if (at < 0) return false;
-  const options = argv.slice(at + 1, gitOptionsEnd(argv, at + 1).at);
-  return options.some((word) => GIT_GLOBAL_RUNNERS.some((flag) => word === flag || word.startsWith(`${flag}=`)));
-}
-const configuresGit = (command: string) => commandLines(command).some(gitConfigured);
-export const readOnlyCommand = (command: string): boolean => !opaqueCommand(command) && !writesFiles(command) && !configuresGit(command) && commandAllowedBy(READ_ONLY_COMMANDS, command, NO_PLACE);
+export const readOnlyCommand = (command: string): boolean => !opaqueCommand(command) && !writesFiles(command) && commandAllowedBy(READ_ONLY_COMMANDS, command, NO_PLACE);

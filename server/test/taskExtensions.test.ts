@@ -2,10 +2,12 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const plugin = `export default { id: 'estimates', register(api) {
   api.taskField({ id: 'points', name: { en: 'Points' }, type: 'number' });
@@ -21,12 +23,12 @@ const stateShape = z.object({
   task_actions: z.array(z.object({ id: z.string(), label: z.string(), command: z.string(), plugin: z.string(), icon: z.string() })),
 });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Ext' }, idShape)).id;
 }, TEST_WITHIN_MS);

@@ -1,3 +1,4 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
 import { flowProblems, moveBy, outcomeKind } from '../src/flows/route.js';

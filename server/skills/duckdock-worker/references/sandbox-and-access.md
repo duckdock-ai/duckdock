@@ -47,6 +47,20 @@ Every run gets a temporary folder of its own, readable only by your user, and `T
 shared temporary folder of your user, where other tasks, checks and programs keep their files, is hidden from
 an isolated agent like the home folder is. One task cannot read what another task left there.
 
+### Package caches of the project
+
+The package caches in your home folder stay read-only for an isolated run, so a task cannot change what your
+own installs use. Each project gets caches of its own in the data folder (`tool-caches`), which its runs, its
+checks and its preparation command may write, and the cache variables of the common package managers point
+there: `BUN_INSTALL_CACHE_DIR`, `npm_config_cache`, `YARN_CACHE_FOLDER`, `npm_config_store_dir` (pnpm),
+`PIP_CACHE_DIR`, `UV_CACHE_DIR`, `POETRY_CACHE_DIR`, `GOCACHE`, `GOMODCACHE` and `DENO_DIR`. A first install
+in a project downloads its packages once; later tasks of the project use them. Cargo keeps its registry inside
+`CARGO_HOME` together with its settings, so it is not moved: a Rust project that fetches crates needs the
+sandbox off or the crates fetched beforehand.
+
+When a command in the sandbox fails and its output shows a refused write, DuckDock says the sandbox refused it
+rather than asking you to fix the command.
+
 ### Allowed hosts
 
 A host rule is a name such as `registry.npmjs.org`, or a wildcard such as `*.github.com` that matches every
@@ -138,9 +152,9 @@ question first. *Agent isolation* in *Project settings › Access and environmen
 DuckDock checks each call itself:
 
 - **A step that only reads** gets no tool that changes a file. Its shell runs on its own only read-only
-  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `git log`,
-  `git diff`, `git show` and the like, joined only by pipes, without redirections, substitutions or flags that
-  write files or start programs. Any other command, a command it can't read, and a path outside the project
+  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `sed -n 1,40p`, `git log`,
+  `git diff`, `git show` and the like, joined by pipes, `&&`, `||` or `;`, without substitutions, redirections
+  into files (`2>/dev/null` is fine) or flags that write files or start programs. Any other command, a command it can't read, and a path outside the project
   are asked first, the way a host is.
 - **A step that changes files** works in its own working copy, as everywhere. Nothing confines its shell to
   that copy, so the project's permission preset decides each command, as it does in a project with isolation

@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, getTask, listTasks, openConversation, taskBrief, updateConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -10,9 +8,10 @@ import { withTask } from '../src/flows/stepText.js';
 import { run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const project = createProject({ name: 'Shop', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-brief-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Shop', repo_path: scratch('brief'), base_branch: 'main', slots: 1 });
 function createTask(args: Record<string, unknown>) {
   const conversation = openConversation(project.id, signedBy());
   updateConversation(conversation.id, { mode: 'auto' });

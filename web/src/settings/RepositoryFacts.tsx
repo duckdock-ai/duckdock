@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { SettingRow } from '../platform/SettingRows';
 import { api, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 
@@ -20,11 +22,25 @@ function Fact({ name, children, action }: { name: string; children: ReactNode; a
   return <li><small>{name}</small><span>{children}</span>{action}</li>;
 }
 
-export function RepositoryFacts({ project, draft, branches, onTake }: { project: Project; draft: RepositoryDraft; branches: string[]; onTake: (patch: Partial<RepositoryDraft>) => void }) {
+interface FactsProps { project: Project; draft: RepositoryDraft; branches: string[]; onTake: (patch: Partial<RepositoryDraft>) => void }
+
+export function ProjectCommands({ project, draft, branches, onTake }: FactsProps) {
   const t = useT();
-  const words = t.repository;
   const [facts, setFacts] = useState<Facts | null>(null);
   useEffect(() => { api<Facts>(`/projects/${project.id}/repository`).then(setFacts).catch(() => setFacts(null)); }, [project.id, project.base_branch]);
+  const suggested = facts?.suggested;
+  return (
+    <>
+      <SettingRow mark="prepare_command" label={t.settings.projectPrepare} hint={t.settings.projectPrepareDescription}><TextInput label={t.settings.projectPrepare} isLabelHidden value={draft.prepare} onChange={(prepare) => onTake({ prepare })} placeholder={suggested?.prepare || undefined} /></SettingRow>
+      <SettingRow mark="check_command" label={t.settings.projectCheck} hint={t.settings.projectCheckDescription}><TextInput label={t.settings.projectCheck} isLabelHidden value={draft.check} onChange={(check) => onTake({ check })} placeholder={suggested?.check || undefined} /></SettingRow>
+      <div className="set-free"><RepositoryFacts project={project} facts={facts} draft={draft} branches={branches} onTake={onTake} /></div>
+    </>
+  );
+}
+
+function RepositoryFacts({ project, facts, draft, branches, onTake }: FactsProps & { facts: Facts | null }) {
+  const t = useT();
+  const words = t.repository;
   const suggested = facts?.suggested;
   const take = (patch: Partial<RepositoryDraft>) => <Button variant="secondary" size="sm" label={words.take} onClick={() => onTake(patch)} />;
   return (

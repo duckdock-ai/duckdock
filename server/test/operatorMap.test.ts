@@ -1,21 +1,22 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '../src/db.js';
 import { operatorTools } from '../src/chat/operator.js';
 import { buildMap } from '../src/map/mapBuild.js';
+import { commitAll, git } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
 const outside = { kind: 'external' as const, name: 'Outside client' };
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-operator-map-'));
+const repo = scratch('operator-map');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 for (const [path, text] of Object.entries({
   'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src'] }),
   'src/db/store.ts': "export function saveOrder(value: string): string {\n  return value.trim();\n}\n",
   'src/flows/run.ts': "import { saveOrder } from '../db/store.js';\n\nexport function runFlow(input: string): string {\n  return saveOrder(input);\n}\n",
 })) { mkdirSync(join(repo, path, '..'), { recursive: true }); writeFileSync(join(repo, path), text); }
-execSync('git init -q -b main && git add . && git -c user.email=t@t -c user.name=t commit -qm init', { cwd: repo });
+git(repo, 'init', '-q', '-b', 'main');
+commitAll(repo, 'init');
 const project = createProject({ name: 'Outside map', repo_path: repo, base_branch: 'main', slots: 1 });
 await buildMap(project, false);
 const tool = (name: string) => { const found = operatorTools.find((one) => one.name === name); if (!found) throw new Error(`no tool ${name}`); return found; };

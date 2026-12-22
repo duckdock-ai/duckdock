@@ -1,14 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { git, repository, startInstance, until, type Instance } from './instance.js';
+import { git, repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { timeHosting } from '../src/hosting/timing.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
-const ANEW_AFTER_MS = 10_500;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DAY_MS = 86_400_000;
 const SITE = 'https://github.com';
 const idShape = z.object({ id: z.string() });
@@ -64,9 +67,7 @@ const pulls = (url: URL, request: Request) => {
   const shown = hub.pulls.filter((p) => all || (p.state ?? 'open') === 'open').sort((a, b) => b.updated - a.updated);
   return Response.json(shown.map(restOf), { headers: { etag: hub.etag, 'x-ratelimit-remaining': '4999' } });
 };
-const host = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (request) => {
+const host = fakeServer(async (request) => {
     const url = new URL(request.url);
     if (!request.headers.get('authorization')?.includes('made-up')) return Response.json({ message: 'Bad credentials' }, { status: 401 });
     if (url.pathname === '/user') return Response.json({ login: 'duck' });
@@ -77,8 +78,8 @@ const host = Bun.serve({
     const one = /^\/repos\/duck\/pond\/pulls\/(\d+)$/.exec(url.pathname);
     const found = one ? hub.pulls.find((p) => p.number === Number(one[1])) : undefined;
     return found ? Response.json(restOf(found)) : Response.json({ message: 'Not Found' }, { status: 404 });
-  },
-});
+  }
+);
 
 const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 const opening = () => sse('message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
@@ -88,26 +89,24 @@ const said = (text: string) => streamOf([opening(), sse('content_block_start', {
 const calls = (name: string, input: object) => streamOf([opening(), sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: `call-${name}`, name, input: {} } }), sse('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }), sse('content_block_stop', { type: 'content_block_stop', index: 0 }), closing('tool_use')].join(''));
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const seenByAgents: string[] = [];
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (request) => {
+const model = fakeServer(async (request) => {
     if (new URL(request.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages } = askedShape.parse(await request.json());
     const first = JSON.stringify(messages[0]?.content ?? '');
     if (!answered(messages)) seenByAgents.push(first);
     if (first.includes('Finish #10')) return [calls('Write', { file_path: 'swim.txt', content: 'paddle\n' }), calls('report_result', { summary: 'The swim test passes.' })][answered(messages)] ?? said('Done.');
     return answered(messages) ? said('Done.') : calls('report_result', { summary: 'Looks right; approve.' });
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let origin: string;
 let fork: string;
 let projectId: string;
 
 const commit = (where: string, file: string, text: string) => { writeFileSync(join(where, file), text); git(where, 'add', '-A'); git(where, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', file); return git(where, 'rev-parse', 'HEAD'); };
-const bare = () => { const folder = mkdtempSync(join(tmpdir(), 'duckdock-host-')); git(folder, 'init', '-q', '--bare'); return folder; };
+const bare = () => { const folder = scratch('host'); git(folder, 'init', '-q', '--bare'); return folder; };
 const listed = (filter: string) => dock.call('pull.list', { project_id: projectId, filter }, listShape);
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const taskWhen = (id: string, held: (task: z.infer<typeof taskShape>) => boolean, what: string) => until(async () => { const task = await taskOf(id); return task && held(task) ? task : undefined; }, WAIT_MS, what);
@@ -132,7 +131,7 @@ beforeAll(async () => {
   git(repo, 'push', '-q', 'origin', 'patch:refs/pull/8/head');
   git(repo, 'checkout', '-q', 'main');
   for (const branch of ['feature', 'swim', 'patch']) git(repo, 'branch', '-qD', branch);
-  dock = await startInstance({ DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}` });
+  dock = await startApp({ env: { DUCKDOCK_GITHUB_API: `http://127.0.0.1:${host.port}` }, hosting: { pullAnewMs: 0 } });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
   await dock.call('service.connect', { service: 'github', name: 'GitHub', values: { token: 'made-up' }, for: 'shared' }, z.object({ ok: z.literal(true) }));
@@ -148,8 +147,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
-  await host.stop(true);
-  await model.stop(true);
+  await host.stop();
+  await model.stop();
   for (const folder of [repo, origin, fork]) rmSync(folder, { recursive: true, force: true });
 });
 
@@ -179,12 +178,20 @@ test('a conversation reads every kept pull request with its head and the reposit
 
 test('a list the host says is unchanged costs one request and changes nothing', async () => {
   const before = { lists: hub.lists, graphql: hub.graphql };
-  await Bun.sleep(ANEW_AFTER_MS);
   await dock.call('pull.sync', { project_id: projectId }, z.unknown());
   expect(hub.notModified).toBe(1);
   expect(hub.lists).toBe(before.lists + 1);
   expect(hub.graphql).toBe(before.graphql + 1);
   expect((await listed('open')).pulls.map((p) => p.number)).toEqual([7, 8, 10]);
+}, TEST_WITHIN_MS);
+
+test('a sync asked again before the anew window has passed costs no request', async () => {
+  const before = { lists: hub.lists, graphql: hub.graphql };
+  timeHosting({ pullAnewMs: DAY_MS });
+  try {
+    await dock.call('pull.sync', { project_id: projectId }, z.unknown());
+    expect({ lists: hub.lists, graphql: hub.graphql }).toEqual(before);
+  } finally { timeHosting({ pullAnewMs: 0 }); }
 }, TEST_WITHIN_MS);
 
 test('For me holds the review asked of me and my failed checks until I look', async () => {
@@ -239,7 +246,6 @@ test('a pull request opened from a task branch after the task joins that task, a
     { number: 12, title: 'Paint the dock', login: 'duck', head: { ref: branch, repo: 'duck/pond' }, created: Date.now() + 1000, updated: Date.now() + 1000, checks: [], comments: 0 },
   );
   hub.etag = 'W/"pulls-2"';
-  await Bun.sleep(ANEW_AFTER_MS);
   await dock.call('pull.sync', { project_id: projectId }, z.unknown());
   const shown = await taskOf(task.id);
   expect(shown?.pulls.map((p) => [p.number, p.origin])).toEqual([[12, 'branch']]);

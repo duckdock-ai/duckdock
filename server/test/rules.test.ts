@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const checkShape = z.object({ left: z.string(), operator: z.string(), right: z.string() });
 const ruleShape = z.object({ id: z.string(), name: z.string(), event: z.string(), command: z.string(), checks: z.array(checkShape), input: z.record(z.string(), z.string()), decides: z.boolean(), position: z.number(), from_set: z.string(), shipped: z.string(), turned_on_by: z.string() });
@@ -14,9 +16,9 @@ const taskShape = z.object({ id: z.string(), status: z.string(), gate: z.object(
 const eventShape = z.object({ kind: z.string(), actor: z.string(), text: z.string() });
 const decisionShape = z.array(z.object({ kind: z.string(), decider_kind: z.string(), decider: z.string(), rule_id: z.string().nullable() }));
 
-let dock: Instance;
+let dock: App;
 const repos: string[] = [];
-beforeAll(async () => { dock = await startInstance(); }, TEST_WITHIN_MS);
+beforeAll(async () => { dock = await startApp(); }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); for (const repo of repos) rmSync(repo, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', z.object({ tasks: z.array(taskShape) }))).tasks.find((one) => one.id === id);

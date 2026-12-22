@@ -10,6 +10,9 @@ import { tasksSignature } from './tasksSignature';
 import { NeedCard } from '../tasks/NeedCard';
 import { ReadyBatch, useReadyTogether } from './ReadyBatch';
 import { Hint, useHint } from '../platform/Hint';
+import { useDraft } from '../platform/drafts';
+import { queueWaitOf } from '../../../server/src/shapes/queueWait.shared';
+import { useWaitReason } from '../tasks/waitReason';
 import { useT, type Dict } from '../platform/i18n';
 import { Improvements, openProposals, useProposals } from './Improvements';
 import { Problems, useProblems } from './Problems';
@@ -132,6 +135,26 @@ function NeedCards({ needs, projectId, openTask, onOpen, notify }: { needs: Task
   );
 }
 
+const TASK_WAITS = ['needs', 'overlap'];
+const waitsForTasks = (task: Task) => TASK_WAITS.includes(queueWaitOf(task)?.kind ?? '');
+function AfterRow({ task, isOpen, onOpen }: { task: Task; isOpen: boolean; onOpen: (id: string) => void }) {
+  const why = useWaitReason(task);
+  return (
+    <li {...taskMark(task.id)}>
+      <button aria-current={isOpen ? 'true' : undefined} title={task.title} onClick={() => onOpen(task.id)}>
+        <Text maxLines={1}>{task.title}</Text>
+        {why && <Text type="supporting" color="secondary" maxLines={1}>{why}</Text>}
+      </button>
+    </li>
+  );
+}
+
+const useDraftWaits = (projectId: string): number => { const draft = useDraft(); return draft && !draft.done && draft.project_id === projectId ? 1 : 0; };
+function movingOf(own: Task[]): { going: Task[]; after: Task[] } {
+  const moving = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
+  return { going: moving.filter((task) => !waitsForTasks(task)), after: moving.filter(waitsForTasks) };
+}
+
 const hereHeading = (t: Dict, waits: number, elsewhere: number) => (waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear);
 
 interface NeedsProps { needs: Task[]; waits: number; hint: { shown: boolean; dismiss: () => void }; empty: string; state: State; me: string | null; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -178,10 +201,11 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const several = state.projects.length > 1;
   const across = useAcross('mine') && several;
   const shown = across ? state.tasks.filter((task) => !task.archived) : tasks;
-  const { own, needs, pages, pulls, questions, proposals, problems, waits } = useForMe(shown, me, projectId, notify, scope);
+  const { own, needs, pages, pulls, questions, proposals, problems, waits: tasksWait } = useForMe(shown, me, projectId, notify, scope);
+  const waits = tasksWait + useDraftWaits(projectId);
   const hint = useHint('waiting', needs.length > 0);
   const [acrossWaits, onCount] = useWaitCounts();
-  const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
+  const { going, after } = movingOf(own);
   const now = useNow(RECENT_TICK_MS);
   const elsewhere = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId).reduce((sum, one) => sum + one.waiting, 0);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
@@ -230,15 +254,22 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
         </section>
       )}
 
+      {after.length > 0 && (
+        <section className="mine-part" aria-label={t.mine.after}>
+          <header><Text weight="semibold">{t.mine.after}</Text><Text color="secondary" hasTabularNumbers>{after.length}</Text></header>
+          <ul className="mine-recent mine-after">{after.map((task) => <AfterRow key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} />)}</ul>
+        </section>
+      )}
+
       {recent.length > 0 && (
         <section className="mine-part" aria-label={t.mine.recent}>
           <header><Text weight="semibold">{t.mine.recent}</Text><Text color="secondary" hasTabularNumbers>{recent.length}</Text></header>
           <ul className="mine-recent">
             {recent.map((task) => (
               <li key={task.id} {...taskMark(task.id)}>
-                <button aria-current={openTask === task.id ? 'true' : undefined} onClick={() => onOpen(task.id)}>
+                <button aria-current={openTask === task.id ? 'true' : undefined} title={task.title} onClick={() => onOpen(task.id)}>
                   <span aria-hidden="true">✓</span>
-                  <Text maxLines={1}>{task.title}</Text>
+                  <Text maxLines={2}>{task.title}</Text>
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
                   {across && <ProjectBadge id={task.project_id} home="" />}
                 </button>

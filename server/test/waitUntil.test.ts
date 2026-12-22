@@ -1,6 +1,5 @@
+import './kit/core.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { stepRun } from '../src/flows/stepRegistry.js';
@@ -8,8 +7,9 @@ import { ends, waits, RESULT } from '../src/shapes/stepResult.shared.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { createProject, createTask, getProject } from '../src/db.js';
 import type { Stage } from '../src/shapes/pipeline.shared.js';
+import { scratch } from './kit/temp.js';
 
-const made = createProject({ name: 'Wait', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-wait-')), base_branch: 'main', slots: 1 });
+const made = createProject({ name: 'Wait', repo_path: scratch('wait'), base_branch: 'main', slots: 1 });
 const project = getProject(made.id);
 const waitStep = (until: string): Stage => ({ id: 'w', name: 'Wait for launch', agent_id: '', kind: STEP.wait, settings: { until } });
 const runWait = (until: string, title = 'Launch') => {

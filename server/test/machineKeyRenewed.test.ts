@@ -2,9 +2,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { startInstance, type Instance } from './instance.js';
+import { startInstance, type Instance } from './kit/instance.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const UNAUTHORIZED = 401;
 const RENEWING_MIGRATION = '20261215120100_renew_local_key';
 const KEY_BEFORE_THE_UPGRADE = 'the-key-that-was-also-the-browser-cookie';

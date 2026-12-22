@@ -12,7 +12,7 @@ import { handleAgentEvent, noAgentEvents, type AgentEventHandlers, type RunSpec 
 import { existsSync } from 'node:fs';
 import { getConnection, getProject, markRunReviewable, reviewableRun, getTask, listAgents } from '../db.js';
 import { connectionEnv, modelFor } from '../agents/connections.js';
-import { weighedOf } from '../agents/prices.js';
+import { servedHere, weighedOf } from '../agents/prices.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { Again, AgentRun, Started, agentSessions } from './agentRun.js';
@@ -74,6 +74,7 @@ export async function forkedReview(taskId: string, prompt: string, allowed: (too
       handleAgentEvent(onReviewEvent, ev, { told });
     }
   } finally { own.close(); }
-  told.weighted = weighedOf(told.model, told);
+  const connection = getConnection(kept.connectionId);
+  told.weighted = weighedOf(told.model, told, !!connection && servedHere(connection));
   return told;
 }

@@ -13,6 +13,7 @@ import { isPrivateName, privateAddressesOf } from '../platform/net.js';
 import { isIPv6 } from 'node:net';
 import { m } from '../platform/i18n.js';
 import { touchesGitFolder } from '../platform/pathGuard.js';
+import { createHash } from 'node:crypto';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { grantedSockets } from '../settings/config.js';
@@ -198,6 +199,22 @@ export function runTemp(folder: string): Record<string, string> {
   return { DUCKDOCK_HOME: at, ...Object.fromEntries(TEMP_NAMES.map((name) => [name, at])) };
 }
 
+const TOOL_CACHES_FOLDER = 'tool-caches';
+const REPO_KEY_HEX = 12;
+const TOOL_CACHES: Record<string, string> = {
+  BUN_INSTALL_CACHE_DIR: 'bun', npm_config_cache: 'npm', YARN_CACHE_FOLDER: 'yarn', npm_config_store_dir: 'pnpm',
+  PIP_CACHE_DIR: 'pip', UV_CACHE_DIR: 'uv', POETRY_CACHE_DIR: 'poetry', GOCACHE: 'go-build', GOMODCACHE: 'go-mod', DENO_DIR: 'deno',
+};
+function toolCachesOf(home: string, repo: string): string {
+  const folder = join(home, TOOL_CACHES_FOLDER, `${basename(repo)}-${createHash('sha256').update(resolve(repo)).digest('hex').slice(0, REPO_KEY_HEX)}`);
+  mkdirSync(folder, { recursive: true, mode: PRIVATE_FOLDER });
+  return real(folder);
+}
+export function toolCacheEnv(home: string, repo: string): Record<string, string> {
+  const at = toolCachesOf(home, repo);
+  return Object.fromEntries(Object.entries(TOOL_CACHES).map(([name, place]) => [name, join(at, place)]));
+}
+
 export class PlaceRefused extends Error {}
 export function sandboxRefusal(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>): string | null {
   const at = realOf(folder);
@@ -209,17 +226,33 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
   if (refusal) throw new PlaceRefused(refusal);
 }
 
+export const LOOKED_UP_ABOVE = [
+  'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'bun.lock', 'bun.lockb', 'yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  'lerna.json', 'nx.json', 'turbo.json', 'tsconfig.json', 'jsconfig.json', 'deno.json', 'deno.jsonc', 'biome.json', '.editorconfig',
+  '.nvmrc', '.node-version', '.tool-versions', 'pyproject.toml', 'setup.cfg', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.work', 'Gemfile', 'composer.json',
+];
+const isPlainFile = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
+export function lookedUpAbove(kept: string[], roots: string[]): string[] {
+  const shut = roots.map(real);
+  const inShut = (path: string) => shut.some((root) => inside(path, root));
+  const above = new Set(bothForms(kept).filter(inShut).flatMap((path) => withParents(dirname(path)).filter(inShut)));
+  const open = bothForms(kept);
+  return [...above].flatMap((folder) => LOOKED_UP_ABOVE.map((name) => join(folder, name))).filter((path) => !open.some((one) => inside(path, one)) && isPlainFile(path));
+}
+
 export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean; nodePrefixes?: string[] }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
-  const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const caches = place.readOnly ? [] : [toolCachesOf(place.home, place.repo)];
+  const places = [place.worktree, store, place.scratch, ...caches, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const kept = [...places, ...lookedUpAbove(places, [place.home, place.user, tmpdir()])];
   const credentials = nodeCredentials(place.user, place.nodePrefixes);
   const inUser = credentials.filter((path) => inside(path, place.user)).map((path) => relative(place.user, path));
   const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, [...PRIVATE_PLACES, ...inUser]), tmpdir(), kept, []);
   for (const path of credentials.filter((one) => !inside(one, place.user))) walk.hidden.add(path);
   const git = gitPlacesOf(place.worktree, store, place.branch, place.ownCheckout === true);
   return {
-    write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],
+    write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...caches, ...git.write],
     denyWrite: [...git.denyWrite, ...(place.readOnly ? [place.worktree] : [])],
     denyRead: [...walk.hidden],
     read: [place.worktree, store],

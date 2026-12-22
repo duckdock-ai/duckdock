@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { argsFor, codex } from '../src/agents/adapters/codex.js';
@@ -9,13 +8,14 @@ import { contractRefusal } from '../src/agents/adapters/contract.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import type { AgentEvent, GuardVerdict, RunSpec } from '../src/agents/adapters/types.js';
 import { isolationOf } from '../src/flows/policy.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const EXECUTABLE = 0o755;
-const bin = mkdtempSync(join(tmpdir(), 'duckdock-fake-codex-'));
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-codex-copy-'));
-const home = mkdtempSync(join(tmpdir(), 'duckdock-codex-home-'));
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-codex-scratch-'));
-copyFileSync(join(import.meta.dir, 'fixtures', 'fake-codex'), join(bin, 'codex'));
+const bin = scratchFolder('fake-codex');
+const copy = scratchFolder('codex-copy');
+const home = scratchFolder('codex-home');
+const scratch = scratchFolder('codex-scratch');
+copyFileSync(join(import.meta.dir, 'kit', 'fixtures', 'fake-codex'), join(bin, 'codex'));
 chmodSync(join(bin, 'codex'), EXECUTABLE);
 afterAll(() => { for (const folder of [bin, copy, home, scratch]) rmSync(folder, { recursive: true, force: true }); });
 

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPipeline, createProject, createTask, END, getTask, noteReport, setSetting, setTask, START, type Stage } from '../src/db.js';
 import { noteHold } from '../src/flows/holdRepeats.js';
@@ -10,9 +9,10 @@ import { waitingOf } from '../src/people/waiting.js';
 import { run } from '../src/platform/command.js';
 import { when } from '../src/platform/lifecycle.js';
 import { STEP } from '../src/shapes/steps.shared.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-repeats-'));
+const folder = scratch('repeats');
 const project = createProject({ name: 'Repeats', repo_path: folder, base_branch: 'main', slots: 1 });
 const work: Stage = { id: 'work', name: 'Work', agent_id: '', kind: STEP.work };
 const check: Stage = { id: 'check', name: 'Check', agent_id: '', kind: STEP.work };

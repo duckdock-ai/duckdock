@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 
 
 const projectShape = z.object({ id: z.string() });
@@ -10,13 +12,13 @@ const stateShape = z.object({ tasks: z.array(z.object({ id: z.string(), title: z
 const pipelineShape = z.object({ id: z.string() });
 const refusal = z.object({ error: z.string() });
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let pipelineId: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'A repository for tests\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Schedules' }, projectShape)).id;
   pipelineId = (await dock.call('pipeline.save', { project_id: projectId, name: 'Only a person', purpose: 'Nothing runs.', steps: [{ name: 'Accept', type: 'human' }] }, pipelineShape)).id;

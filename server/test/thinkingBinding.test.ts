@@ -1,6 +1,5 @@
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -14,9 +13,10 @@ import { memoryStore, type SessionStore } from '../src/agents/adapters/duckdock/
 import type { ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { setSetting } from '../src/db.js';
-import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './fakeTurns.js';
+import { scriptedModel, type FakeTurn, type Received, type ScriptedModel } from './kit/model.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const CLAUDE = 'claude-opus-5-5';

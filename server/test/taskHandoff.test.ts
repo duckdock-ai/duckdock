@@ -4,10 +4,13 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 180_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable(), called_by: z.string().nullable(), waiting: z.object({ kind: z.string() }).nullable() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
@@ -58,9 +61,7 @@ const SCRIPTS: Record<string, (messages: Message[]) => Response> = {
   [PHASE_TWO]: (messages) => (results(messages).length ? said('Done.') : report('Built on it.')),
 };
 const seen: { title: string; text: string }[] = [];
-const model = Bun.serve({
-  hostname: '127.0.0.1', port: 0,
-  fetch: async (req) => {
+const model = fakeServer(async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages } = askedShape.parse(await req.json());
     const first = JSON.stringify(messages[0]?.content ?? '');
@@ -68,17 +69,17 @@ const model = Bun.serve({
     const script = title ? SCRIPTS[title] : undefined;
     if (title) seen.push({ title, text: JSON.stringify(messages) });
     return script ? script(messages) : said('Done.');
-  },
-});
+  }
+);
 
-let dock: Instance;
+let dock: App;
 let repo: string;
 let projectId: string;
 let coder: string;
 let researcher: string;
 
 beforeAll(async () => {
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'greet.ts': 'export const one = 1;\n\nexport const greeting = "hello";\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Handoff' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off', agents_start: 'on' }, z.unknown());
@@ -89,7 +90,7 @@ beforeAll(async () => {
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
   researcher = (await dock.call('agent.create', { name: 'Fake researcher', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
+afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 const tasks = async () => (await dock.get('/api/state', stateShape)).tasks;
 const taskOf = async (id: string) => (await tasks()).find((t) => t.id === id);

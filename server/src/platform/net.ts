@@ -39,22 +39,41 @@ const inV4Range = (address: string, range: string): boolean => {
   const size = 2 ** (V4_BITS - Number(prefix));
   return Math.floor(v4Number(address) / size) === Math.floor(v4Number(base) / size);
 };
-const MAPPED_V4 = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/;
 const HEX = 16;
+const V6_GROUPS = 8;
 const LOCAL_SUFFIX = '.local';
-function mappedV4(written: string): string | null {
-  const parts = MAPPED_V4.exec(written);
-  if (!parts?.[1] || !parts[2]) return null;
-  const [high, low] = [Number.parseInt(parts[1], HEX), Number.parseInt(parts[2], HEX)];
-  return [Math.floor(high / BYTE), high % BYTE, Math.floor(low / BYTE), low % BYTE].join('.');
+const MAPPED_MARK = 0xffff;
+const NAT64_FIRST = 0x64;
+const NAT64_SECOND = 0xff9b;
+const V4_HIGH_GROUP = 6;
+const MARK_GROUP = 5;
+const NAT64_ZEROS_FROM = 2;
+const SIX_TO_FOUR = 0x2002;
+const SITE_LOCAL = 0xfec0;
+const SITE_LOCAL_MASK = 0xffc0;
+function groupsOf(written: string): number[] {
+  const [head = '', tail] = written.slice(1, -1).split('::');
+  const hex = (part: string) => (part ? part.split(':').map((group) => Number.parseInt(group, HEX)) : []);
+  const [front, back] = [hex(head), hex(tail ?? '')];
+  return tail === undefined ? front : [...front, ...Array<number>(V6_GROUPS - front.length - back.length).fill(0), ...back];
+}
+const v4Of = (high: number, low: number): string => [Math.floor(high / BYTE), high % BYTE, Math.floor(low / BYTE), low % BYTE].join('.');
+const zeros = (groups: number[]) => groups.every((group) => group === 0);
+function embeddedV4(groups: number[]): string | null {
+  const [first = 0, second = 0, third = 0, , , mark = 0, high = 0, low = 0] = groups;
+  if (zeros(groups.slice(0, MARK_GROUP)) && (mark === MAPPED_MARK || mark === 0)) return v4Of(high, low);
+  if (first === NAT64_FIRST && second === NAT64_SECOND && zeros(groups.slice(NAT64_ZEROS_FROM, V4_HIGH_GROUP))) return v4Of(high, low);
+  return first === SIX_TO_FOUR ? v4Of(second, third) : null;
 }
 export function isPrivateAddress(address: string): boolean {
   if (isLoopbackAddress(address)) return true;
   if (isIPv4(address)) return NON_PUBLIC_V4.some((range) => inV4Range(address, range));
   if (!isIPv6(address)) return false;
   const written = new URL(`http://[${address}]/`).hostname;
-  const inner = mappedV4(written);
-  return inner ? isPrivateAddress(inner) : PRIVATE_V6.some((range) => range.test(written));
+  const groups = groupsOf(written);
+  const inner = embeddedV4(groups);
+  if (inner) return isPrivateAddress(inner);
+  return ((groups[0] ?? 0) & SITE_LOCAL_MASK) === SITE_LOCAL || PRIVATE_V6.some((range) => range.test(written));
 }
 export const isPrivateName = (name: string): boolean => {
   const bare = name.replace(/^\[|\]$/g, '').toLowerCase();

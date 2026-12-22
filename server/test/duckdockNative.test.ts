@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { tmpdir } from 'node:os';
 import { runToolParts } from '../src/flows/bridge.js';
 import { addToolGuard, toolAllowed } from '../src/flows/extensionPoints.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -9,6 +8,7 @@ import { nativeTool } from '../src/agents/adapters/duckdock/runtime.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, Message, ModelPort, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
+import { scratch } from './kit/temp.js';
 
 const AGENT = 'native-tools-agent';
 const USAGE = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
@@ -46,7 +46,7 @@ test('the DuckDock tools of a run reach the loop directly, without the bridge, a
     guarded.push(tool);
     return toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input, agent: AGENT, who: 'task', project_id: 'p', task_id: null });
   };
-  for await (const ev of runLoop({ port, model: 'm', system: 's', tools: (parts.native ?? []).map(nativeTool), prompt: [{ type: 'text', text: 'go' }], maxTurns: 5, signal: new AbortController().signal, guard, store: memoryStore(), scratch: tmpdir(), sessionId: null, fork: false, taskId: null })) expect(ev.type).not.toBe('limited');
+  for await (const ev of runLoop({ port, model: 'm', system: 's', tools: (parts.native ?? []).map(nativeTool), prompt: [{ type: 'text', text: 'go' }], maxTurns: 5, signal: new AbortController().signal, guard, store: memoryStore(), scratch: scratch('loop'), sessionId: null, fork: false, taskId: null })) expect(ev.type).not.toBe('limited');
   expect(guarded).toEqual([`${DUCKDOCK_TOOL}report_result`, `${DUCKDOCK_TOOL}memory_search`]);
   expect(ctx.outcome.result?.summary).toBe('done it');
   expect(results(seen[1]?.messages.at(-1)).map((r) => [r.isError, r.text])).toEqual([[false, 'Recorded. Finish your answer.'], [true, 'memory is closed for this step']]);

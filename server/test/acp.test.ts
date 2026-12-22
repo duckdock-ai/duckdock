@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { z } from 'zod';
-import { scriptedModel, type ScriptedModel } from './fakeTurns.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { scriptedModel, type ScriptedModel } from './kit/model.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
+import { eachLine, startProcess, stopProcess } from './kit/process.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const CLI = join(import.meta.dir, '..', '..', 'cli', 'src', 'index.ts');
 const SAID = 'Hello from the scripted agent.';
 const MADE = 'made.txt';
@@ -18,7 +19,7 @@ const agentsShape = z.object({ agents: z.array(z.object({ id: z.string(), name: 
 const updateShape = z.object({ params: z.object({ sessionId: z.string(), update: z.object({ sessionUpdate: z.string(), toolCallId: z.string().optional(), status: z.string().optional(), kind: z.string().optional(), content: z.unknown().optional() }).passthrough() }) });
 const permissionShape = z.object({ id: z.union([z.string(), z.number()]), params: z.object({ sessionId: z.string(), toolCall: z.object({ toolCallId: z.string(), title: z.string() }), options: z.array(z.object({ optionId: z.string(), name: z.string(), kind: z.string() })) }) });
 
-let dock: Instance;
+let dock: App;
 let model: ScriptedModel;
 const repos: string[] = [];
 
@@ -30,7 +31,7 @@ beforeAll(async () => {
     { text: 'Made it.' },
     { hold: true },
   ]);
-  dock = await startInstance();
+  dock = await startApp();
   const connection = await dock.call('connection.create', { name: 'Scripted', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm' }, idShape);
   await dock.call('connection.check', { id: connection.id }, z.unknown());
   const coder = (await dock.get('/api/state', agentsShape)).agents.find((one) => one.name === 'Coder');
@@ -38,11 +39,12 @@ beforeAll(async () => {
 }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); model.stop(); for (const repo of repos) rmSync(repo, { recursive: true, force: true }); });
 
-interface Editor { received: Record<string, unknown>[]; send: (message: object) => void; answerTo: (id: number) => Promise<Record<string, unknown>>; child: ChildProcessWithoutNullStreams }
+interface Editor { received: Record<string, unknown>[]; send: (message: object) => void; answerTo: (id: number) => Promise<Record<string, unknown>>; child: ReturnType<typeof startEditor> }
+const startEditor = () => startProcess([process.execPath, CLI, 'acp'], { env: { ...process.env, DUCKDOCK_HOME: dock.home, DUCKDOCK_PORT: new URL(dock.url).port }, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' });
 function editor(): Editor {
-  const child = spawn(process.execPath, [CLI, 'acp'], { env: { ...process.env, DUCKDOCK_HOME: dock.home, DUCKDOCK_PORT: new URL(dock.url).port }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = startEditor();
   const received: Record<string, unknown>[] = [];
-  createInterface({ input: child.stdout }).on('line', (line) => { received.push(z.record(z.string(), z.unknown()).parse(JSON.parse(line))); });
+  void eachLine(child.stdout, (line) => { received.push(z.record(z.string(), z.unknown()).parse(JSON.parse(line))); });
   const send = (message: object) => { child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`); };
   const answerTo = (id: number) => until(async () => received.find((one) => one.id === id && !('method' in one)), WAIT_MS, `the answer to ${id}`);
   return { received, send, answerTo, child };
@@ -70,7 +72,7 @@ describe('the Agent Client Protocol over stdio', () => {
       expect(JSON.stringify(updates.filter((u) => u.update.sessionUpdate === 'agent_message_chunk'))).toContain(SAID);
       one.send({ id: 4, method: 'session/load', params: { sessionId, cwd: '/', mcpServers: [] } });
       expect(await one.answerTo(4)).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
-    } finally { one.child.kill(); }
+    } finally { await stopProcess(one.child); }
   }, TEST_WITHIN_MS);
 
   test('a command the agent wants is asked of the editor, runs once allowed, and shows as a tool call that completes', async () => {
@@ -91,7 +93,7 @@ describe('the Agent Client Protocol over stdio', () => {
       const calls = updatesBefore(one, 5).filter((u) => u.update.sessionUpdate === 'tool_call' || u.update.sessionUpdate === 'tool_call_update');
       expect(calls.some((u) => u.update.kind === 'execute')).toBe(true);
       expect(calls.some((u) => u.update.status === 'completed')).toBe(true);
-    } finally { one.child.kill(); }
+    } finally { await stopProcess(one.child); }
   }, TEST_WITHIN_MS);
 
   test('a cancelled turn ends with the cancelled stop reason', async () => {
@@ -103,6 +105,6 @@ describe('the Agent Client Protocol over stdio', () => {
       await model.arrived(before + 1);
       one.send({ method: 'session/cancel', params: { sessionId } });
       expect(await one.answerTo(6)).toMatchObject({ result: { stopReason: 'cancelled' } });
-    } finally { one.child.kill(); }
+    } finally { await stopProcess(one.child); }
   }, TEST_WITHIN_MS);
 });

@@ -2,16 +2,16 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { startInstance, type Instance } from './instance.js';
+import { startApp, type App } from './kit/app.js';
 
 const TEST_WITHIN_MS = 30_000;
 const UNAUTHORIZED = 401;
 const MCP_ACCEPT = 'application/json, text/event-stream';
-let instance: Instance;
+let instance: App;
 let localKey = '';
 
 beforeAll(async () => {
-  instance = await startInstance();
+  instance = await startApp();
   localKey = readFileSync(join(instance.home, 'local.key'), 'utf8').trim();
 }, TEST_WITHIN_MS);
 afterAll(async () => { await instance.stop(); });

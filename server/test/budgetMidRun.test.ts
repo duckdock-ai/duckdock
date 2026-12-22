@@ -3,12 +3,14 @@ import { Database } from 'bun:sqlite';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { scriptedModel, type FakeTurn, type ScriptedModel } from './fakeTurns.js';
-import { repository, startInstance, until, type Instance } from './instance.js';
+import { scriptedModel, type FakeTurn, type ScriptedModel } from './kit/model.js';
+import { repository } from './kit/git.js';
+import { startApp, type App } from './kit/app.js';
+import { until } from './kit/wait.js';
 import { dollarsOf, REFERENCE_MODEL, weighedOf } from '../src/agents/prices.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const TURN_INPUT = 100_000;
 const TURN_OUTPUT = 10;
 const TURNS_PAID_FOR = 1.5;
@@ -23,7 +25,7 @@ const runRow = z.object({ status: z.string(), failure: z.string().nullable() });
 const turnCost = dollarsOf(weighedOf(REFERENCE_MODEL, { tokens_in: TURN_INPUT, tokens_out: TURN_OUTPUT }));
 const calling = (n: number): FakeTurn => ({ calls: [{ id: `c${n}`, name: 'Bash', args: JSON.stringify({ command: `echo step-${n}` }) }], input: TURN_INPUT, output: TURN_OUTPUT });
 
-let dock: Instance;
+let dock: App;
 let model: ScriptedModel;
 let repo = '';
 let projectId = '';
@@ -31,7 +33,7 @@ let agentId = '';
 
 beforeAll(async () => {
   model = scriptedModel([{ text: 'OK' }, calling(1), calling(2), calling(3), calling(4), { text: 'Done.' }]);
-  dock = await startInstance();
+  dock = await startApp();
   repo = repository({ 'README.md': 'budget\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Budget mid run' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());

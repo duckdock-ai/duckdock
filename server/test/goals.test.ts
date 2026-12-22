@@ -1,11 +1,9 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import '../src/flows/dispatcher.js';
 import { createConnection, createProject, createTask, deleteConnection, endRunRow, forgetSettingsStartingWith, getGoal, listChat, newId, RUN_KIND, setConnection, setSetting, setTask, startRunRow } from '../src/db.js';
-import { scriptedModel } from './fakeTurns.js';
+import { scriptedModel } from './kit/model.js';
 import { payloadOf } from '../src/chat/chatInputs.js';
 import { orm } from '../src/db/connection.js';
 import { chatInputs } from '../src/db/schema/index.js';
@@ -13,12 +11,14 @@ import { goalSet, goalStop, watchGoals } from '../src/chat/goals.js';
 import { weightedOfDollars } from '../src/agents/prices.js';
 import { run } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { until } from './instance.js';
+import { until } from './kit/wait.js';
+import { nextTurn } from './kit/wait.js';
+import { scratch } from './kit/temp.js';
 
 const WAKE_WITHIN_MS = 10_000;
 
 watchGoals();
-const lead = scriptedModel([{ text: 'On it.' }]);
+const lead = scriptedModel([{ text: 'On it.', repeat: true }]);
 const connection = createConnection({ name: 'Scripted', runtime: 'duckdock', auth: 'endpoint', base_url: lead.url, models: 'm' });
 setConnection(connection.id, { ok: 1, checked: Date.now() });
 setSetting('chat_runtime', 'duckdock');
@@ -26,8 +26,8 @@ setSetting('chat_connection', connection.id);
 setSetting('chat_model', 'm');
 afterAll(() => { lead.stop(); deleteConnection(connection.id); for (const key of ['chat_runtime', 'chat_connection', 'chat_model']) forgetSettingsStartingWith(key); });
 const operator = { kind: 'operator' } as const;
-const settled = () => new Promise((done) => { setTimeout(done, 0); });
-const projectOf = (name: string) => createProject({ name, repo_path: mkdtempSync(join(tmpdir(), 'duckdock-goal-')), base_branch: 'main', slots: 1 });
+const settled = nextTurn;
+const projectOf = (name: string) => createProject({ name, repo_path: scratch('goal'), base_branch: 'main', slots: 1 });
 const finish = (taskId: string) => setTask(taskId, { status: 'done' });
 const reports = (conversationId: string) => listChat(conversationId).filter((line) => line.role === 'agent' && line.text.includes('Goal report'));
 

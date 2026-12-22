@@ -1,13 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AGENT_RULES, CLAUDE_RULES, READS_ITSELF, nearRules, nearRulesOnce, rulesChain, touchedPaths } from '../src/agents/adapters/projectRules.js';
+import { scratch } from './kit/temp.js';
 
 const made: string[] = [];
 afterAll(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }); });
 const repoWith = (files: Record<string, string>) => {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-rules-'));
+  const folder = scratch('rules');
   made.push(folder);
   mkdirSync(join(folder, '.git'));
   for (const [name, text] of Object.entries(files)) {

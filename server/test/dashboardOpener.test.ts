@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
 
 const OWNER_ONLY = 0o600;
 const PERMISSION_BITS = 0o777;
 
 test('the browser is opened through a private redirect page, so the one-time code is never on a command line', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-opener-'));
+  const home = scratch('opener');
   const { openerPage } = await import('../src/platform/opener.js');
   const url = 'http://127.0.0.1:4931/open/secret-code';
   const page = openerPage(url, home);

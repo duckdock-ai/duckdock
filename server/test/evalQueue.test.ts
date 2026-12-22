@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkGrader, FULL } from '../../evals/src/lib/graderCheck.js';
 import { queueFacts } from '../../evals/src/lib/queue.js';
 import { tasksSeen, withTaskIds } from '../../evals/src/lib/scriptedModel.js';
 import { PIECES, twentyTasks } from '../../evals/src/queue/index.js';
+import { scratch } from './kit/temp.js';
 
-const root = mkdtempSync(join(tmpdir(), 'eval-queue-'));
+const root = scratch('eval-queue');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const task = (id: string, status: string, needs: string[] = []) => ({ id, title: id, status, kind: 'task', needs: JSON.stringify(needs) });

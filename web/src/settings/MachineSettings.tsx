@@ -11,9 +11,11 @@ const MB_PER_GB = 1024;
 const BYTES_PER_GB = 1_073_741_824;
 const MAX_SLOTS = 64;
 const MAX_OWN_STEPS = 128;
+const MAX_CHECKS = 64;
 const FLOOR_STEP_GB = 0.5;
 const SLOTS = 'machine_slots';
 const OWN_STEPS = 'machine_own_steps';
+const CHECKS = 'machine_checks';
 const FLOOR = 'memory_floor_mb';
 const HOLD_REPEATS = 'hold_repeat_limit';
 const MAX_HOLD_REPEATS = 20;
@@ -50,6 +52,9 @@ export function MachineSettings({ notify }: { notify: (m: string) => void }) {
       </SettingRow>
       <SettingRow mark={OWN_STEPS} label={words.ownSteps} hint={chosen(OWN_STEPS) === null ? words.ownStepsDefault : undefined}>
         <NumberInput label={words.ownSteps} isLabelHidden value={chosen(OWN_STEPS)} onChange={(v) => save(OWN_STEPS, v)} min={1} max={MAX_OWN_STEPS} isIntegerOnly hasClear />
+      </SettingRow>
+      <SettingRow mark={CHECKS} label={words.checks} hint={words.checksHint}>
+        <NumberInput label={words.checks} isLabelHidden value={chosen(CHECKS)} onChange={(v) => save(CHECKS, v)} min={1} max={MAX_CHECKS} isIntegerOnly hasNumberSteppers />
       </SettingRow>
       <SettingRow mark={FLOOR} label={words.floor} hint={floorMb === null && status ? words.floorDefault(gb(status.memory_floor)) : undefined}>
         <NumberInput label={words.floor} isLabelHidden value={floorMb === null ? null : floorMb / MB_PER_GB} onChange={(v) => save(FLOOR, v === null ? null : v * MB_PER_GB)} min={0} step={FLOOR_STEP_GB} formatValue={tenths} units={words.gb} hasClear />
