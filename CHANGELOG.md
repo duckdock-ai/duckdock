@@ -7,6 +7,11 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Finished work is no longer marked "Ended without a report" too early.** A worker that changed files and ended
+  with a message instead of `report_result` was taken at its word at once, so the request to report never came and
+  the task said it ended without a report. It now gets that one request first; only if it still does not report is its
+  message the account. A run that stops to wait for the person's answer no longer writes its message as a report, and
+  a summary taken from a message is cut at a whole word, not in the middle of one.
 - **A statechart can be read.** It opens fitted to its frame instead of wider than the panel; a state no view rule
   names shows a short summary of its variables ("tasks: 2 items, filter: done") instead of the whole record, so
   states that differ only inside a record are drawn once; and a step sentence used on many arrows is written once
