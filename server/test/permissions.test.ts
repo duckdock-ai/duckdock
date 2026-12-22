@@ -3,7 +3,9 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
-import { guardOf } from '../src/flows/agentLimits.js';
+import { ASK_HOLD_MS, guardOf, reachBrief } from '../src/flows/agentLimits.js';
+import { GUARD_HOOK_S } from '../src/agents/adapters/codex.js';
+import { GUARD_WAIT_S } from '../src/agents/adapters/claude.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
@@ -12,9 +14,10 @@ import { askAnswer, permissionList, permissionRuleRevoke, permissionRuleSet, per
 import { decide, type Scoped } from '../src/flows/permissions.js';
 import { applyTemplate } from '../src/flows/permissionTemplates.js';
 import { leadAllowed, leadConsent } from '../src/chat/leadConsent.js';
-import { createProject, createTask, getAsk, getProject, livePermissionRules, openAsksOfConversation, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
+import { createProject, createTask, getAsk, getProject, getTask, livePermissionRules, openAsksOfConversation, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { scratch } from './kit/temp.js';
+import { SETTLE_WITHIN_MS, until } from './kit/wait.js';
 
 const copy = scratch('permissions');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -64,6 +67,76 @@ test('an ask project asks before anything but reading, and asks about hosts that
   const trusted = projectWith('full');
   expect(decide({ kind: 'host', subject: 'example.com', where, scoped: scoped(trusted.id) })).toMatchObject({ effect: 'allow' });
   expect(decide({ kind: 'command', subject: 'kubectl delete pod x', where, scoped: scoped(trusted.id) })).toMatchObject({ effect: 'ask' });
+});
+
+test('an ask project lets a compound read through when every part only reads, quiet redirects included', () => {
+  const project = projectWith('ask');
+  const reads = 'ls -la src && cat src/tasks.ts && cat package.json && ls vite.config.* vitest.config.* 2>/dev/null; cat vite.config.* 2>/dev/null; sed -n 1,40p src/tasks.test.ts';
+  expect(decide({ kind: 'command', subject: reads, where, scoped: scoped(project.id) })).toMatchObject({ effect: 'allow' });
+  expect(decide({ kind: 'command', subject: `${reads}; touch x`, where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
+  expect(decide({ kind: 'command', subject: 'sed -n 1w out f', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
+});
+
+test('allowing a flag-only command always here settles the very command that was asked', async () => {
+  const project = projectWith('ask');
+  const first = createTask({ project_id: project.id, title: 'Versions' });
+  await bash(runOf(first), 'npm -v');
+  const [ask] = openAsksOfTask(first.id);
+  expect(JSON.parse(ask?.patterns ?? '[]')).toEqual(['npm -v *']);
+  run(askAnswer, { id: ask?.id ?? '', choice: 'project' }, operator);
+  expect(decide({ kind: 'command', subject: 'npm -v', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'allow' });
+  expect(decide({ kind: 'command', subject: 'npm install', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
+});
+
+test('a run that may change files is told to run a dev server through start_process on its PORT, a reading run is not', () => {
+  const project = projectWith('auto');
+  const working = runOf(createTask({ project_id: project.id, title: 'Serve' }));
+  const brief = reachBrief(working, 0, false);
+  expect(brief).toContain('start_process');
+  expect(brief).toContain('$PORT');
+  expect(brief).not.toContain('allowLocalBinding');
+  const reading = { ...working, type: { readOnly: true } as never };
+  expect(reachBrief(reading, 0, false)).not.toContain('start_process');
+});
+
+const HOLD_MS = 60_000;
+const SHORT_HOLD_MS = 50;
+const asking = (taskId: string): Promise<string> => until(() => openAsksOfTask(taskId)[0]?.id, SETTLE_WITHIN_MS, 'the question to open');
+
+test('a run waits for an answer no longer than every runtime lets its guard wait', () => {
+  const SECOND = 1000;
+  expect(ASK_HOLD_MS).toBeLessThan(GUARD_HOOK_S * SECOND);
+  expect(ASK_HOLD_MS).toBeLessThan(GUARD_WAIT_S * SECOND);
+});
+
+test('an answer given while the run still waits lets the command run in the same turn, without parking the task', async () => {
+  const project = projectWith('ask');
+  const task = createTask({ project_id: project.id, title: 'Versions' });
+  const agentRun = runOf(task);
+  const held = guardOf(agentRun, undefined, 0, HOLD_MS)('Bash', { command: 'npm -v' }, true);
+  run(askAnswer, { id: await asking(task.id), choice: 'once' }, operator);
+  expect(await held).toEqual({ allow: true });
+  expect(agentRun.outcome.asks).toEqual([]);
+  expect(getTask(task.id)?.pending_input ?? '').toBe('');
+  expect(await guardOf(agentRun, undefined, 0, HOLD_MS)('Bash', { command: 'pwd' }, true)).toMatchObject({ allow: true });
+});
+
+test('a refusal given while the run waits comes back to the agent with the person\'s note', async () => {
+  const project = projectWith('ask');
+  const task = createTask({ project_id: project.id, title: 'Clean' });
+  const held = guardOf(runOf(task), undefined, 0, HOLD_MS)('Bash', { command: 'touch notes.md' }, true);
+  run(askAnswer, { id: await asking(task.id), choice: 'refuse', note: 'keep notes in docs' }, operator);
+  expect(await held).toMatchObject({ allow: false, reason: m().ask.refusedWith('touch notes.md', 'keep notes in docs') });
+});
+
+test('with no answer in the hold the turn ends as before, and a later answer resumes the parked task', async () => {
+  const project = projectWith('ask');
+  const task = createTask({ project_id: project.id, title: 'Later' });
+  const agentRun = runOf(task);
+  expect(await guardOf(agentRun, undefined, 0, SHORT_HOLD_MS)('Bash', { command: 'npm -v' }, true)).toMatchObject({ allow: false, reason: m().ask.asked('npm -v') });
+  expect(agentRun.outcome.asks).toHaveLength(1);
+  run(askAnswer, { id: agentRun.outcome.asks[0] ?? '', choice: 'once' }, operator);
+  expect(['ready', 'running']).toContain(getTask(task.id)?.status ?? '');
 });
 
 test('deny anywhere wins, an ask beats an allow, and an answer never overrides a deny', () => {

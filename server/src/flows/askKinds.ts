@@ -29,6 +29,7 @@ export const commandMatchShape = z.object({
   words: z.array(words.min(1)).optional(),
   exact: z.boolean().optional(),
   noOperands: z.boolean().optional(),
+  printsLines: z.boolean().optional(),
   flags: words.optional(),
   values: words.optional(),
   without: words.optional(),

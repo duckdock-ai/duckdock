@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { CommandError, define, isPerson, personOf, type Actor } from '../platform/command.js';
-import { applyTemplate, DEFAULT_TEMPLATE, PLAIN_FOLDER_TEMPLATE } from '../flows/permissionTemplates.js';
+import { applyTemplate, DEFAULT_TEMPLATE } from '../flows/permissionTemplates.js';
 import { createProject, getProject, updateProject } from '../db.js';
 import { inspectRepo } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -30,28 +30,28 @@ async function cloned(address: string, connection: string | undefined, actor: Ac
   return clone(url, access.env).catch((e: unknown) => { throw new Error(access.hide(e instanceof Error ? e.message : String(e))); });
 }
 
-interface Placed { folder: string; plain: boolean }
+interface Placed { folder: string }
 const linked = (from: Source) => !!from.clone?.trim() || !!from.repo_path?.trim();
 async function ownPlace(from: Source, name: string): Promise<Placed> {
   const folder = await ownWorkspace(name);
   await keepContextFiles(folder, from.files ?? []);
-  return { folder, plain: false };
+  return { folder };
 }
 
 async function placeOf(from: Source, name: string, actor: Actor): Promise<Placed> {
   if (from.files?.length && linked(from)) throw new CommandError('invalid', m().contextFilesWithFolder);
   if (from.own || !linked(from)) return ownPlace(from, name);
-  if (from.clone) return { folder: await cloned(from.clone, from.connection, actor), plain: false };
+  if (from.clone) return { folder: await cloned(from.clone, from.connection, actor) };
   const folder = (from.repo_path ?? '').trim().replace(/\/+$/, '');
-  if (from.init) { await initRepo(folder); return { folder, plain: false }; }
-  if (existsSync(join(folder, '.git')) || (await inspectRepo(folder).then(() => true, () => false))) return { folder, plain: false };
+  if (from.init) { await initRepo(folder); return { folder }; }
+  if (existsSync(join(folder, '.git')) || (await inspectRepo(folder).then(() => true, () => false))) return { folder };
   await startHistory(folder);
-  return { folder, plain: true };
+  return { folder };
 }
 
-async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_path: string; base_branch: string; plain: boolean }> {
-  const { folder, plain } = await placeOf(from, name, actor);
-  return { repo_path: folder, base_branch: await inspectRepo(folder), plain };
+async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_path: string; base_branch: string }> {
+  const { folder } = await placeOf(from, name, actor);
+  return { repo_path: folder, base_branch: await inspectRepo(folder) };
 }
 
 export const projectCreate = define({
@@ -63,11 +63,11 @@ export const projectCreate = define({
   run: (input, actor) => {
     manage(actor);
     return orRefuse(async () => {
-      const { repo_path, base_branch, plain } = await repoOf(input, actor, input.name);
+      const { repo_path, base_branch } = await repoOf(input, actor, input.name);
       const project = createProject({ name: input.name?.trim() || (linked(input) ? repo_path.split('/').pop() ?? '' : m().ownWorkspace), repo_path, base_branch, slots: input.slots || DEFAULT_SLOTS });
       addBugsView(project.id);
       updateProject(project.id, { properties: JSON.stringify(defaultProperties()) });
-      applyTemplate(project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
+      applyTemplate(project.id, DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       applyDefaultRules(project.id);
       const made = getProject(project.id) ?? project;
       announce('baseMoved', { projectId: made.id, by: BASE_MOVE.project });
@@ -86,9 +86,9 @@ export const projectImport = define({
   run: (input, actor) => {
     manage(actor);
     return orRefuse(async () => {
-      const { repo_path, base_branch, plain } = await repoOf(input, actor);
+      const { repo_path, base_branch } = await repoOf(input, actor);
       const report = await importProject(input.archive, { repoPath: repo_path, baseBranch: base_branch, name: input.name, parts: parseParts(input.parts), actor });
-      applyTemplate(report.project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
+      applyTemplate(report.project.id, DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       applyDefaultRules(report.project.id);
       announce('baseMoved', { projectId: report.project.id, by: BASE_MOVE.project });
       return report;

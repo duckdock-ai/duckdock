@@ -21,6 +21,9 @@ several places, in order of precedence: the project repository, the DuckDock lib
 folder), the user's folder and plugins, with the skills built into DuckDock last.
 
 - A skill is on or off for the whole DuckDock. One that is off is visible in the list but reaches no run.
+- Your own skills (`~/.claude/skills`, `~/.agents/skills`) and the skills of plugins can also be turned off
+  as a whole with the switch beside their group on the Skills page (`skill.source`); skills added there later stay
+  off too.
 - A pipeline step can attach skills to its agent; a task can carry skills of its own.
 - Only library skills can be edited and deleted in DuckDock; the others are changed where they came from.
 - A skill is installed from a git repository or a folder in two steps: `skill.inspect` downloads the source

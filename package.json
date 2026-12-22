@@ -6,6 +6,7 @@
   "repository": "github:duckdock-ai/duckdock",
   "scripts": {
     "dev": "bun run --filter '*' dev",
+    "build": "bun run --filter @duckdock/web build",
     "typecheck": "bun run --filter '*' typecheck",
     "start": "bun run --filter @duckdock/web build && bun run --filter '*' start",
     "lint": "bun scripts/lint-gate.mjs",

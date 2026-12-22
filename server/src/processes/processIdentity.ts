@@ -21,3 +21,5 @@ export function endGroup(pgid: number): boolean {
   setTimeout(() => { signal(pgid, 'SIGKILL'); }, GRACE_MS).unref();
   return true;
 }
+
+export const forceEndGroup = (pgid: number): boolean => (WINDOWS ? killTree(pgid) : signal(pgid, 'SIGKILL'));
