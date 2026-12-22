@@ -7,6 +7,11 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A download cut off by the server now fails in the sandbox instead of looking whole.** When the server reset
+  the connection partway through, the sandbox proxy closed the agent's side as if the download had finished. A
+  package manager then saw a short file, reported "Integrity check failed for tarball", and could hang. The proxy
+  now passes the reset on to the agent's program, in a CONNECT tunnel and in a plain request, so the program sees
+  the failure and retries. An answer the server finishes still ends normally.
 - **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
   such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
   addresses in order. Every private address of the name is checked before any of them is reached, and only checked
@@ -79,6 +84,8 @@ version is cut is in `RELEASING.md`.
 
 ### Changed
 
+- **DuckDock needs Bun 1.5 or newer.** The installer, `duckdock doctor` and the build use Bun 1.5.0. Bun 1.3 could
+  neither send nor see a connection reset, which the proxy fix above needs. The installer upgrades an older Bun.
 - **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
   kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both
   start from their defaults. Choose them again there if you had set them (`service_terms_*` and `service_doubt_*`

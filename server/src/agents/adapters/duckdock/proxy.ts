@@ -62,17 +62,16 @@ async function dial(addresses: string[], port: number): Promise<Socket> {
 }
 
 function relay(client: Socket, target: Target, addresses: string[], initial: Buffer) {
-  const unreachable = () => refuse(client, '502 Bad Gateway', `could not reach ${target.host}`);
   dial(addresses, target.port).then((upstream) => {
     if (client.destroyed) { upstream.destroy(); return; }
-    upstream.on('error', unreachable);
-    client.on('error', () => upstream.destroy());
+    upstream.on('error', () => client.resetAndDestroy());
+    client.on('error', () => upstream.resetAndDestroy());
     client.on('close', () => upstream.destroy());
     if (target.tunnel) client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     if (initial.length) upstream.write(initial);
     upstream.pipe(client);
     client.pipe(upstream);
-  }, unreachable);
+  }, () => refuse(client, '502 Bad Gateway', `could not reach ${target.host}`));
 }
 
 const named = (host: string, port: number) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
