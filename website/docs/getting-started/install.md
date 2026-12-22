@@ -54,7 +54,7 @@ duckdock
 
 The installer:
 
-1. Finds [Bun](https://bun.sh) 1.3 or newer, which DuckDock runs on, and installs it with Bun's own installer
+1. Finds [Bun](https://bun.sh) 1.5 or newer, which DuckDock runs on, and installs it with Bun's own installer
    when it is missing (or upgrades an older one).
 2. Downloads the newest stable release (`DuckDock-source.tar.gz`) and the release's `SHA256SUMS`, and stops
    without changing anything when the download does not match its checksum.

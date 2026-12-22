@@ -222,8 +222,10 @@ The account of the work is stored with the task: the last report of the worker (
 answer on every acceptance criterion, what is not finished), the last review, and the reason why DuckDock
 holds the task. It is shown first in a task that waits for a person or is stopped.
 
-A worker that finishes a work step without a report gets one request to report in the same session. If there
-is still no report, the task goes on, and the account records that there was none.
+A worker that finishes a work step without a report gets one request to report in the same session, also when
+it ended with a message. If there is still no report, the task goes on: its last message, cut at a whole word,
+stands as the account, marked as no report. A read-only agent's last message is its answer and is taken
+without the request.
 
 ## Commands on a task
 
