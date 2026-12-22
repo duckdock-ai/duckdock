@@ -70,6 +70,7 @@ async function performerOf(run: AgentRun) {
   run.place = await openPlace(place);
   if (run.place.keepsKeysOut && !runtime.ownTools && !proxiable(connection) && !isLocal(place)) throw new Error(m().subscriptionOffPlace);
   run.spend.ranOn(model);
+  run.spend.servedBy(connection);
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: runtimeId, model, connectionId: connection.id });
   return { agent, runtime, connection, model };
 }

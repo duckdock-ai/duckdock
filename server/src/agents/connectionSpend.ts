@@ -1,5 +1,5 @@
 import { connectionModels, connectionSpentSince, type Connection } from '../db.js';
-import { catalogPrice, dollarsOf, weightedOfDollars } from './prices.js';
+import { catalogPrice, dollarsOf, servedHere, weightedOfDollars } from './prices.js';
 import { unitOfWay, type BudgetPeriod, type BudgetState, type ConnectionSpend, type SpendUnit } from '../shapes/budget.shared.js';
 
 export const unitOf = (c: Pick<Connection, 'auth'>): SpendUnit => unitOfWay(c.auth);
@@ -45,9 +45,10 @@ function budgetOf(c: Connection, unit: SpendUnit, now: number): BudgetState | nu
 export function connectionSpend(c: Connection, now = Date.now()): ConnectionSpend {
   const unit = unitOf(c);
   const since = (from: number) => inUnit(unit, connectionSpentSince(c.id, from));
+  const here = servedHere(c);
   return {
-    unit, today: since(dayStart(now)), month: since(monthStart(now)), total: since(0),
-    unpriced: connectionModels(c.id).filter((model) => !catalogPrice(model)),
+    unit, here, today: since(dayStart(now)), month: since(monthStart(now)), total: since(0),
+    unpriced: here ? [] : connectionModels(c.id).filter((model) => !catalogPrice(model)),
     budget: budgetOf(c, unit, now),
   };
 }

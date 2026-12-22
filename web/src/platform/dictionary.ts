@@ -1683,7 +1683,7 @@ export interface Dict {
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
     looking: string;
     found: string;
-    local: { name: string; line: (model: string, size: string) => string; resume: (line: string) => string; failed: (error: string) => string };
+    local: { name: string; line: (model: string, size: string) => string; lineDownloaded: (model: string) => string; resume: (line: string) => string; failed: (error: string) => string };
     foundLogin: (name: string) => string;
     foundServer: (name: string) => string;
     foundEnv: (key: string) => string;
@@ -4004,7 +4004,8 @@ export interface Dict {
       licenseOpens: string;
       readLicense: string;
       size: (download: string) => string;
-      sizeLoaded: (memory: string, download: string) => string;
+      sizeDownloaded: (download: string) => string;
+      sizeLoaded: (memory: string, disk: string) => string;
       windowFull: (window: string) => string;
       windowGrows: (start: string, native: string) => string;
       gb: (amount: string) => string;
@@ -4121,6 +4122,8 @@ export interface Dict {
     tuneClose: string;
     nameLabel: string;
     nameHint: string;
+    runsHere: string;
+    runsHereHint: string;
     address: string;
     addressHint: {
       anthropic: string;
@@ -4163,6 +4166,7 @@ export interface Dict {
       total: (amount: string) => string;
       noCredit: (name: string) => string;
       unpriced: (models: string) => string;
+      here: string;
       budget: string;
       budgetSince: (date: string) => string;
       left: (left: string, limit: string) => string;

@@ -72,7 +72,7 @@ export function SpendLine({ spend, name, costsOf }: { spend: ConnectionSpend; na
       <BudgetFact spend={spend} />
       {perUse && <SpentFact spend={spend} />}
       {costsOf && <ProviderCostsFact id={costsOf.id} checked={costsOf.checked} />}
-      {perUse && <div className="model-spend-note"><Text type="supporting" color="secondary">{t.models.spend.noCredit(name)}</Text></div>}
+      {perUse && <div className="model-spend-note"><Text type="supporting" color="secondary">{spend.here ? t.models.spend.here : t.models.spend.noCredit(name)}</Text></div>}
       {spend.unpriced.length > 0 && <div className="model-spend-note"><Text type="supporting" color="secondary">{t.models.spend.unpriced(spend.unpriced.join(', '))}</Text></div>}
     </div>
   );

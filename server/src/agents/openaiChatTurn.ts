@@ -8,6 +8,7 @@ import type { ShapedTurn } from './modelPort.js';
 import { unguarded, type Quiet } from './modelRetry.js';
 import { dataUrl } from './openaiTurn.js';
 import { textCallBlock, textToolCalls, textToolResponse, textToolsPrompt } from './textToolCalls.js';
+import { thinkStream, type ThinkSplit } from './thinkTags.js';
 
 export interface ChatCompat {
   maxTokensField: 'max_tokens' | 'max_completion_tokens';
@@ -22,7 +23,6 @@ const OPENAI_HOSTS = [/^api\.openai\.com$/, /\.openai\.azure\.com$/, /\.cognitiv
 const COMPLETION_TOKENS_HOSTS = [/^api\.groq\.com$/];
 const MISTRAL_HOSTS = [/^api\.mistral\.ai$/, /^codestral\.mistral\.ai$/];
 const NO_TOOLS_SUPPORT = /does not support tools|tools? (?:are |is )?not supported|tool (?:use|calling|calls) (?:is |are )?not supported|does not support (?:function|tool) calling/i;
-const THINK_BLOCK = /^\s*<think>[\s\S]*?<\/think>\s*/;
 const BAD_REQUEST = 400;
 
 const hostOf = (baseUrl: string): string => URL.parse(baseUrl)?.hostname.toLowerCase() ?? '';
@@ -120,7 +120,7 @@ const chunkShape = z.object({ choices: z.array(z.object({ delta: deltaShape, fin
 type CallDelta = z.infer<typeof callDelta>;
 
 interface Pending { index: number; id: string; name: string; args: string }
-interface Assembly { text: string; refusal: string; thinking: boolean; calls: Pending[]; finish: string; usage: Usage | null }
+interface Assembly { tags: ReturnType<typeof thinkStream>; refusal: string; thinking: boolean; calls: Pending[]; finish: string; usage: Usage | null }
 
 function usageOf(u: z.infer<typeof usageShape>): Usage | null {
   if (!u) return null;
@@ -146,11 +146,11 @@ function takeCall(state: Assembly, d: CallDelta) {
   call.args += d.function?.arguments ?? '';
 }
 
-function* thinkingOf(state: Assembly, delta: NonNullable<z.infer<typeof deltaShape>>): Generator<TurnEvent> {
-  const reasons = !!(delta.reasoning_content || delta.reasoning);
-  const answers = !!(delta.content || delta.tool_calls?.length);
-  if (reasons && !state.thinking) { state.thinking = true; yield { kind: 'thinking', on: true }; }
-  if (answers && state.thinking) { state.thinking = false; yield { kind: 'thinking', on: false }; }
+function* shown(state: Assembly, fresh: ThinkSplit, calls: boolean): Generator<TurnEvent> {
+  if (fresh.thought && !state.thinking) { state.thinking = true; yield { kind: 'thinking', on: true }; }
+  if ((fresh.text || calls) && state.thinking) { state.thinking = false; yield { kind: 'thinking', on: false }; }
+  if (fresh.thought) yield { kind: 'text', text: fresh.thought, thinking: true };
+  if (fresh.text) yield { kind: 'text', text: fresh.text, thinking: false };
 }
 
 function* take(state: Assembly, raw: unknown): Generator<TurnEvent> {
@@ -161,11 +161,8 @@ function* take(state: Assembly, raw: unknown): Generator<TurnEvent> {
   if (choice?.finish_reason) state.finish = choice.finish_reason;
   const delta = choice?.delta;
   if (!delta) return;
-  yield* thinkingOf(state, delta);
-  const reasoned = delta.reasoning_content || delta.reasoning;
-  if (reasoned) yield { kind: 'text', text: reasoned, thinking: true };
-  if (delta.content) yield { kind: 'text', text: delta.content, thinking: false };
-  state.text += delta.content ?? '';
+  const fromContent = state.tags.take(delta.content ?? '');
+  yield* shown(state, { thought: (delta.reasoning_content || delta.reasoning || '') + fromContent.thought, text: fromContent.text }, !!delta.tool_calls?.length);
   state.refusal += delta.refusal ?? '';
   for (const d of delta.tool_calls ?? []) takeCall(state, d);
 }
@@ -180,10 +177,8 @@ function nativeCalls(state: Assembly, tools: ToolDecl[]): Part[] {
   });
 }
 
-export const withoutThinking = (text: string): string => text.replace(THINK_BLOCK, '');
-
 function partsOf(state: Assembly, tools: ToolDecl[]): Part[] {
-  const text = withoutThinking(state.text);
+  const text = state.tags.text();
   const native = nativeCalls(state, tools);
   if (native.length) return [...(text.trim() ? [{ type: 'text' as const, text }] : []), ...native];
   const written = state.finish === 'length' ? null : textToolCalls(text, tools);
@@ -202,10 +197,11 @@ export interface ChatStreams { stream(body: ChatBody, signal: AbortSignal): Prom
 export interface ChatWay { compat: ChatCompat; textual?: boolean; quiet?: Quiet; shape?: ModelShape }
 
 export async function* openaiChatTurn(client: ChatStreams, request: TurnRequest, output: number, way: ChatWay): AsyncGenerator<TurnEvent> {
-  const state: Assembly = { text: '', refusal: '', thinking: false, calls: [], finish: '', usage: null };
+  const state: Assembly = { tags: thinkStream(), refusal: '', thinking: false, calls: [], finish: '', usage: null };
   const quiet = way.quiet ?? unguarded;
   const body = chatRequest(request, output, way.compat, way.textual === true, way.shape);
   for await (const raw of quiet(await client.stream(body, request.signal))) yield* take(state, raw);
+  yield* shown(state, state.tags.take('', true), false);
   if (state.thinking) yield { kind: 'thinking', on: false };
   const parts = partsOf(state, request.tools);
   const usage = state.usage ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
