@@ -837,7 +837,7 @@ The version pull request may be merged only when its checks are green on a head 
   commandRunning: (name) => `The command "${name}" is already running.`,
   processesFullAll: (max) => `DuckDock already runs ${max} task ${pluralWord('en', max, enWords.processes)}, the most it may. Stop one that is not needed`,
   processNotOver: 'The process is not over yet: stop it first',
-  processEnded: (name, how, last) => `The process "${name}" ${how.reason === 'timeout' ? 'was ended by DuckDock: it ran longer than it was given' : how.reason === 'quiet' ? 'was ended by DuckDock: it printed nothing for longer than it was given' : how.reason === 'signal' ? 'was killed from outside DuckDock' : how.reason === 'lost' ? 'is gone; how it ended is not known' : `ended by itself${how.code === null ? '' : ` with code ${how.code}`}`}.${last ? ` The last it printed:\n${last}` : ''}`,
+  processEnded: (name, how, last) => `The process "${name}" ${how.reason === 'timeout' ? 'was ended by DuckDock: it ran longer than it was given' : how.reason === 'quiet' ? 'was ended by DuckDock: it printed nothing for longer than it was given' : how.reason === 'signal' ? `ended on the signal ${how.signal ?? ''}, which DuckDock did not send: it crashed, or something else on this machine ended it` : how.reason === 'lost' ? 'is gone; how it ended is not known' : `ended by itself${how.code === null ? '' : ` with code ${how.code}`}`}.${last ? ` The last it printed:\n${last}` : ''}`,
   processesFull: (max) => `The task already has ${max} running ${pluralWord('en', max, enWords.processes)}: stop one with stop_process`,
   processNotStarted: (command) => `Could not start: ${command}`,
   environmentBadUrl: 'The address of an environment must be whole: http://localhost:8080',

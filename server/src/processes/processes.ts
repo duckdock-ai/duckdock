@@ -114,7 +114,7 @@ function settle(p: TaskProcess, exit: Exit | undefined): void {
   setProcess(p.id, { state: 'ended', reason, exit_code: exit?.code ?? null, exit_signal: exit?.signal ?? null, ended: Date.now() });
   outputOf(p.id).trim();
   live.delete(p.id);
-  if (byItself && p.task_id) addEvent(p.task_id, 'system', 'dock', m().processEnded(p.name, { reason, code: exit?.code ?? null }, outputOf(p.id).tail(LAST_WORDS_CHARS).trim()));
+  if (byItself && p.task_id) addEvent(p.task_id, 'system', 'dock', m().processEnded(p.name, { reason, code: exit?.code ?? null, signal: exit?.signal ?? null }, outputOf(p.id).tail(LAST_WORDS_CHARS).trim()));
 }
 function passed(p: TaskProcess): EndReason | null {
   const now = Date.now();
@@ -193,7 +193,7 @@ const runningFor = (p: TaskProcess) => (p.state === 'running' ? { running_second
 function nextStep(p: TaskProcess): string {
   if (p.state === 'running') return 'Still running. To wait for new output or for its end, poll again with wait_ms instead of polling in a loop.';
   if (p.state === 'stopping') return 'Asked to stop, not gone yet. Poll again to confirm before you say it is stopped.';
-  const how = `Over (${p.reason ?? 'exit'}${p.exit_code === null ? '' : `, exit code ${p.exit_code}`}).`;
+  const how = `Over (${p.reason ?? 'exit'}${p.exit_code === null ? '' : `, exit code ${p.exit_code}`}${p.exit_signal ? `, signal ${p.exit_signal}${p.reason === 'signal' ? ' that DuckDock did not send' : ''}` : ''}).`;
   return p.reason === 'timeout' || p.reason === 'quiet' ? `${how} ${AFTER_LIMIT}` : `${how} Read the rest with process_log if you need it; start_process starts a new one.`;
 }
 const NOT_LISTENING = (offered: number) => `Running, but not listening on any port yet. It was offered port ${offered} in PORT; a command that ignores PORT listens elsewhere, and port then shows the one it really listens on. Name no address until port is set: poll again with wait_ms.`;

@@ -127,6 +127,12 @@ version is cut is in `RELEASING.md`.
   it; otherwise Discuss proposes and Plan drafts.
 - **Models are called by their names.** The line about the lead agent changing models showed ids such as
   `claude-haiku-5-5`, and an agent that follows the lead's account showed `haiku`; both now show names such as Haiku 5.5.
+- **A report's checks are found where they ran.** The report check said "no tool call of this step ran" for a dev
+  server started with `start_process` and named by its command, for a page opened in the browser, and for a command
+  that ran before the step waited for an answer. All three now count.
+- **A process that crashed is not said to be killed from outside.** A process that ended on a signal DuckDock did not
+  send, such as Node's SIGABRT, was described as killed from outside DuckDock. The task now names the signal and says
+  only that DuckDock did not send it.
 
 ### Changed
 

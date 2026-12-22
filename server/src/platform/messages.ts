@@ -808,6 +808,7 @@ export interface Messages {
   processEnded: (name: string, how: {
     reason: string;
     code: number | null;
+    signal: string | null;
   }, last: string) => string;
   processesFull: (max: number) => string;
   processNotStarted: (command: string) => string;

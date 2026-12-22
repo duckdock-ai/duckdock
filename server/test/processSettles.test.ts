@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { freePort } from '../src/platform/net.js';
+import { listEvents, setTask } from '../src/db.js';
 import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
@@ -72,4 +73,15 @@ test('the listening ports are read from the process table on Linux and from lsof
   ].join('\n');
   expect([...listeningInodes(table)]).toEqual([['41234', 5173]]);
   expect(portsListed('p123\nf3\nn127.0.0.1:5173\nf4\nn[::1]:5173\nn*:8080\n')).toEqual([5173, 8080]);
+});
+
+test('a process that ends on a signal DuckDock did not send is not said to be killed from outside', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Crashes at once' }, projectShape);
+  setTask(task.id, { worktree: repo });
+  const run = await dock.call('process.start', { task_id: task.id, name: 'crash', command: 'kill -ABRT $$' }, started);
+  expect(run.state).toBe('ended');
+  expect(run.next).toContain('signal SIGABRT that DuckDock did not send');
+  const said = listEvents(task.id).map((event) => event.text).join('\n');
+  expect(said).toContain('ended on the signal SIGABRT, which DuckDock did not send');
+  expect(said).not.toContain('from outside');
 });
