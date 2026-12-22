@@ -72,6 +72,10 @@ DuckDock finds every broken rule in one check, not only the first: each gets a n
 2. When the model describes the code as it is now, call `model_confirm` with the path of its `.model.json`. That stamps the covered files. Until then the check refuses to count the model.
 3. Run `model_check` once more and see it pass. DuckDock draws the statechart of the model into the task and into the project's review: the whole system when the checker could walk it, with every broken rule marked on it.
 
+## When the checker is missing
+
+When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names what is missing, Java first: the person installs Java; DuckDock installs the checker with Install on the task or through the lead agent. Your model stays in the repository and the check runs once they have.
+
 ## When you change code a model covers
 
 The check fails as soon as a covered file differs from its stamp, even if the rules would still hold: a pass on a model of old code looks like a proof and is not one. Read your change against the model. Decide which it is: nothing the model describes changed; the shape changed (a step became two, a branch or a new path appeared), so the model must follow; or the promise itself changed on purpose, so the rule and its sentence must change and your report must say so. Update the model from the code before you rerun, not from what makes it pass. Then `model_confirm` and `model_check`.

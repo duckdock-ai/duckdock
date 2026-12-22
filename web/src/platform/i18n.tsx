@@ -2722,6 +2722,7 @@ const en: Dict = {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,
       install: (checker) => `Install ${checker}`, installing: 'Installing…',
+      title: 'Model check', hint: 'Checks the TLA+ models of a project\'s code for every order of events. It needs Java 11 or newer, which you install, and the checker TLC, which DuckDock installs.', words: 'model check TLA+ TLC Java tla2tools checker',
     },
     kinds: {
       join: { label: 'Join', full: 'Join: branches meet', hint: 'Waits for the branches the lines of one outcome went to and passes their results on together. A branch that ended earlier arrives as skipped, so a join never waits forever.', name: 'Join' },

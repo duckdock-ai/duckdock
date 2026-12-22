@@ -19,7 +19,7 @@ const listed = cache<ModelOption[]>({ name: 'agents.models', ttlMs: MODELS_FRESH
 
 async function claudeModels(connection: Connection | undefined): Promise<ModelOption[]> {
   const env = { ...hostEnv(), ...connectionEnv(connection) };
-  return withIdleSession({ env }, MODELS_TIMEOUT_MS, async (session) => (await session.supportedModels()).map((model) => ({ id: model.value, name: model.displayName, description: model.description, tier: claudeTier(model), ...(model.value === CLAUDE_STANDARD ? { standard: true, ...(model.resolvedModel ? { resolves: model.resolvedModel } : {}) } : {}), ...(model.supportedEffortLevels ? { efforts: model.supportedEffortLevels } : {}) })));
+  return withIdleSession({ env }, MODELS_TIMEOUT_MS, async (session) => (await session.supportedModels()).map((model) => ({ id: model.value, name: model.displayName, description: model.description, tier: claudeTier(model), ...(model.value === CLAUDE_STANDARD ? { standard: true } : {}), ...(model.resolvedModel ? { resolves: model.resolvedModel } : {}), ...(model.supportedEffortLevels ? { efforts: model.supportedEffortLevels } : {}) })));
 }
 
 const asOption = (description: string) => (model: { id: string; name: string }): ModelOption => ({ id: model.id, name: model.name, description, tier: 'main' });
@@ -31,12 +31,16 @@ async function listedOrTyped(api: DirectApi, connection: Connection): Promise<Mo
 
 export async function listModels(runtime: string, connectionId: string | null): Promise<ModelOption[]> {
   const connection = connectionFor({ runtime, connection_id: connectionId });
-  const key = `${runtime}:${connection?.id ?? ''}`;
+  const ran = runtime || connection?.runtime || '';
+  const key = `${ran}:${connection?.id ?? ''}`;
   return listed.load(key, async () => {
     const api = directApiOf(connection);
-    return api && connection ? listedOrTyped(api, connection) : runtime === 'claude-code' ? claudeModels(connection) : [];
+    return api && connection ? listedOrTyped(api, connection) : ran === 'claude-code' ? claudeModels(connection) : [];
   });
 }
+
+export const modelNamed = (offered: ModelOption[], id: string): string =>
+  (offered.find((one) => one.id === id) ?? offered.find((one) => !one.standard && one.resolves === id) ?? offered.find((one) => one.resolves === id))?.name ?? id;
 
 export async function standardModel(connectionId: string | null): Promise<string> {
   const offered = await listModels('claude-code', connectionId).catch(() => []);

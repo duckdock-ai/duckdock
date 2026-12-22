@@ -15,7 +15,7 @@ import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps }
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, taskBrief, addChat, addEvent, listEvents, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
+import { STATUSES, taskBrief, waitsFor, addChat, addEvent, listEvents, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
 import { endRun, steer } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
@@ -287,9 +287,19 @@ function placeChange(task: Task, id: string | null | undefined, actor: Actor): {
   return chosen;
 }
 
-export function changeTask(input: UpdateInput, actor: Actor): void {
+const EPIC_START: Status = 'ready';
+const startsEpic = (task: Task, input: UpdateInput) => task.kind === 'epic' && input.status === EPIC_START;
+function startEpic(epic: Task, actor: Actor): Task[] {
+  const waiting = epicTasks(epic.id).filter((one) => one.status === 'backlog').map((one) => reach(one.id, actor));
+  transaction(() => { for (const one of waiting) movedBy(one.id, moveOf(actor, ''), () => setTask(one.id, moveTo(one, EPIC_START, actor))); });
+  return waiting;
+}
+const queuedOf = (started: Task[]) => started.map((one) => ({ id: one.id, title: one.title, waits_for: waitsFor(getTask(one.id) ?? one).map((need) => need.title) }));
+
+export function changeTask(input: UpdateInput, actor: Actor): Task[] {
   const task = reach(input.id, actor);
   const f = contentFor(task, input);
+  if (startsEpic(task, input)) { fieldsFor(task.id, guardedChange(task, f, input.props, actor)); setTask(task.id, f); return startEpic(task, actor); }
   if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
   Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
   if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
@@ -299,13 +309,14 @@ export function changeTask(input: UpdateInput, actor: Actor): void {
     movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
   });
   if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
+  return [];
 }
 
 export const taskUpdate = define({
   name: 'task.update',
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
   effect: 'write',
-  description: 'Change a task: title, description, skills, pages (ids of knowledge pages the task agent is given in full), route (a pipeline or a single agent), or its status. status "ready" queues it, "backlog" parks it; a running task is stopped first.',
+  description: 'Change a task: title, description, skills, pages (ids of knowledge pages the task agent is given in full), route (a pipeline or a single agent), or its status. status "ready" queues it, "backlog" parks it; a running task is stopped first. On an epic, status "ready" queues every task of it still in the backlog, and each starts once the tasks it needs are done; the answer lists them in queued with what each waits for.',
   input: z.object({
     id: z.string(),
     title: z.string().trim().min(1).optional(),
@@ -322,12 +333,13 @@ export const taskUpdate = define({
     place_id: z.string().nullish().describe('Where the agents and DuckDock\'s own steps of this task run: a place id from place.list; null or local for this machine. Otherwise the step, the agent or the project decides. Fixed once the task has started working somewhere.'),
     status: z.enum(STATUSES).optional(),
   }),
-  run: (input, actor): Task => {
-    changeTask(input, actor);
+  run: (input, actor) => {
+    const started = changeTask(input, actor);
     const changed = getTask(input.id);
     if (changed && input.brief?.scope !== undefined) notePlannedOverlaps(changed);
     queueChanged();
-    return present(getTask(input.id), 'task');
+    const shown = present(getTask(input.id), 'task');
+    return changed?.kind === 'epic' && input.status === EPIC_START ? { ...shown, queued: queuedOf(started) } : shown;
   },
   action: (input, task) => (input.status ? m().changes.taskMoved[input.status](task.title) : null),
 });

@@ -4991,6 +4991,9 @@ export interface Dict {
       missing: (checker: string, version: string) => string;
       install: (checker: string) => string;
       installing: string;
+      title: string;
+      hint: string;
+      words: string;
     };
     kinds: Record<string, {
       label: string;

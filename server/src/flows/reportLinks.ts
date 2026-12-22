@@ -2,7 +2,7 @@ import { isAbsolute, relative } from 'node:path';
 import { z } from 'zod';
 import { addEvent, evidenceOfTask, getTask, listEvents, type Task } from '../db.js';
 import { taskChanges } from '../platform/git.js';
-import { stepStarted } from './flow.js';
+import { stepVisitStarted } from './flow.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { AgentRun } from './agentRun.js';
@@ -12,7 +12,8 @@ import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 export const PROPOSED_DETAIL = 'proposed';
 const proposedShape = z.object({ [PROPOSED_DETAIL]: z.string() });
 const missingShape = z.object({ missing: z.object({ tasks: z.array(z.string()).catch([]), files: z.array(z.string()).catch([]), commands: z.array(z.string()).catch([]) }) });
-const commandCallShape = z.object({ input: z.object({ command: z.string() }) });
+const callShape = z.object({ input: z.object({ command: z.string().optional(), url: z.string().optional() }) });
+const MIN_EVIDENCE_CHARS = 8;
 const TOOL_EVENT = 'tool';
 
 const proposedBy = (taskId: string): Set<string> => new Set(listEvents(taskId).flatMap((event) => {
@@ -38,18 +39,19 @@ async function missingFiles(run: AgentRun, task: Task, paths: string[]): Promise
 const oneLine = (command: string): string => command.replace(/\s+/g, ' ').trim();
 const inCopy = (worktree: string, command: string): string => (worktree ? command.replaceAll(`${worktree}/`, '') : command);
 
-function ranCommands(taskId: string, since: number): string[] {
+function ranInStep(taskId: string, since: number): string[] {
   return listEvents(taskId).flatMap((event) => {
     if (event.kind !== TOOL_EVENT || event.ts < since) return [];
-    const call = readJson(event.detail, commandCallShape);
-    return call ? [oneLine(call.input.command)] : [];
+    const call = readJson(event.detail, callShape);
+    return call ? [call.input.command, call.input.url].flatMap((said) => (said ? [oneLine(said)] : [])) : [];
   });
 }
+const backs = (claimed: string) => (ran: string): boolean => ran.includes(claimed) || (ran.length >= MIN_EVIDENCE_CHARS && claimed.includes(ran));
 
-function missingCommands(run: AgentRun, task: Task, commands: string[]): string[] {
+export function unrunChecks(taskId: string, worktree: string, commands: string[]): string[] {
   if (!commands.length) return [];
-  const ran = ranCommands(task.id, stepStarted(task.id));
-  return commands.filter((command) => { const claimed = oneLine(inCopy(run.worktree, command)); return !ran.some((one) => one.includes(claimed)); });
+  const ran = ranInStep(taskId, stepVisitStarted(taskId));
+  return commands.filter((command) => !ran.some(backs(oneLine(inCopy(worktree, command)))));
 }
 
 const checkedCommands = (run: AgentRun): string[] => [...new Set((run.outcome.result?.checks ?? []).map((check) => check.command))];
@@ -59,7 +61,7 @@ export async function reportLinksChecked(task: Task, run: AgentRun): Promise<voi
   const commands = checkedCommands(run);
   if (!tasks.length && !files.length && !commands.length) return;
   const now = getTask(task.id) ?? task;
-  const missing = { tasks: missingTasks(now, tasks), files: await missingFiles(run, now, files), commands: missingCommands(run, now, commands) };
+  const missing = { tasks: missingTasks(now, tasks), files: await missingFiles(run, now, files), commands: unrunChecks(now.id, run.worktree, commands) };
   const open = missing.tasks.length + missing.files.length + missing.commands.length;
   await recordEvidence({ task: now, project: run.at.project, kind: EVIDENCE_KIND.links, step: run.at.stage.name, source: EVIDENCE_SOURCE.worker, status: open ? 'failed' : 'passed', data: { claimed: { tasks, files, commands }, missing, [OPEN_FIELD]: open, [ITEMS_FIELD]: [...missing.files, ...missing.commands, ...missing.tasks] } });
   if (open) addEvent(task.id, 'system', 'dock', m().reportLinksMissing(missing), { runId: run.state.runId });
