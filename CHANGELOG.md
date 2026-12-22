@@ -12,6 +12,34 @@ version is cut is in `RELEASING.md`.
   package manager then saw a short file, reported "Integrity check failed for tarball", and could hang. The proxy
   now passes the reset on to the agent's program, in a CONNECT tunnel and in a plain request, so the program sees
   the failure and retries. An answer the server finishes still ends normally.
+- **A statechart can be read.** It opens fitted to its frame instead of wider than the panel; a state no view rule
+  names shows a short summary of its variables ("tasks: 2 items, filter: done") instead of the whole record, so
+  states that differ only inside a record are drawn once; and a step sentence used on many arrows is written once
+  under the chart, with a letter on each arrow.
+- **A model's badge says what stops its check.** Before the checker is installed it says "The checker is not
+  installed" or "Java is missing" instead of "The check failed", a model not yet confirmed against the code says so,
+  and the details are read now instead of keeping an older message.
+- **The Run timeline says what happened.** A step that waited for a decision and was answered says "answered", and a
+  finished step of DuckDock says "passed" instead of "next".
+- **The decision bar explains what is missing.** "Goals: missing" and the other open evidence are explained under
+  Details, and a long list of links the report names no longer runs under Send back.
+- **The list view gives its room to the titles.** Columns empty in every row are left out, and the hover actions no
+  longer keep a wide empty column at the end.
+- **The screen buttons of the sidebar show their hint inside the window** at narrow widths.
+- **A draft of the lead agent reads like a form for people.** Its fields have names and values a person uses: "Agent",
+  "Epic", "Waits for", "Acceptance" one per line, the agent and the tasks by their names, and no help written for the
+  model, no JSON and no command names. A plan whose tasks wait for each other is now one draft: a task can name an
+  earlier task of the same draft before it exists. The working line shows the draft's summary instead of its raw input.
+- **The chat follows the newest message.** Sending a message brings the chat back to the bottom and it keeps following
+  the answer; "new below" shows only while the person reads higher up.
+- **The replay of what the lead agent did stays where the person is.** It plays only for the answer the person is
+  waiting for, never for a change the lead agent makes later on its own, and "Skip the replay" also skips the rest of
+  that answer. What the person saved from a draft is no longer counted as changes made while they were busy.
+- **The confirmation in the chat is clear.** It names the action and the task by its title, without a command name or
+  an id; Allow is chosen at first and Answer works at once; a step that waits for the answer no longer counts as failed;
+  and the answer is no longer repeated as a message of the person.
+- **For me counts an open draft.** It no longer says that nothing waits while a draft waits to be saved, and tasks that
+  wait for other tasks are listed under "Starts after other tasks" instead of "Going on now".
 - **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
   brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
   model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.

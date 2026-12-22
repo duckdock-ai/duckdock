@@ -29,5 +29,6 @@ test('streamed pieces are joined per part and a settled part leaves the live vie
 test('a step names what it touched, even when its input was cut short', () => {
   expect(stepTarget('{"file_path":"/repo/src/app.ts","limit":20}')).toBe('/repo/src/app.ts');
   expect(stepTarget('{"pattern":"todo","path":"src","glob":"*.ts","output_mode":"conte')).toBe('todo');
+  expect(stepTarget('{"summary":"I split the app into four tasks.","changes":[{"command":"task.cre')).toBe('I split the app into four tasks.');
   expect(stepCounts(['Read', 'Read', 'Grep', 'Glob', 'create_task'])).toEqual({ read: 2, search: 2, action: 1 });
 });

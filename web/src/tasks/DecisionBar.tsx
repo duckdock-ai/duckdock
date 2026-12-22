@@ -13,7 +13,7 @@ import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
 import { branchShown, copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, openWaitOf, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
-import { EvidenceLine } from './EvidenceLine';
+import { EvidenceLine, explainOf } from './EvidenceLine';
 import { GateLine } from './GateLine';
 import { rawCheck } from './gateWords';
 import { gateWordsOf } from './gateWordsOf';
@@ -33,6 +33,7 @@ function BranchFrom({ branch, taskId, notify }: { branch: string; taskId: string
 function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
   const t = useT();
   const lines = [
+    ...(task.evidence ?? []).map((one) => explainOf(t.task, one) ?? ''),
     merge && mergesNext(task) ? `${t.steps.choices.merge_method?.[merge.method] ?? merge.method} · ${t.task.decisionCommits(merge.ahead)}` : '',
     merge?.uncommitted && mergesNext(task) ? t.task.decisionUncommitted : '',
     merge && mergesNext(task) && outlookInDetails(merge) ? outlookLine(t, merge) : '',

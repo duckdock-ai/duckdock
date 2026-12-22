@@ -11,7 +11,7 @@ export function stepCallOf(text: string): StepCall {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const TARGET_FIELDS = ['file_path', 'pattern', 'path', 'query', 'id', 'name', 'title'];
+const TARGET_FIELDS = ['file_path', 'pattern', 'path', 'query', 'id', 'name', 'title', 'summary'];
 const TARGET_IN_CUT = new RegExp(`"(?:${TARGET_FIELDS.join('|')})":"((?:[^"\\\\]|\\\\.)*)"`);
 
 export function stepTarget(input: string): string {
