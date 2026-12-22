@@ -13,7 +13,7 @@ export const MALFORMED_CALL = 'DuckDockMalformedCall';
 
 export interface Clock { started: number; limitMs: number }
 export interface GuardVerdict { allow: boolean; reason?: string; host?: string; page?: { host: string; url: string }; search?: string; note?: string; end?: string }
-export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number }
+export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number; output: string }
 export interface AfterVerdict { note?: string; end?: string }
 
 export interface Picture { type: string; data: string }

@@ -116,7 +116,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
       PostToolUse: [{
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUse') return {};
-          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms });
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms, output: input.tool_response });
           const notes = [after.note, input.agent_id ? '' : near.touched(toolInput(input.tool_input)), input.agent_id ? '' : known.touched(toolInput(input.tool_input)), !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : '', input.agent_id ? '' : turns.elapsed?.() ?? ''].filter(Boolean).join('\n\n');
           return { ...(notes ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notes } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
@@ -124,7 +124,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
       PostToolUseFailure: [{
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUseFailure' || input.is_interrupt) return {};
-          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: false, ms: input.duration_ms });
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: false, ms: input.duration_ms, output: input.error });
           return { ...(after.note ? { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: after.note } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
@@ -147,12 +147,12 @@ function resumeOptions({ sessionId, fork, resumeAt }: RunSpec): Pick<Options, 'r
   return { resume: sessionId, ...(fork ? { forkSession: true } : {}), ...(resumeAt ? { resumeSessionAt: resumeAt } : {}) };
 }
 
-interface Answered { tool: string; input: unknown; id: string; ok: boolean; ms: number | undefined }
+interface Answered { tool: string; input: unknown; id: string; ok: boolean; ms: number | undefined; output: unknown }
 function answered(spec: RunSpec, turns: Turns, call: Answered): AfterVerdict {
   const ms = call.ms ?? 0;
   turns.took.set(call.id, ms);
   const input = call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : {};
-  return spec.after?.({ tool: call.tool, input, ok: call.ok, ms }) ?? {};
+  return spec.after?.({ tool: call.tool, input, ok: call.ok, ms, output: typeof call.output === 'string' ? call.output : JSON.stringify(call.output ?? null) }) ?? {};
 }
 function endedBy(turns: Turns, reason: string) {
   turns.ended ??= reason;

@@ -14,10 +14,13 @@ import { freePort } from '../src/platform/net.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { scratch as scratchFolder } from './kit/temp.js';
 import { git } from './kit/git.js';
+import { fakeClock } from './kit/clock.js';
 
 const SANDBOX_TEST_MS = 90_000;
 const WAIT_MS = 5000;
 const MAX_POLLS = 12;
+const SILENT_SECONDS = 60;
+const WAITED_MS = 5000;
 const base = realpathSync(scratchFolder('processes'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const repo = join(base, 'repo');
@@ -119,3 +122,22 @@ test('anyone else reading the output sees it hidden too', async () => {
   const answer = await run(processPoll, { id: id ?? '', wait_ms: WAIT_MS }, { kind: 'operator' });
   expect(answer.output).not.toContain(key);
 });
+
+test('polling a silent process still running says how long it has run, so a patient wait is not the same answer each time', async () => {
+  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: base });
+  const ctx = ctxOf({ launch });
+  const { id } = await started(ctx, `sleep ${SILENT_SECONDS}`);
+  const poll = async () => JSON.parse(await tool('process_poll').run({ id, wait_ms: 0 }, ctx));
+  const clock = fakeClock();
+  try {
+    const first = await poll();
+    clock.advance(WAITED_MS);
+    const later = await poll();
+    expect(later.state).toBe('running');
+    expect(later.running_seconds - first.running_seconds).toBeGreaterThanOrEqual(WAITED_MS / 1000);
+  } finally {
+    clock.restore();
+    await tool('stop_process').run({ id }, ctx);
+    await printed(ctx, id ?? '');
+  }
+}, SANDBOX_TEST_MS);
