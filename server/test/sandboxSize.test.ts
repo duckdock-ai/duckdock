@@ -1,16 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bwrapArgs } from '../src/agents/adapters/duckdock/linuxSandbox.js';
 import { confined, sandboxReady, seatbeltProfile } from '../src/agents/adapters/duckdock/sandbox.js';
 import { isolationOf } from '../src/flows/policy.js';
+import { runProgram } from './kit/process.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
 const HIDDEN_FOLDERS = 1200;
 const MOST_PROFILE_ENTRIES = 64;
 const MOST_BWRAP_ARGUMENTS = 256;
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-size-')));
+const base = realpathSync(scratchFolder('size'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
 const duck = join(user, '.duckdock');
@@ -35,7 +35,7 @@ writeFileSync(join(repo, 'README.md'), 'readme');
 const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
-  return spawnSync(how.file, how.args, { cwd: worktree, encoding: 'utf8' });
+  return runProgram([how.file, ...how.args], { cwd: worktree });
 };
 
 test('the seatbelt profile and the bubblewrap arguments stay small however many folders the home holds', () => {

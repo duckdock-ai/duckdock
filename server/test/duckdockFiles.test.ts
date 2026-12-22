@@ -1,12 +1,12 @@
 import { beforeEach, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileTools } from '../src/agents/adapters/duckdock/fileTools.js';
 import type { LoopTool, ToolAnswer } from '../src/agents/adapters/duckdock/loop.js';
 import { scopeOf, type Scope } from '../src/agents/adapters/duckdock/scope.js';
 import { searchTools } from '../src/agents/adapters/duckdock/searchTools.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 let root = '';
 let scope: Scope;
@@ -14,9 +14,9 @@ let tools: Map<string, LoopTool>;
 const LATER_S = 2_000_000_000;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'duckdock-files-'));
-  execFileSync('git', ['init', '-q'], { cwd: root });
-  scope = scopeOf(root, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-')));
+  root = scratch('files');
+  git(root, 'init', '-q');
+  scope = scopeOf(root, [], scratch('scratch'));
   tools = new Map([...fileTools(scope), ...searchTools(scope)].map((t) => [t.name, t]));
 });
 

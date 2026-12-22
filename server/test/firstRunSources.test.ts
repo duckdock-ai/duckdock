@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, getTask, setTask } from '../src/db.js';
@@ -10,14 +9,16 @@ import { shown } from '../src/tasks/taskView.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { projectStarters } from '../src/projects/projectCommands.js';
 import { recentRepos } from '../src/projects/sources.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 const operator: Actor = { kind: 'operator' };
-const place = mkdtempSync(join(tmpdir(), 'duckdock-first-run-'));
+const place = scratch('first-run');
 afterAll(() => rmSync(place, { recursive: true, force: true }));
 
 function repository(path: string, changedAt: number, files: Record<string, string> = {}) {
   mkdirSync(path, { recursive: true });
-  Bun.spawnSync(['git', 'init', '-q', path]);
+  git(path, 'init', '-q');
   for (const [name, text] of Object.entries(files)) writeFileSync(join(path, name), text);
   const stamp = new Date(changedAt);
   for (const mark of ['.git', '.git/HEAD']) utimesSync(join(path, mark), stamp, stamp);

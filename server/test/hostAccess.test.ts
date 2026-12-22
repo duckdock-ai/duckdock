@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import { startInstance, type Instance } from './kit/instance.js';
+import { fakeServer } from './kit/server.js';
 
 const TEST_WITHIN_MS = 30_000;
 const SHORT_LIVED_S = 30;
@@ -29,17 +30,14 @@ async function token(request: Request) {
 }
 
 const place = { site: '' };
-const gitlab = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  fetch: async (request): Promise<Response> => {
+const gitlab = fakeServer(async (request): Promise<Response> => {
     const path = new URL(request.url).pathname;
     if (path === '/oauth/authorize_device') return Response.json({ device_code: 'device', user_code: '0A44L90H', verification_uri: `${place.site}/oauth/device`, expires_in: 300, interval: 1 });
     if (path === '/oauth/token') return token(request);
     if (path === '/api/v4/user') return request.headers.get('authorization') === `Bearer ${host.access}` ? Response.json({ username: 'duck' }) : Response.json({ message: '401 Unauthorized' }, { status: 401 });
     return new Response('{}', { status: 404 });
-  },
-});
+  }
+);
 const site = `http://127.0.0.1:${gitlab.port}`;
 place.site = site;
 const started = z.object({ flow: z.string(), user_code: z.string() });
@@ -48,7 +46,7 @@ const checked = z.object({ ok: z.boolean(), reason: z.string() });
 
 let dock: Instance;
 beforeAll(async () => { dock = await startInstance(); });
-afterAll(async () => { await dock.stop(); await gitlab.stop(true); });
+afterAll(async () => { await dock.stop(); await gitlab.stop(); });
 
 async function grantAccess(connection?: string): Promise<string> {
   host.pending = 1;
