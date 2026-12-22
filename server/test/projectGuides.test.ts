@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { adrBrief, glossaryBrief, guideName, workerGuides } from '../src/flows/projectGuides.js';
+import { scratch } from './kit/temp.js';
 
-const root = mkdtempSync(join(tmpdir(), 'duckdock-guides-'));
+const root = scratch('guides');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 test('a task agent gets the shared worker guide, its own guide, the glossary and the ADR list', () => {
@@ -23,5 +23,5 @@ test('a task agent gets the shared worker guide, its own guide, the glossary and
   expect(glossaryBrief(root)).toContain('_Avoid_: node');
   expect(adrBrief(root)).toContain('docs/adr/0001-sqlite.md: Keep SQLite (accepted)');
   expect(adrBrief(root)).not.toContain('notes.md');
-  expect(adrBrief(mkdtempSync(join(tmpdir(), 'duckdock-none-')))).toBe('');
+  expect(adrBrief(scratch('none'))).toBe('');
 });

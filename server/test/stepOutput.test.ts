@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome, REPORT_LIST_ITEMS, REPORT_SUMMARY_CHARS, REPORT_TEXT_CHARS, runTools } from '../src/flows/runtools.js';
 import '../src/tasks/taskTools.js';
 import { createProject, createTask, endRunRow, newId, NOTHING_SPENT, RUN_KIND, startRunRow } from '../src/db.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-copy-'));
+const copy = scratch('copy');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const tool = (name: string) => { const found = runTools().find((one) => one.name === name); if (!found) throw new Error(name); return found; };
 const output = { type: 'object', required: ['colour'], properties: { colour: { type: 'string', enum: ['red', 'blue'] }, render: { type: 'string', format: 'file' } } };

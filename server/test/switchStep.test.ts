@@ -9,9 +9,8 @@ import { ELSE } from '../src/shapes/condition.shared.js';
 import { PASS, START, type Stage } from '../src/shapes/pipeline.shared.js';
 import { END } from '../src/flows/steps.js';
 import { createProject, createTask } from '../src/db.js';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { scratch } from './kit/temp.js';
 
 const cases = JSON.stringify([
   { name: 'urgent', checks: [{ left: '{{task.title}}', operator: 'contains', right: 'outage' }] },
@@ -19,7 +18,7 @@ const cases = JSON.stringify([
   { name: 'pass', checks: [{ left: 'x', operator: 'equals', right: 'x' }] },
 ]);
 const route: Stage = { id: 'route', name: 'Route by severity', agent_id: '', kind: STEP.switch, settings: { cases } };
-const project = createProject({ name: 'Switch', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-switch-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Switch', repo_path: scratch('switch'), base_branch: 'main', slots: 1 });
 const taskTitled = (title: string) => createTask({ project_id: project.id, title });
 
 test('a switch takes the first branch that fits, else otherwise; a reserved name is not a branch', () => {

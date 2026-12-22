@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import '../src/flows/taskValues.js';
@@ -13,8 +12,9 @@ import { spendOfAgent, spendOfTask } from '../src/projects/budget.js';
 import { withTask } from '../src/flows/stepText.js';
 import { taskRuns } from '../src/flows/flow.js';
 import type { DecisionKind } from '../src/db.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-score-'));
+const copy = scratch('score');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const project = createProject({ name: 'Score', repo_path: copy, base_branch: 'main', slots: 1 });
 const flow = createPipeline({ name: 'Build and review', purpose: 'Any change', stages: [], edges: [] });

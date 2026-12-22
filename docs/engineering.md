@@ -487,7 +487,9 @@ folder (`server/test/kitPreload.test.ts`).
   machine runs (a test about that sets its own reading, `server/test/machineSlots.test.ts`). `stop` waits for
   the checks the app started with, so none of them outlives the file. `startInstance` starts `server/src/index.ts` as its own
   process and is allowed only for the files listed in `realProcess` in `server/test/kit/standard.json`,
-  each with the reason the real process is what it tests.
+  each with the reason the real process is what it tests. That list is the only exception to the check:
+  an entry names the rules its file may break and why (`loopbackServers` binds its own ports, because which
+  listener gets a request is what it tests). Every other test file keeps the whole standard.
 - **Processes through the kit.** `startProcess` records every process a test starts. One started inside
   a test must have ended when the test ends, one started in `beforeAll` when the file ends; otherwise the
   test or the file fails and the process is killed. The preload also fails the file for any child

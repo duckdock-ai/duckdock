@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, getPipeline } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { publishFlow } from '../src/flows/flow.js';
 import { pipelineGraphSave, pipelineVersions } from '../src/flows/pipelineCommands.js';
+import { scratch } from './kit/temp.js';
 
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-notes-'));
+const folder = scratch('notes');
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 createProject({ name: 'Notes', repo_path: folder, base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };

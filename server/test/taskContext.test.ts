@@ -1,8 +1,6 @@
 import './kit/core.js';
 import { replyText } from '../src/agents/adapters/types.js';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPipeline, createProject, createTask, getSetting, getTask, noteReport, saveMemory, setSetting, setTask } from '../src/db.js';
 import { peopleStore } from '../src/db/people.js';
@@ -13,6 +11,7 @@ import type { ToolContext } from '../src/knowledge/memory.js';
 import { END, PASS, START } from '../src/shapes/pipeline.shared.js';
 import { DECIDER_SETTING } from '../src/shapes/decider.shared.js';
 import '../src/tasks/taskTools.js';
+import { scratch } from './kit/temp.js';
 
 const ACCESS = 'access';
 const before = { access: getSetting(ACCESS) ?? '' };
@@ -29,7 +28,7 @@ afterAll(() => {
   for (const one of people) peopleStore.dropPerson(one.id);
 });
 
-const project = createProject({ name: 'Bridge', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-context-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Bridge', repo_path: scratch('context'), base_branch: 'main', slots: 1 });
 const pipeline = createPipeline({
   name: 'Build and decide',
   stages: [{ id: 'build', name: 'Build', kind: 'agent', agent_id: '', settings: {} }, { id: 'person', name: 'Owner decides', kind: 'human', agent_id: '', settings: {} }],

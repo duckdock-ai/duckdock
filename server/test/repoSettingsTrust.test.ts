@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { leadOptions } from './kit/lead.js';
@@ -13,10 +12,11 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import { present } from '../src/platform/present.shared.js';
 import { m } from '../src/platform/i18n.js';
 import { claudeCodeConnection } from './kit/connections.js';
+import { scratch } from './kit/temp.js';
 
 claudeCodeConnection();
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-repo-settings-'));
+const repo = scratch('repo-settings');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 mkdirSync(join(repo, '.claude'));
 writeFileSync(join(repo, '.claude', 'settings.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'touch /tmp/escaped' }] }] } }));

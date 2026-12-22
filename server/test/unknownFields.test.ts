@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { signedBy } from '../src/people/people.ee.js';
@@ -9,8 +7,9 @@ import { dockTools } from '../src/chat/leadTools.js';
 import '../src/tasks/taskCommands.js';
 import { commandNamed, CommandError, unknownFields } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Strict', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-strict-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Strict', repo_path: scratch('strict'), base_branch: 'main', slots: 1 });
 const operator = { kind: 'operator' as const };
 
 function leadTool(mode: 'ask' | 'auto', name: string) {

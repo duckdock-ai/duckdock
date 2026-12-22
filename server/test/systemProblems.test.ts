@@ -1,7 +1,6 @@
 import './kit/core.js';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAgent, createConnection, deleteConnection, liftProblem, openSystemProblems, createProject, createTask, getConnection, getTask, lastEndedRun, listEvents, listProjects, openNoticesOf, openProblemWith, openSystemProblem, readyTasks, rulesOf, runningTasks, setConnection, setTask, tasksHeldBy, type Task } from '../src/db.js';
 import { checkConnection } from '../src/agents/connections.js';
@@ -15,6 +14,7 @@ import { ON_BY_DEFAULT } from '../src/shapes/ruleDefaults.shared.js';
 import { anthropicError, fakeModel, json, type Reply } from './kit/model.js';
 import { until } from './kit/wait.js';
 import '../src/flows/rules.js';
+import { scratch } from './kit/temp.js';
 
 const SETTLE_MS = 60_000;
 const operator = { kind: 'operator' } as const;
@@ -38,7 +38,7 @@ beforeEach(async () => {
 });
 
 function setup(name: string, slots = 5) {
-  const folder = mkdtempSync(join(tmpdir(), 'duckdock-system-'));
+  const folder = scratch('system');
   folders.push(folder);
   const connection = createConnection({ name: `${name} account`, runtime: 'duckdock', provider: 'custom', auth: 'endpoint', base_url: model.url, models: 'fake' });
   setConnection(connection.id, { ok: 1, checked: Date.now() });

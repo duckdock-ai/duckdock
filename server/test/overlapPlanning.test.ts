@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, listEvents, listTasks, openConversation, setTask, updateConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -9,9 +7,10 @@ import { run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { scopePaths } from '../src/shapes/touched.shared.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
-const project = createProject({ name: 'Shop', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-overlap-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Shop', repo_path: scratch('overlap'), base_branch: 'main', slots: 1 });
 function leadTool(name: string, args: Record<string, unknown>) {
   const conversation = openConversation(project.id, signedBy());
   updateConversation(conversation.id, { mode: 'auto' });

@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, createTask, getProject, getTask, setTask } from '../src/db.js';
 import { CommandError, run } from '../src/platform/command.js';
@@ -11,6 +9,7 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import { taskUpdate } from '../src/tasks/taskCommands.js';
 import { versionAtLeast } from '../src/agents/adapters/claude.js';
 import type { RuntimeNeed } from '../src/agents/adapters/types.js';
+import { scratch } from './kit/temp.js';
 
 const operator = { kind: 'operator' } as const;
 async function refused(work: () => unknown): Promise<boolean> {
@@ -18,7 +17,7 @@ async function refused(work: () => unknown): Promise<boolean> {
   return false;
 }
 const NEEDS: RuntimeNeed[] = ['guard', 'isolation', 'readOnly', 'hosts', 'turnLimit'];
-const project = createProject({ name: 'Places', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-places-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Places', repo_path: scratch('places'), base_branch: 'main', slots: 1 });
 const saved = await run(placeSave, { name: 'node box', kind: 'docker', settings: { image: 'node:22' } }, operator);
 
 test('a container holds isolation, read-only and hosts itself, so the runtime is not asked for them', () => {

@@ -1,13 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, getTrigger, listAgents, listTasks, putTrigger, updateProject } from '../src/db.js';
 import { watchTriggers } from '../src/tasks/triggers.js';
+import { scratch } from './kit/temp.js';
 
 const MINUTE_MS = 60_000;
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-schedule-'));
+const folder = scratch('schedule');
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 test('a schedule fires on its own once its time has come, and records the task it made', async () => {

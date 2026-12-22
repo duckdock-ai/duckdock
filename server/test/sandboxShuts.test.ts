@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { runtimes } from '../src/agents/adapters/index.js';
 import { sandboxRefusal } from '../src/flows/policy.js';
@@ -8,8 +7,9 @@ import { hereOpen } from '../src/here/hereCommands.js';
 import { m } from '../src/platform/i18n.js';
 import { run } from '../src/platform/command.js';
 import { repository } from './kit/git.js';
+import { scratch } from './kit/temp.js';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-shuts-')));
+const base = realpathSync(scratch('shuts'));
 const config = join(base, 'claude-config');
 const inside = join(config, 'jobs', 'work');
 const beside = `${config}-like`;

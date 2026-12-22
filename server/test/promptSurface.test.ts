@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { createProject } from '../src/db.js';
@@ -19,8 +17,9 @@ import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
 import { offerOf } from '../src/agents/adapters/duckdock/deferral.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-prompt-'));
+const repo = scratch('prompt');
 const project = createProject({ name: 'Example', repo_path: repo, base_branch: 'main', slots: 1 });
 const AGENT_PROMPT = '<the agent prompt the operator wrote>';
 const work: ToolContext = { projectId: project.id, taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };

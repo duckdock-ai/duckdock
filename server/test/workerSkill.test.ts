@@ -1,6 +1,4 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject } from '../src/db.js';
 import { runToolsOf } from '../src/flows/bridge.js';
@@ -9,10 +7,11 @@ import type { ToolContext } from '../src/knowledge/memory.js';
 import { setSkillEnabled, skillsPrompt, taskSkills } from '../src/knowledge/skills.js';
 import { WORKER_SKILL } from '../src/knowledge/skills.shared.js';
 import { m } from '../src/platform/i18n.js';
+import { scratch } from './kit/temp.js';
 
 afterAll(() => setSkillEnabled(WORKER_SKILL, true));
 
-const project = createProject({ name: 'Worked', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-worker-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Worked', repo_path: scratch('worker'), base_branch: 'main', slots: 1 });
 const POINTER = `load it with skill_read`;
 
 test('every task agent gets the worker skill without anyone picking it, as one pointer line and not in the list of skills', () => {

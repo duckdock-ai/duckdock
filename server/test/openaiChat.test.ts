@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { chatCompat, chatRequest, openaiChatTurn, openaiChatTurns, type ChatBody, type ChatStreams } from '../src/agents/openaiChatTurn.js';
@@ -12,8 +11,9 @@ import { runLoop } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, Message, ModelPort, ToolDecl, TurnEvent, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
+import { scratch as scratchFolder } from './kit/temp.js';
 
-const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+const scratch = scratchFolder('scratch');
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const OUTPUT = 1000;
