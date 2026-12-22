@@ -2,10 +2,12 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { NO_LIVE, withDeltas, withoutSettled, type LiveTurn } from '../../../server/src/chat/turnParts.shared';
 import { api, onChat, type ChatLine, type ChatQuestion } from '../platform/api';
 import type { Aside } from './Asides';
+import { draftKept } from '../platform/drafts';
+import type { Draft } from '../../../server/src/platform/draft.shared';
 
 export interface Queued { id: string; text: string; images: string[]; sender: string; after: boolean }
 export interface Taken { text: string; images: { type: string; data: string; name?: string }[] }
-interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion | null; queued?: Queued[]; held?: boolean; rewound?: boolean; conversation?: string; asides?: Aside[]; live?: LiveTurn }
+interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion | null; queued?: Queued[]; held?: boolean; rewound?: boolean; conversation?: string; asides?: Aside[]; live?: LiveTurn; draft?: Draft | null }
 
 const SETTLED_ROLES = new Set<string>(['agent', 'thinking']);
 const settledKind = (role: string) => (role === 'agent' ? 'text' : role);
@@ -26,7 +28,7 @@ export function useConversation(projectId: string, me: string | null, onReturned
   const open = useRef('');
   useEffect(() => {
     const fetchChat = () => api<Fetched>(path)
-      .then((d) => { open.current = d.conversation ?? ''; setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setHeld(d.held === true); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); setState('ready'); })
+      .then((d) => { open.current = d.conversation ?? ''; setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setHeld(d.held === true); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); if (d.draft) draftKept(d.draft); setState('ready'); })
       .catch(() => setState('failed'));
     void fetchChat();
     const caughtUp = () => { void fetchChat(); };

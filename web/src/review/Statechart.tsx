@@ -6,7 +6,7 @@ import { keyedSteps, type StepKey } from './stepKeys';
 import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
 import { PanZoom } from '../platform/PanZoom';
-import { BOX, FLOW, LINE_HEIGHT, layOut, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
+import { BOX, FLOW, LINE_HEIGHT, layOut, SEPARATE_ARROWS, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
 
 const CORNER = 8;
 const BOX_RADIUS = 9;
@@ -45,7 +45,7 @@ function useLayout(chart: Statechart, flow: Flow): Laid | null {
   const [laid, setLaid] = useState<{ of: Statechart; laid: Laid } | null>(null);
   useEffect(() => {
     let current = true;
-    void layOut(chart, getComputedStyle(document.body).fontFamily, flow).then((made) => { if (current) setLaid({ of: chart, laid: made }); });
+    void layOut(chart, getComputedStyle(document.body).fontFamily, flow, new Map(), SEPARATE_ARROWS).then((made) => { if (current) setLaid({ of: chart, laid: made }); });
     return () => { current = false; };
   }, [chart, flow]);
   return laid?.of === chart ? laid.laid : null;
@@ -80,15 +80,16 @@ function BoxShape({ box, phase, hot, onPick }: { box: Box; phase: string; hot: b
 }
 
 function ArrowShape({ arrow, hot }: { arrow: Arrow; hot: boolean }) {
+  const head = `url(#sc-head${hot ? '-hot' : ''})`;
   return (
     <g className={`sc-arrow${hot ? ' hot' : ''}`}>
-      <path d={pathOf(arrow.points)} markerEnd={`url(#sc-head${hot ? '-hot' : ''})`} />
-      {arrow.label && (
-        <>
-          <rect x={arrow.label.x} y={arrow.label.y} width={arrow.label.width} height={arrow.label.height} rx={TEXT_SHIFT} />
-          <text x={arrow.label.x + arrow.label.width / HALF} y={arrow.label.y + arrow.label.height - TEXT_SHIFT} textAnchor="middle">{arrow.label.text}</text>
-        </>
-      )}
+      <path d={pathOf(arrow.points)} markerEnd={head} markerStart={arrow.both ? head : undefined} />
+      {arrow.labels.map((label) => (
+        <g key={`${label.x}:${label.y}`}>
+          <rect x={label.x} y={label.y} width={label.width} height={label.height} rx={TEXT_SHIFT} />
+          <text x={label.x + label.width / HALF} y={label.y + label.height - TEXT_SHIFT} textAnchor="middle">{label.text}</text>
+        </g>
+      ))}
     </g>
   );
 }

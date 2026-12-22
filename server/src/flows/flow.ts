@@ -118,6 +118,22 @@ export function stepStarted(taskId: string): number {
   return (run && flowStore.openStep(run.id)?.started) ?? Date.now();
 }
 
+const SAME_VISIT: FlowStep['status'][] = ['held', 'stopped'];
+export function stepVisitStarted(taskId: string): number {
+  const task = getTask(taskId);
+  const run = task && current(task);
+  const steps = run ? flowStore.steps(run.id) : [];
+  const open = steps.at(-1);
+  if (!open || open.status !== 'running') return Date.now();
+  let started = open.started;
+  for (let at = steps.length - 2; at >= 0; at -= 1) {
+    const before = steps[at];
+    if (!before || before.node_id !== open.node_id || !SAME_VISIT.includes(before.status)) break;
+    started = before.started;
+  }
+  return started;
+}
+
 export function stepFailed(taskId: string): number {
   const task = getTask(taskId);
   const run = task && current(task);

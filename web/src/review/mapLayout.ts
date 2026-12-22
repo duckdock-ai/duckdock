@@ -65,7 +65,7 @@ function elbowsOf(links: Link[], boxes: Box[]): Arrow[] {
     const start = { x: from.x + from.width, y: from.y + from.height / 2 };
     const end = { x: to.x, y: to.y + to.height / 2 };
     const middle = (start.x + end.x) / 2;
-    return [{ id: `map:${i}`, from: link.from, to: link.to, label: null, points: [start, { x: middle, y: start.y }, { x: middle, y: end.y }, end] }];
+    return [{ id: `map:${i}`, from: link.from, to: link.to, both: false, labels: [], points: [start, { x: middle, y: start.y }, { x: middle, y: end.y }, end] }];
   });
 }
 

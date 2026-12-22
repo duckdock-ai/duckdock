@@ -7,6 +7,28 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **An open draft comes back after a page reload.** The interface held a draft of the lead agent only from the
+  event that announced it, so a reload lost it while the lead still waited for the answer. The conversation now
+  carries its open draft, and the draft shows again, filled in, where it was.
+- **The chat's running line says what the lead is doing in plain words.** It showed the tool name and its input in
+  a code font ("draft I split…", "Delete a task"); it now reads "Preparing a draft", "Looking over the tasks",
+  "Reading a file" and so on, in the font of the chat.
+- **Statecharts read at a glance.** Steps between the same two states are one arrow: a step back and forth gets a
+  head at each end with each letter beside the head it belongs to, steps one way with different letters share one
+  arrow with the letters together, and a step that stays in its state is one compact loop. Arrows no longer merge
+  into shared trunks. The todo chart went from 30 arrows with about 70 crossings to 15 arrows with one.
+- **Deleting a conversation while the lead answers no longer stops DuckDock.** The answer was stopped, but its last
+  lines were still written to the conversation that was gone, and the server ended. A line for a conversation that
+  no longer exists is now dropped, so the answer ends quietly; the same holds when the whole project is deleted
+  during an answer, and for a `!command` whose output comes after its conversation was deleted.
+- **The title DuckDock gives a new conversation no longer offers Undo.** The first message names the conversation by
+  itself; that title was kept as the person's own change, so "Changed title of …" covered the draft and the board.
+  Only a title the person sets is a change they can undo.
+- **A download cut off by the server now fails in the sandbox instead of looking whole.** When the server reset
+  the connection partway through, the sandbox proxy closed the agent's side as if the download had finished. A
+  package manager then saw a short file, reported "Integrity check failed for tarball", and could hang. The proxy
+  now passes the reset on to the agent's program, in a CONNECT tunnel and in a plain request, so the program sees
+  the failure and retries. An answer the server finishes still ends normally.
 - **Finished work is no longer marked "Ended without a report" too early.** A worker that changed files and ended
   with a message instead of `report_result` was taken at its word at once, so the request to report never came and
   the task said it ended without a report. It now gets that one request first; only if it still does not report is its
@@ -146,13 +168,37 @@ version is cut is in `RELEASING.md`.
   restart it, and one killed while starting is reported at once.
 - **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
+- **A started process answers with what really happened.** Starting a dev server or a project command waited for
+  nothing and answered with the port DuckDock offered, so a command that failed at once or a server that ignores
+  `PORT` was reported running at an address nothing answered on. A start now settles for a few seconds and answers
+  with the exit code and last output of a command that ended, or with the port the process really listens on.
+- **Starting an epic starts all of it, in order.** Asked to start an epic, the lead agent queued its first step and said
+  the rest would follow, but they stayed in the backlog. Starting the epic itself now queues every step still in the
+  backlog, each waiting for the one before, and the lead agent says only what the answer shows.
+- **The model check can be found and installed where it is needed.** The lead agent did not know DuckDock checks models
+  and sent people to a pipeline step they did not have. It now knows the check, what the machine lacks and how to
+  install the checker; a task waiting for the checker shows Install itself; Settings › Models › Model check has it, and
+  the settings search finds it by model check, TLA+, TLC or Java. A task agent told the checker is missing asks the
+  person instead of downloading it.
+- **Discuss and Plan wait for you.** The lead agent took a described wish as a request to create the task, so Discuss
+  created tasks and Plan created a whole plan when asked for one. Now only words that ask for the change itself make
+  it; otherwise Discuss proposes and Plan drafts.
+- **Models are called by their names.** The line about the lead agent changing models showed ids such as
+  `claude-haiku-5-5`, and an agent that follows the lead's account showed `haiku`; both now show names such as Haiku 5.5.
+- **A report's checks are found where they ran.** The report check said "no tool call of this step ran" for a dev
+  server started with `start_process` and named by its command, for a page opened in the browser, and for a command
+  that ran before the step waited for an answer. All three now count.
+- **A process that crashed is not said to be killed from outside.** A process that ended on a signal DuckDock did not
+  send, such as Node's SIGABRT, was described as killed from outside DuckDock. The task now names the signal and says
+  only that DuckDock did not send it.
 
 ### Changed
 
+- **DuckDock needs Bun 1.5 or newer.** The installer, `duckdock doctor` and the build use Bun 1.5.0. Bun 1.3 could
+  neither send nor see a connection reset, which the proxy fix above needs. The installer upgrades an older Bun.
 - **Your own skills can be turned off as a whole.** The skills of `~/.claude/skills` and `~/.agents/skills` and those
   of plugins have a switch beside their group on the Skills page (`skill.source`); while it is off none of them
   reaches an agent, also one added later.
-
 - **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
   kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both
   start from their defaults. Choose them again there if you had set them (`service_terms_*` and `service_doubt_*`

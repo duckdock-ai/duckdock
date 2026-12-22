@@ -1979,6 +1979,9 @@ export interface Dict {
     stepsExplored: string;
     stepsWorked: string;
     workingNow: string;
+    stepNow: Record<string, string>;
+    stepNowCommand: string;
+    stepNowOther: (tool: string) => string;
     workedSeconds: (seconds: number) => string;
     workedMinutes: (minutes: number, seconds: number) => string;
     stepSaid: {
@@ -4991,6 +4994,9 @@ export interface Dict {
       missing: (checker: string, version: string) => string;
       install: (checker: string) => string;
       installing: string;
+      title: string;
+      hint: string;
+      words: string;
     };
     kinds: Record<string, {
       label: string;

@@ -7,7 +7,7 @@ export const TIMEOUT_MS = 10_000;
 export const headers = (): Record<string, string> => { const key = localKey(); return key ? { [LOCAL_HEADER]: key } : {}; };
 
 const TIMED_OUT = 'TimeoutError';
-const REFUSED = 'ConnectionRefused';
+const REFUSED = 'ECONNREFUSED';
 const errorField = (e: unknown, field: 'name' | 'code') => (e && typeof e === 'object' ? String(Reflect.get(e, field) ?? '') : '');
 
 function unreached(e: unknown, timeout: number): Unreached {

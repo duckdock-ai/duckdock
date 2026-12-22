@@ -1,5 +1,7 @@
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { ServiceModels } from './ServiceModels';
+import { MODEL_CHECKER_MARK, ModelTool } from '../platform/ModelTool';
+import { SettingGroup } from '../platform/SettingRows';
 import { LocalModels } from './LocalModels';
 import { useLocalCatalog, useLocalServer } from './localHooks';
 import { ModelPropertiesBlock } from './ModelProperties';
@@ -302,6 +304,7 @@ export function ModelsPanel({ connections, agents: list, lead, runtimes, notify 
       {!offered && <Text color="secondary">{t.common.loading}</Text>}
       <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).filter(throughCatalog).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
       <ServiceModels connections={connections} runtimes={runtimes} notify={notify} />
+      <SettingGroup mark={MODEL_CHECKER_MARK} title={t.steps.modelTool.title} hint={t.steps.modelTool.hint}><ModelTool /></SettingGroup>
       {target && ownAddress && <OwnAddressDialog key={target.id} start={target.baseUrl ?? ''} onClose={() => setAdding(null)} notify={notify} />}
       {target && !ownAddress && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}
     </div>

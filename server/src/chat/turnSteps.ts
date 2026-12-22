@@ -17,7 +17,7 @@ function planBoard(projectId: string, conversationId: string) {
     const next = plannedBy(items, call);
     if (planText(next) === planText(items) && (line !== null || !next.length)) return;
     items = next;
-    if (line === null) line = addChat(projectId, 'plan', planText(items), { conversationId }).id;
+    if (line === null) line = addChat(projectId, 'plan', planText(items), { conversationId })?.id ?? null;
     else setChatText(line, planText(items));
   };
 }
@@ -25,7 +25,7 @@ function planBoard(projectId: string, conversationId: string) {
 interface Open { line: number | null; name: string; input: unknown; started: number }
 interface Call { id: string; name: string; input: unknown }
 interface Result { id: string; ok: boolean; output: string; data: unknown }
-export function turnSteps(projectId: string, conversationId: string, say: (role: 'tool', text: string) => { id: number }) {
+export function turnSteps(projectId: string, conversationId: string, say: (role: 'tool', text: string) => { id: number } | undefined) {
   const open = new Map<string, Open>();
   const plan = planBoard(projectId, conversationId);
   return {
@@ -33,7 +33,7 @@ export function turnSteps(projectId: string, conversationId: string, say: (role:
       const name = block.name.replace(DUCKDOCK_TOOL, '');
       if (HIDDEN_TOOLS.has(name)) return false;
       const planned = PLAN_CHANGES.includes(name);
-      const line = planned ? null : say('tool', `${name} ${JSON.stringify(block.input).slice(0, TOOL_INPUT_CHARS)}`).id;
+      const line = planned ? null : say('tool', `${name} ${JSON.stringify(block.input).slice(0, TOOL_INPUT_CHARS)}`)?.id ?? null;
       open.set(block.id, { line, name, input: block.input, started: Date.now() });
       return !planned;
     },
