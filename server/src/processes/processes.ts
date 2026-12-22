@@ -180,6 +180,7 @@ function news(id: string, waitMs: number): Promise<void> {
   const until = Date.now() + waitMs;
   return new Promise((resolve) => {
     const step = setInterval(() => {
+      look(id);
       const held = live.get(id);
       if (held && !held.output.hasUnread() && Date.now() < until) return;
       clearInterval(step);
@@ -264,7 +265,8 @@ export const processPoll = define({
   run: async ({ id, wait_ms }, actor) => {
     const mine = actor.kind === 'agent';
     if (wait_ms > 0 && reach(id, actor).state !== 'ended') await news(id, wait_ms);
-    await heard(reach(id, actor).id);
+    look(reach(id, actor).id);
+    await heard(id);
     const p = reach(id, actor);
     const read = mine ? redactedRead(outputOf(id).unread(ANSWER_BYTES)) : { output: redacted(outputOf(id).tail(ANSWER_BYTES)), missed: false };
     return { ...shownProcess(p), ...read, ...runningFor(p), next: nextStep(p) };
