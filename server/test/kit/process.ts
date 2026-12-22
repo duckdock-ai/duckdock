@@ -68,8 +68,11 @@ function processTable(): { pid: number; ppid: number; state: string; command: st
     .filter((row) => row.pid !== ran.pid);
 }
 
+const own = new Set<number>();
+export const keepOwn = (pid: number): void => { own.add(pid); };
+
 export function liveDescendants(root = process.pid): Live[] {
-  const table = processTable();
+  const table = processTable().filter((row) => !own.has(row.pid));
   const found: Live[] = [];
   const parents = [root];
   for (let parent = parents.shift(); parent !== undefined; parent = parents.shift()) {
