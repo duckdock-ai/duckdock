@@ -33,6 +33,11 @@ version is cut is in `RELEASING.md`.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
+- **A sandboxed install works under a home folder that holds a `package.json`.** On macOS a `package.json`, lock file
+  or other project file in a folder above the project (a stray `~/package.json`, for one) was closed, and Bun, which
+  looks for them in every folder above, stopped with `EPERM` while installing a package with an install script. The
+  project files a tool looks up in the folders above a working copy are now readable there, under seatbelt and
+  bubblewrap alike; `.npmrc`, `.yarnrc`, `.netrc` and the other files with tokens beside them stay closed.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
