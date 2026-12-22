@@ -1,6 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { actionOf, type ActionItem, type LeadAction } from '../../../server/src/chat/action.shared';
+import { actionItemName, actionOf, type ActionItem, type LeadAction } from '../../../server/src/chat/action.shared';
 import type { PointKind } from '../../../server/src/platform/pointer.shared';
 import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
@@ -41,17 +41,18 @@ export function ActionCard({ line }: { line: ChatLine }) {
   const openAll = OPENS_ALL[action.kind];
   const icon = ICON[action.kind];
   const many = rest.length > 0;
+  const nameOf = (item: ActionItem) => actionItemName(action.kind, item, t.flow.params.names);
   return (
     <div id={chatLineId(line.id)} className={`action-card${many ? ' many' : ''}`}>
       {icon && <span className="action-card-icon" aria-hidden="true"><NavIcon name={icon} /></span>}
       <span className="action-card-text">
         <Header action={action} />
-        {!many && first.title && <span className="action-card-title"><Text wordBreak="break-word">{first.title}</Text><ProjectBadge id={first.project} home={line.project_id} /></span>}
+        {!many && nameOf(first) && <span className="action-card-title"><Text wordBreak="break-word">{nameOf(first)}</Text><ProjectBadge id={first.project} home={line.project_id} /></span>}
         {many && (
           <ul className="action-card-items">
             {action.items.map((item) => (
               <li key={item.id}>
-                {open ? <button type="button" className="link" onClick={() => open(line.project_id, item)}>{item.title || item.id}</button> : <Text wordBreak="break-word">{item.title || item.id}</Text>}
+                {open ? <button type="button" className="link" onClick={() => open(line.project_id, item)}>{nameOf(item)}</button> : <Text wordBreak="break-word">{nameOf(item)}</Text>}
                 <ProjectBadge id={item.project} home={line.project_id} />
               </li>
             ))}

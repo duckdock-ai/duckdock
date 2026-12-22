@@ -16,3 +16,5 @@ export function actionOf(text: string): LeadAction | undefined {
   const items = Array.isArray(raw?.items) ? raw.items.flatMap(itemOf) : [];
   return kind && act && items.length ? { kind, act, items, by: isText(raw?.by) ? raw.by : '' } : undefined;
 }
+
+export const actionItemName = (kind: PointKind, item: ActionItem, settingNames: Record<string, string>): string => (kind === 'setting' ? settingNames[item.id] ?? item.title : item.title) || item.id;

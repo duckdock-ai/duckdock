@@ -7,7 +7,7 @@ const DELIVERY_KINDS = ['merge', 'push', 'pull'];
 const WRITING_KIND = 'work';
 const READ_LIMIT = 'read';
 
-const taskRow = z.object({ id: z.string(), project: z.string(), title: z.string(), description: z.string(), brief: z.string(), kind: z.string(), parent_id: z.string().nullable(), needs: z.string(), agent_id: z.string().nullable(), pipeline_id: z.string().nullable(), follow_up: z.string(), pages: z.string(), created: z.number() });
+const taskRow = z.object({ id: z.string(), project: z.string(), title: z.string(), description: z.string(), brief: z.string(), kind: z.string(), parent_id: z.string().nullable(), needs: z.string(), agent_id: z.string().nullable(), pipeline_id: z.string().nullable(), follow_up: z.string(), pages: z.string(), skills: z.string(), created: z.number() });
 const agentRow = z.object({ id: z.string(), name: z.string(), read_only: z.number() });
 const pipelineRow = z.object({ id: z.string(), name: z.string(), stages: z.string() });
 const stageShape = z.array(z.object({ kind: z.string(), agent_id: z.string().default(''), limits: z.object({ files: z.string().optional() }).optional() }));
@@ -21,7 +21,7 @@ const triggerRow = z.object({ pipeline_id: z.string().nullable(), agent_id: z.st
 const projectRow = z.object({ pipeline_id: z.string().nullable() });
 const projectName = z.object({ id: z.string(), name: z.string() });
 const PROPOSED_COMMAND = 'task.create';
-const proposedInput = z.object({ project_id: z.string().optional(), title: z.string().default(''), description: z.string().default(''), brief: z.unknown().optional(), kind: z.string().default('task'), parent_id: z.string().nullable().optional(), needs: z.array(z.string()).default([]), agent_id: z.string().nullable().optional(), pipeline: z.string().nullable().optional(), follow_up: z.string().optional(), pages: z.array(z.string()).default([]), changes_files: z.boolean().optional() });
+const proposedInput = z.object({ project_id: z.string().optional(), title: z.string().default(''), description: z.string().default(''), brief: z.unknown().optional(), kind: z.string().default('task'), parent_id: z.string().nullable().optional(), needs: z.array(z.string()).default([]), agent_id: z.string().nullable().optional(), pipeline: z.string().nullable().optional(), follow_up: z.string().optional(), pages: z.array(z.string()).default([]), skills: z.array(z.string()).default([]), changes_files: z.boolean().optional() });
 const proposalText = z.object({ items: z.array(z.object({ command: z.string(), input: z.unknown() })) });
 
 type Agent = z.infer<typeof agentRow>;
@@ -60,7 +60,7 @@ function proposedTasks(texts: string[], home: string, projects: z.infer<typeof p
     const input = read.data;
     return [{
       id: `proposed-${at}`, project: projects.find((p) => p.id === input.project_id)?.name ?? home, title: input.title, description: input.description, objective: objectiveOf(input.brief), kind: input.kind, parent: input.parent_id ?? null, needs: input.needs,
-      ...proposedRoute(input, agents, pipelines), started: false, followUp: (input.follow_up ?? '').trim() !== '', pages: input.pages.length, changesFiles: input.changes_files ?? null,
+      ...proposedRoute(input, agents, pipelines), started: false, followUp: (input.follow_up ?? '').trim() !== '', pages: input.pages.length, skills: input.skills, changesFiles: input.changes_files ?? null,
     }];
   });
 }
@@ -79,14 +79,14 @@ export function madeIn(home: string, projectId: string, since: number, seen: { s
   const db = new Database(join(home, 'duckdock.db'), { readonly: true });
   try {
     const all = <T>(shape: z.ZodType<T>, sql: string, ...params: (string | number)[]) => z.array(shape).parse(db.query(sql).all(...params));
-    const tasks = all(taskRow, 'SELECT t.id, p.name AS project, t.title, t.description, t.brief, t.kind, t.parent_id, t.needs, t.agent_id, t.pipeline_id, t.follow_up, t.pages, t.created FROM tasks t JOIN projects p ON p.id = t.project_id ORDER BY t.created');
+    const tasks = all(taskRow, 'SELECT t.id, p.name AS project, t.title, t.description, t.brief, t.kind, t.parent_id, t.needs, t.agent_id, t.pipeline_id, t.follow_up, t.pages, t.skills, t.created FROM tasks t JOIN projects p ON p.id = t.project_id ORDER BY t.created');
     const agents = all(agentRow, 'SELECT id, name, read_only FROM agents');
     const pipelines = all(pipelineRow, 'SELECT id, name, stages FROM pipelines');
     const events = all(eventRow, "SELECT task_id, detail FROM events WHERE kind = 'system'");
     const made: MadeTask[] = tasks.filter((t) => !seen.before.has(t.id)).map((t) => ({
       id: t.id, project: t.project, title: t.title, description: t.description, objective: objectiveOf(jsonOf(t.brief)), kind: t.kind, parent: t.parent_id, needs: ids.parse(JSON.parse(t.needs)),
       ...routeOf(t, agents, pipelines),
-      started: seen.started.has(t.id), followUp: t.follow_up.trim() !== '', pages: ids.parse(JSON.parse(t.pages)).length,
+      started: seen.started.has(t.id), followUp: t.follow_up.trim() !== '', pages: ids.parse(JSON.parse(t.pages)).length, skills: ids.parse(JSON.parse(t.skills)),
       changesFiles: changesFilesOf(events.filter((e) => e.task_id === t.id).map((e) => e.detail)),
     }));
     const calls = all(chatRow, "SELECT text FROM chat WHERE project_id = ? AND role = 'tool' AND ts >= ? ORDER BY id", projectId, since).map((row) => row.text);

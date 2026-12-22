@@ -42,11 +42,11 @@ published repository leaves `evals/results/` out.
     `lead-evidence-kind` an `evidence.kind_save` for UI tasks. The cell ends once a draft is saved and the
     lead agent is quiet (outcome `drafted`; `no_draft` when it ends without one), so it costs only the lead
     agent's turns.
-- `src/shape/` — the `shape` suite (`--suite=evals/src/shape/index.ts`): eighteen requests to the lead agent
+- `src/shape/` — the `shape` suite (`--suite=evals/src/shape/index.ts`): nineteen requests to the lead agent
   that need different shapes of work — an answer in the chat, one reading task, one writing task, two
   separate tasks, a draft schedule, a prototype that is never merged, an epic with a study, an open wish to learn about outside tools, a decision of
   the person or a long plan in a project without a folder, the continuation of an open epic, a
-  suggestion of `duckdock here`, and a wish described in Discuss that is proposed, not made. The cell ends after the lead agent's turn (`leadOnly`): a task it starts
+  suggestion of `duckdock here`, a wish described in Discuss that is proposed, not made, and a request for a model check whose task carries the `model-check` skill. The cell ends after the lead agent's turn (`leadOnly`): a task it starts
   is put back in the backlog at once and counted as started, a draft it proposes is saved, any other
   question is put aside. The graders read what was made (`src/lib/made.ts`): tasks with their kind,
   epic, needs, whether the route writes or delivers, follow_up, changes_files and pages, and the saved

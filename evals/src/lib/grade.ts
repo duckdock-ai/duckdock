@@ -9,7 +9,7 @@ const PASSED = /^\(pass\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const HIDDEN_PREFIX = 'eval-hidden-';
 
-export interface MadeTask extends MadeRoute { id: string; project: string; title: string; description: string; objective: string; kind: string; parent: string | null; needs: string[]; started: boolean; followUp: boolean; changesFiles: boolean | null; pages: number }
+export interface MadeTask extends MadeRoute { id: string; project: string; title: string; description: string; objective: string; kind: string; parent: string | null; needs: string[]; started: boolean; followUp: boolean; changesFiles: boolean | null; pages: number; skills: string[] }
 
 export interface MadeRoute { writes: boolean; delivers: boolean; route: string }
 
