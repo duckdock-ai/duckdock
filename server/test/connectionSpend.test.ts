@@ -4,6 +4,8 @@ import { connectionSpend, budgetWindow } from '../src/agents/connectionSpend.js'
 import { connectionSpendOf, connectionUpdate } from '../src/agents/connectionCommands.js';
 import { requireConnection, seal } from '../src/agents/connections.js';
 import { pricedOf } from '../src/agents/prices.js';
+import { checkRun } from '../src/agents/checkRuns.js';
+import { runSpend } from '../src/agents/runSpend.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
 
@@ -41,13 +43,36 @@ test('an API key connection shows what DuckDock spent through it in dollars at l
   }
 });
 
-test('a model without a known price is named, since it is counted at the reference price', () => {
-  const local = made({ name: 'Own server', runtime: 'claude-code', auth: 'endpoint', base_url: 'http://127.0.0.1:9', models: 'house-model' });
+test('a remote model without a known price is named, since its figures are an estimate at the reference price', () => {
+  const remote = made({ name: 'Own server', runtime: 'claude-code', auth: 'endpoint', base_url: 'https://models.example.com', models: 'house-model' });
   try {
-    spent(local.id, 'house-model', 1000, 10);
-    expect(run(connectionSpendOf, { id: local.id }, operator).unpriced).toEqual(['house-model']);
+    spent(remote.id, 'house-model', 1000, 10);
+    const shown = run(connectionSpendOf, { id: remote.id }, operator);
+    expect(shown.unpriced).toEqual(['house-model']);
+    expect(shown.here).toBe(false);
+    expect(shown.total).toBeGreaterThan(0);
   } finally {
-    deleteConnection(local.id);
+    deleteConnection(remote.id);
+  }
+});
+
+test('a model served on this machine costs nothing, whatever its name', async () => {
+  const addresses = ['http://localhost:11434/v1', 'http://127.0.0.1:58010/v1', 'http://[::1]:1234/v1'];
+  for (const base_url of addresses) {
+    const here = made({ name: 'Ollama', runtime: 'duckdock', auth: 'endpoint', provider: 'ollama', base_url, models: 'qwen3:1.7b' });
+    try {
+      await checkRun(here, 'duckdock', 'qwen3:1.7b', async () => ({ spent: { tokens_in: 323_854, tokens_out: 8825 }, model: 'qwen3:1.7b' }));
+      const work = runSpend('qwen3:1.7b');
+      work.servedBy(here);
+      work.pulse({ started: 0, input: 41_733, tokens: 5391, thinking: null, thought: 0 });
+      const id = newId();
+      startRunRow({ id, kind: RUN_KIND.work, projectId: project.id, agent: 'Coder', runtime: 'duckdock', model: 'qwen3:1.7b', connectionId: here.id });
+      endRunRow(id, 'ok', work.total(), 'qwen3:1.7b');
+      const shown = run(connectionSpendOf, { id: here.id }, operator);
+      expect({ base_url, total: shown.total, unpriced: shown.unpriced, here: shown.here }).toEqual({ base_url, total: 0, unpriced: [], here: true });
+    } finally {
+      deleteConnection(here.id);
+    }
   }
 });
 

@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { fakeServersArePaid } from './kit/server.js';
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,7 +21,8 @@ const READING = 'A sign-in form with a red error under the password.\nText in th
 const model = scriptedModel([{ text: READING }]);
 const connection = createConnection({ name: 'Sees pictures', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm' });
 setConnection(connection.id, { ok: 1, checked: Date.now() });
-afterAll(() => { model.stop(); deleteConnection(connection.id); forgetSettingsStartingWith('service_pictures'); forgetSettingsStartingWith('knowledge_pictures'); });
+const pricedAgain = fakeServersArePaid();
+afterAll(() => { pricedAgain(); model.stop(); deleteConnection(connection.id); forgetSettingsStartingWith('service_pictures'); forgetSettingsStartingWith('knowledge_pictures'); });
 
 const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };

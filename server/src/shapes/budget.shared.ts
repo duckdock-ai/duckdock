@@ -7,7 +7,7 @@ export type SpendUnit = (typeof SPEND_UNITS)[number];
 
 export interface BudgetState { limit: number; spent: number; left: number; period: BudgetPeriod; since: number | null; resets: number | null }
 export interface OrganizationCosts { failed: boolean; detail: string; total: number | null; since: number | null }
-export interface ConnectionSpend { unit: SpendUnit; today: number; month: number; total: number; unpriced: string[]; budget: BudgetState | null }
+export interface ConnectionSpend { unit: SpendUnit; here: boolean; today: number; month: number; total: number; unpriced: string[]; budget: BudgetState | null }
 
 const CENTS = 2;
 const SMALL_DIGITS = 4;

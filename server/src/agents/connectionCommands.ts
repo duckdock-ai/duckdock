@@ -180,7 +180,7 @@ export const connectionCheck = define({
 export const connectionSpendOf = define({
   name: 'connection.spend',
   effect: 'read',
-  description: 'What DuckDock itself spent through a connection: today, this calendar month and in total, in dollars at the list prices of the model catalog for a connection billed per use (api_key, endpoint) and in weighted tokens for a subscription. unpriced names the models with no known price, counted at the price of the reference model. budget, when one is set, gives limit, spent, left, period, since and when it renews (resets, null for none). The provider does not report the remaining credit of an ordinary API key, so spend made outside DuckDock is not in these figures.',
+  description: 'What DuckDock itself spent through a connection: today, this calendar month and in total, in dollars at the list prices of the model catalog for a connection billed per use (api_key, endpoint) and in weighted tokens for a subscription. here is true for a model served on this machine (a loopback address: Ollama, LM Studio, This computer), which costs nothing; unpriced names the other models with no known price, an estimate at the price of the reference model. budget, when one is set, gives limit, spent, left, period, since and when it renews (resets, null for none). The provider does not report the remaining credit of an ordinary API key, so spend made outside DuckDock is not in these figures.',
   input: z.object({ id: z.string() }),
   run: ({ id }) => {
     const c = getConnection(id);

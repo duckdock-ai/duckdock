@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { askService, placeService } from '../agents/ask.js';
 import { connectionBudgetSpent } from '../agents/connections.js';
-import { dollarsOf, weighedOf } from '../agents/prices.js';
+import { dollarsOf, servedHere, weighedOf } from '../agents/prices.js';
 import { dailyBudgetSpent, keepPictureReading, pictureReading, RUN_KIND, weeklyBudgetSpent, type Project } from '../db.js';
 import { picturesCap, serviceChosen, serviceRun } from '../settings/config.js';
 import type { DocumentPicture, LeftOut, PictureRead, Skipped } from './documentShapes.shared.js';
@@ -20,9 +20,9 @@ export const hashOfPicture = (bytes: Uint8Array) => createHash('sha256').update(
 export interface Waiting { pictures: number; tokens: number; dollars: number }
 export interface Readings { texts: (string | null)[]; recognized: { index: number; chars: number }[]; skipped: Skipped[]; waiting: Waiting | null; error: string; model: string }
 
-export function estimateOf(model: string, pictures: Pick<DocumentPicture, 'read'>[]): Waiting {
+export function estimateOf(model: string, pictures: Pick<DocumentPicture, 'read'>[], free = false): Waiting {
   const spent = pictures.reduce((sum, p) => ({ tokens_in: sum.tokens_in + ESTIMATE[p.read].input, tokens_out: sum.tokens_out + ESTIMATE[p.read].output }), { tokens_in: 0, tokens_out: 0 });
-  const weighted = weighedOf(model, spent);
+  const weighted = weighedOf(model, spent, free);
   return { pictures: pictures.length, tokens: spent.tokens_in + spent.tokens_out, dollars: dollarsOf(weighted) };
 }
 
@@ -48,7 +48,7 @@ export async function readPictures(project: Project, pictures: DocumentPicture[]
   const role = serviceRun('pictures');
   const place = await placeService(role);
   out.model = place.model;
-  if (pending.length > picturesCap() && !allowed) return finish({ ...out, waiting: estimateOf(place.model, pending.flatMap((i) => pictures[i] ?? [])), skipped: leftOut(pending, pictures, 'waiting') }, hashes, pictures);
+  if (pending.length > picturesCap() && !allowed) return finish({ ...out, waiting: estimateOf(place.model, pending.flatMap((i) => pictures[i] ?? []), servedHere(place.connection)), skipped: leftOut(pending, pictures, 'waiting') }, hashes, pictures);
   for (const [at, index] of pending.entries()) {
     const picture = pictures[index];
     if (!picture) continue;

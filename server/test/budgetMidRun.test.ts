@@ -7,6 +7,7 @@ import { scriptedModel, type FakeTurn, type ScriptedModel } from './kit/model.js
 import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
+import { fakeServersArePaid } from './kit/server.js';
 import { dollarsOf, REFERENCE_MODEL, weighedOf } from '../src/agents/prices.js';
 
 const TEST_WITHIN_MS = 120_000;
@@ -42,7 +43,8 @@ beforeAll(async () => {
   await dock.call('connection.check', { id: connection.id }, z.unknown());
   agentId = (await dock.call('agent.create', { name: 'Coder on credits', runtime: 'duckdock', model: 'm', connection_id: connection.id }, idShape)).id;
 }, TEST_WITHIN_MS);
-afterAll(async () => { await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
+const pricedAgain = fakeServersArePaid();
+afterAll(async () => { pricedAgain(); await dock.stop(); model.stop(); rmSync(repo, { recursive: true, force: true }); });
 
 const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 

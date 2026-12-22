@@ -12,7 +12,7 @@ import { BACKGROUND_KINDS, RUN_KIND } from '../src/db.js';
 import { weekOf } from '../src/notify/week.js';
 import { until } from './kit/wait.js';
 import { dollarsOf } from '../src/agents/prices.js';
-import { fakeServer } from './kit/server.js';
+import { fakeServer, fakeServersArePaid } from './kit/server.js';
 
 const MODEL = 'gpt-5-mini';
 const IN = 1000;
@@ -26,7 +26,8 @@ const server = fakeServer((request) => {
 const own = createConnection({ name: 'Background', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: MODEL, secret: seal('key') });
 setConnection(own.id, { ok: 1, checked: Date.now() });
 const project = createProject({ name: 'Background spend', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-afterAll(() => { server.stop(); deleteConnection(own.id); forgetSettingsStartingWith('service_writing'); forgetSettingsStartingWith('knowledge_terms'); });
+const pricedAgain = fakeServersArePaid();
+afterAll(() => { pricedAgain(); server.stop(); deleteConnection(own.id); forgetSettingsStartingWith('service_writing'); forgetSettingsStartingWith('knowledge_terms'); });
 const rowsOf = (kind: string) => orm.select().from(runs).where(eq(runs.connection_id, own.id)).all().filter((row) => row.kind === kind);
 
 test('a connection check records its spend on the connection as a background run', async () => {

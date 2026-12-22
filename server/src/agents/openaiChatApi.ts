@@ -1,7 +1,8 @@
 import OpenAI from 'openai';
 import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
-import { chatCompat, imagePart, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
+import { chatCompat, imagePart, openaiChatTurns, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
+import { withoutThinking } from './thinkTags.js';
 import { modelPort } from './modelPort.js';
 import { chosenProperties, llamaServerWindow } from './modelLimits.js';
 import { providerAt } from './modelCatalog.js';
