@@ -1,7 +1,5 @@
 import './kit/core.js';
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, getTask, listAgents, listEvents, listMemory, setTask } from '../src/db.js';
@@ -11,8 +9,9 @@ import { taskCreate, taskMessage, taskUpdate } from '../src/tasks/taskCommands.j
 import { taskApprove } from '../src/tasks/reviewCommands.js';
 import { MOVER, readMove, STATUS_EVENT } from '../src/shapes/taskMoves.shared.js';
 import { shown } from '../src/tasks/taskView.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Moves', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-moves-')), base_branch: 'main', slots: 0 });
+const project = createProject({ name: 'Moves', repo_path: scratch('moves'), base_branch: 'main', slots: 0 });
 const person = { kind: 'operator' as const };
 const lead = { kind: 'lead' as const, projectId: project.id };
 const named = (name: string) => listAgents().find((a) => a.name === name)?.id ?? '';

@@ -21,7 +21,6 @@ const RuleName = z.enum(RULE_NAMES as [Rule, ...Rule[]]);
 
 const Standard = z.object({
   realProcess: z.record(z.string(), z.object({ rules: z.array(RuleName).min(1), why: z.string().min(1) })),
-  notMovedYet: z.record(z.string(), z.array(RuleName).min(1)),
 });
 
 const files = readdirSync(TESTS, { recursive: true, encoding: 'utf8' })
@@ -39,12 +38,8 @@ const standard = Standard.parse(JSON.parse(readFileSync(STANDARD, 'utf8')));
 
 const problems: string[] = [];
 for (const [file, broken] of found) {
-  const allowed = new Set<Rule>([...(standard.realProcess[file]?.rules ?? []), ...(standard.notMovedYet[file] ?? [])]);
+  const allowed = new Set<Rule>(standard.realProcess[file]?.rules ?? []);
   for (const rule of broken.filter((one) => !allowed.has(one))) problems.push(`server/test/${file}: ${rule}: ${RULES[rule].use}`);
-}
-for (const [file, rules] of Object.entries(standard.notMovedYet)) {
-  const broken = new Set(found.get(file) ?? []);
-  for (const rule of rules.filter((one) => !broken.has(one))) problems.push(`server/test/${file}: ${rule} is listed as not moved yet but the file keeps the standard now: take it off notMovedYet in server/test/kit/standard.json`);
 }
 for (const [file, { rules }] of Object.entries(standard.realProcess)) {
   const broken = new Set(found.get(file) ?? []);
@@ -56,5 +51,4 @@ if (problems.length) {
   console.error(`\ntest standard: ${problems.length} findings. Tests start processes, servers, time and folders only through the kit in server/test/kit (docs/engineering.md §12).`);
   process.exit(1);
 }
-const pending = Object.keys(standard.notMovedYet).length;
-console.log(`test standard: ok (${files.length} files${pending ? `, ${pending} not moved to the kit yet` : ''})`);
+console.log(`test standard: ok (${files.length} files)`);

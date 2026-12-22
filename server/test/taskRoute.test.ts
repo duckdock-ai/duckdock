@@ -1,13 +1,13 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, listEvents } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
+import { scratch } from './kit/temp.js';
 
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-route-'));
+const folder = scratch('route');
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 const project = createProject({ name: 'Route', repo_path: folder, base_branch: 'main', slots: 1 });

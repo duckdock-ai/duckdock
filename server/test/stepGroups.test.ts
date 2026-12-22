@@ -1,7 +1,6 @@
 import './kit/core.js';
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, getPipeline, type Stage } from '../src/db.js';
@@ -10,8 +9,9 @@ import { pipelineGroup, pipelineUngroup } from '../src/flows/groupCommands.js';
 import { pipelineGraphSave } from '../src/flows/pipelineCommands.js';
 import { groupProblem } from '../src/shapes/stepGroups.shared.js';
 import { END, START } from '../src/shapes/pipeline.shared.js';
+import { scratch } from './kit/temp.js';
 
-const folder = mkdtempSync(join(tmpdir(), 'duckdock-groups-'));
+const folder = scratch('groups');
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 createProject({ name: 'Groups', repo_path: folder, base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };

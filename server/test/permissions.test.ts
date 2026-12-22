@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -15,8 +14,9 @@ import { applyTemplate } from '../src/flows/permissionTemplates.js';
 import { leadAllowed, leadConsent } from '../src/chat/leadConsent.js';
 import { createProject, createTask, getAsk, getProject, livePermissionRules, openAsksOfConversation, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-permissions-'));
+const copy = scratch('permissions');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
 const stage: Stage = { id: 's1', name: 'Coder', agent_id: '', kind: 'work' };

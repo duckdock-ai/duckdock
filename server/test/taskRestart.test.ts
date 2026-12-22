@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, createTask, getTask } from '../src/db.js';
 import { run } from '../src/platform/command.js';
 import { taskRestartAt } from '../src/tasks/taskRestart.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Restart', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-restart-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Restart', repo_path: scratch('restart'), base_branch: 'main', slots: 1 });
 const person = { kind: 'operator' as const };
 
 test('a task without that step refuses with the steps it has, and an agent may not restart a task', () => {

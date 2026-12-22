@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stepBegins } from '../src/flows/flow.js';
 import { MAX_RESUMES, recoverInterrupted } from '../src/flows/recovery.js';
@@ -8,8 +6,9 @@ import { m } from '../src/platform/i18n.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { createPipeline, createProject, createTask, getTask, listEvents, setTask, startRunRow, END, START, type Stage } from '../src/db.js';
 import { PASS } from '../src/shapes/pipeline.shared.js';
+import { scratch } from './kit/temp.js';
 
-const project = createProject({ name: 'Restarts', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-restarts-')), base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Restarts', repo_path: scratch('restarts'), base_branch: 'main', slots: 1 });
 const work: Stage = { id: 'w', name: 'Build', agent_id: '', kind: STEP.work };
 const check: Stage = { id: 'c', name: 'Check', agent_id: '', kind: STEP.check };
 const flow = createPipeline({ name: 'Restarted', stages: [work, check], edges: [{ from: START, to: 'w', on: PASS }, { from: 'w', to: 'c', on: PASS }, { from: 'c', to: END, on: PASS }] });

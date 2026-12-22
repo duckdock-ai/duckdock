@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -10,8 +9,9 @@ import { run } from '../src/platform/command.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-subagents-'));
+const copy = scratch('subagents');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator = { kind: 'operator' } as const;
 const project = createProject({ name: 'Fan-out', repo_path: copy, base_branch: 'main', slots: 1 });

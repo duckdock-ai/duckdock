@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { changeList, changeRedo, changeUndo, trashEmpty, trashList } from '../src/admin/changeCommands.js';
 import { createProject, createTask, getTask, listEvents, setTask, summaryOf, type RowChange } from '../src/db.js';
@@ -8,8 +7,9 @@ import { m } from '../src/platform/i18n.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskDelete, taskUpdate } from '../src/tasks/taskCommands.js';
 import '../src/flows/recovery.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-undo-'));
+const copy = scratch('undo');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator: Actor = { kind: 'operator' };
 const anna: Actor = { kind: 'operator', person: { id: 'anna', name: 'Anna', effects: ['read', 'write', 'destructive'], manage: true } };

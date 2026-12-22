@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { setupRead } from '../src/admin/setup.js';
 import { run } from '../src/platform/command.js';
+import { scratch } from './kit/temp.js';
 
 const MACHINE_CHECKS_MS = 60_000;
 const OWNER_ONLY_RUN = 0o755;
 const operator = { kind: 'operator' } as const;
-const bin = mkdtempSync(join(tmpdir(), 'duckdock-setup-probes-'));
+const bin = scratch('setup-probes');
 const asked = join(bin, 'asked.log');
 const PATH_BEFORE = process.env.PATH;
 afterAll(() => { process.env.PATH = PATH_BEFORE; rmSync(bin, { recursive: true, force: true }); });

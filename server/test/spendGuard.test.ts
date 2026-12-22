@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import '../src/flows/dispatcher.js';
@@ -16,8 +15,9 @@ import { m } from '../src/platform/i18n.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { REFERENCE_MODEL, weighedOf } from '../src/agents/prices.js';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-spend-guard-'));
+const copy = scratch('spend-guard');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const stage: Stage = { id: 's1', name: 'Coder', agent_id: '', kind: 'work' };
 const TURN = { input: 200, output: 50, cacheRead: 0, cacheWrite: 0 };

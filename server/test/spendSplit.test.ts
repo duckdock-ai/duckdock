@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { addTaskSpent, createProject, endRunRow, getTask, newId, RUN_KIND, spendToday, startRunRow, taskSpend } from '../src/db.js';
@@ -9,8 +8,9 @@ import { taskCreate } from '../src/tasks/taskCommands.js';
 import { reportWeek } from '../src/notify/week.js';
 import { splitOf, weightedOf } from '../src/shapes/tokens.shared.js';
 import { pricedOf, REFERENCE_MODEL } from '../src/agents/prices.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-spend-'));
+const copy = scratch('spend');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const project = createProject({ name: 'Spend', repo_path: copy, base_branch: 'main', slots: 1 });
 const lead: Actor = { kind: 'lead', projectId: project.id };

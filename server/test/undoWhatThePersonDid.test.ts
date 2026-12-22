@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { changeUndo } from '../src/admin/changeCommands.js';
 import { settingsSet } from '../src/admin/systemCommands.js';
@@ -12,8 +11,9 @@ import { signedBy } from '../src/people/people.ee.js';
 import { onEvery, type Announced } from '../src/platform/bus.js';
 import { notingChange, run, type Actor, type ChangeNote } from '../src/platform/command.js';
 import { taskUpdate } from '../src/tasks/taskCommands.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-undo-did-'));
+const copy = scratch('undo-did');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const operator: Actor = { kind: 'operator' };
 const shop = createProject({ name: 'Shop API', repo_path: join(copy, 'shop'), base_branch: 'main', slots: 1 });

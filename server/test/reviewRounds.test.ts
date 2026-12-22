@@ -1,14 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { addEvidence, createProject, createTask } from '../src/db.js';
 import { emptyOutcome, runTools } from '../src/flows/runtools.js';
 import { earlierBrief, earlierFindings, nextRound } from '../src/flows/reviewRounds.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
+import { scratch } from './kit/temp.js';
 
-const repo = mkdtempSync(join(tmpdir(), 'duckdock-review-rounds-'));
+const repo = scratch('review-rounds');
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const project = createProject({ name: 'Rounds', repo_path: repo, base_branch: 'main', slots: 1 });
 const task = createTask({ project_id: project.id, title: 'Review twice' });

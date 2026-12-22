@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { runSpend } from '../src/agents/runSpend.js';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
@@ -11,8 +10,9 @@ import { contractRefusal } from '../src/agents/adapters/contract.js';
 import { runtimes } from '../src/agents/adapters/index.js';
 import { RUNTIME_NEEDS, type RuntimeNeed } from '../src/agents/adapters/types.js';
 import { createProject, createTask, getProject, updateProject, type Stage } from '../src/db.js';
+import { scratch } from './kit/temp.js';
 
-const copy = mkdtempSync(join(tmpdir(), 'duckdock-runtime-contract-'));
+const copy = scratch('runtime-contract');
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
 const stage: Stage = { id: 's', name: 'Review', agent_id: '', kind: 'review' };
 

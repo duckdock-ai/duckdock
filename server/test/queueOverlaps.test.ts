@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, getProject, getTask, setTask, type Task } from '../src/db.js';
 import { tick } from '../src/flows/dispatcher.js';
@@ -9,13 +7,14 @@ import { projectUpdate } from '../src/projects/projectCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { until } from './kit/wait.js';
 import { queueWaitOf } from '../src/shapes/queueWait.shared.js';
+import { scratch } from './kit/temp.js';
 
 const STARTED_WITHIN_MS = 5000;
 const TWO_SLOTS = 2;
 const operator = { kind: 'operator' } as const;
 
 function shop(name: string) {
-  return createProject({ name, repo_path: mkdtempSync(join(tmpdir(), 'duckdock-queue-')), base_branch: 'main', slots: TWO_SLOTS });
+  return createProject({ name, repo_path: scratch('queue'), base_branch: 'main', slots: TWO_SLOTS });
 }
 function queuedTask(projectId: string, title: string, files: string[], updated: number, props?: Record<string, unknown>): Task {
   const made = run(taskCreate, { project_id: projectId, title, ...(props ? { props } : {}) }, operator);

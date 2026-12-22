@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, realpathSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, realpathSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOGIN_STARTS, installRootOf, launchRootOf, runningPid, RUN_FILE, type Launch } from '../src/admin/startAtLogin.js';
 import { checksumOf, pointCurrent, pruneVersions } from '../../cli/src/lib/bundle.js';
+import { scratch } from './kit/temp.js';
 
-const work = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-start-at-login-')));
+const work = realpathSync(scratch('start-at-login'));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 const launch: Launch = {

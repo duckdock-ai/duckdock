@@ -1,16 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { asClaude, contentsOf, findManifest, settingsSchemaOf, type HookLine } from '../src/plugins/standard/formats.js';
 import { fieldsOf } from '../src/platform/fields.shared.js';
 import { describedOf } from '../src/plugins/described.js';
+import { scratch } from './kit/temp.js';
 
 const made: string[] = [];
 const shownHook = ({ event, matcher, command }: HookLine) => ({ event, matcher, command });
 afterAll(() => { for (const one of made) rmSync(one, { recursive: true, force: true }); });
 function folder(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), 'duckdock-plugin-'));
+  const root = scratch('plugin');
   made.push(root);
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
   return root;

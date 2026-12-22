@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { guard, hiddenAround, realOf } from '../src/flows/policy.js';
+import { scratch } from './kit/temp.js';
 
-const base = mkdtempSync(join(tmpdir(), 'duckdock-sandbox-'));
+const base = scratch('sandbox');
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const home = join(base, 'home');
 const worktree = join(home, 'worktrees', 'p1', 't1');
