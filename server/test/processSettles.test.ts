@@ -6,6 +6,7 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { listenerCommand } from './kit/process.js';
+import { listeningInodes, portsListed } from '../src/processes/listening.js';
 
 const ENDS_WITHIN_MS = 10_000;
 const projectShape = z.object({ id: z.string() });
@@ -61,4 +62,14 @@ test('a server that ignores PORT answers with the port it really listens on', as
   expect(run.port).toBe(elsewhere);
   expect(run.next).toContain(`not on port ${run.offered_port}`);
   await stopped(run.id);
+});
+
+test('the listening ports are read from the process table on Linux and from lsof elsewhere', () => {
+  const table = [
+    '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode',
+    '   0: 0100007F:1435 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 41234 1 0000000000000000 100 0 0 10 0',
+    '   1: 0100007F:9C40 0100007F:1435 01 00000000:00000000 00:00000000 00000000  1000        0 41299 1 0000000000000000 20 4 30 10 -1',
+  ].join('\n');
+  expect([...listeningInodes(table)]).toEqual([['41234', 5173]]);
+  expect(portsListed('p123\nf3\nn127.0.0.1:5173\nf4\nn[::1]:5173\nn*:8080\n')).toEqual([5173, 8080]);
 });
