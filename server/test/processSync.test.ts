@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 
-const TEST_WITHIN_MS = 90_000;
+const TEST_WITHIN_MS = 30_000;
 const FILE = '.duckdock/process.yaml';
 const idShape = z.object({ id: z.string() });
 const statusShape = z.object({ kept: z.boolean(), same: z.boolean(), file_changed: z.boolean(), settings_changed: z.boolean(), settings_by: z.object({ name: z.string(), command: z.string() }).nullable() });

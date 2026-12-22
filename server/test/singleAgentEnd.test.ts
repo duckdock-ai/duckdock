@@ -9,8 +9,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ decided: z.object({ kind: z.string(), text: z.string() }).nullish(), held: z.object({ text: z.string(), question: z.boolean().optional() }).nullish() });
 const taskShape = z.object({ id: z.string(), status: z.string(), decides: z.boolean().optional(), evidence: z.array(z.object({ kind: z.string(), state: z.string(), open: z.number().nullable() })).optional(), stage_id: z.string().nullable(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), ahead: z.array(z.object({ kind: z.string() })).optional() });

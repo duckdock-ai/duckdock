@@ -7,7 +7,7 @@ import { startInstance, type Instance } from './kit/instance.js';
 import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 
 const pluginShape = z.object({ id: z.string(), state: z.string(), error: z.string(), source: z.string(), steps: z.array(z.string()), services: z.array(z.string()), commands: z.array(z.string()), tools: z.array(z.string()), hooks: z.array(z.string()), settings: z.boolean(), store: z.boolean(), log: z.array(z.object({ text: z.string() })).optional() });
 const stateShape = z.object({

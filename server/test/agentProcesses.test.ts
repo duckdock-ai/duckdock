@@ -16,7 +16,7 @@ import { scratch as scratchFolder } from './kit/temp.js';
 import { git } from './kit/git.js';
 import { fakeClock } from './kit/clock.js';
 
-const SANDBOX_TEST_MS = 90_000;
+const SANDBOX_TEST_MS = 30_000;
 const WAIT_MS = 5000;
 const MAX_POLLS = 12;
 const SILENT_SECONDS = 60;

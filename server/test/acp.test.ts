@@ -8,8 +8,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { eachLine, startProcess, stopProcess } from './kit/process.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const CLI = join(import.meta.dir, '..', '..', 'cli', 'src', 'index.ts');
 const SAID = 'Hello from the scripted agent.';
 const MADE = 'made.txt';

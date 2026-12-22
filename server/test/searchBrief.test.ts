@@ -8,8 +8,8 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 90_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const asked = z.object({ tools: z.array(z.object({ name: z.string() })).optional(), messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(z.object({ type: z.string(), text: z.string().optional() }))]) })) });
 

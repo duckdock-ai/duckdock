@@ -6,7 +6,7 @@ import { git } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { scratch } from './kit/temp.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const SHA_CHARS = 40;
 const shown = z.object({ id: z.string(), state: z.string(), error: z.string(), version: z.string(), commands: z.array(z.string()) });
 const answer = z.object({ says: z.string() });

@@ -9,8 +9,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 180_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable(), called_by: z.string().nullable(), waiting: z.object({ kind: z.string() }).nullable() });
 const stateShape = z.object({ tasks: z.array(taskShape) });

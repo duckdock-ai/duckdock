@@ -6,7 +6,7 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 
 const HOUR_MS = 3_600_000;
-const START_WITHIN_MS = 60_000;
+const START_WITHIN_MS = 30_000;
 const MONTH_AND_A_DAY_MS = 31 * 24 * HOUR_MS;
 const made = z.object({ id: z.string() });
 const snoozedShape = z.array(z.object({ kind: z.string(), id: z.string(), wait: z.string(), title: z.string(), until: z.number() }));

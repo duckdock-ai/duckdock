@@ -6,8 +6,8 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const TURNS = 20;
 const HUGE_MESSAGES = 30;
 const HUGE_CHARS = 150_000;

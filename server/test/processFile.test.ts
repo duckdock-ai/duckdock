@@ -19,7 +19,7 @@ import { runProgram } from './kit/process.js';
 const operator = { kind: 'operator' } as const;
 const PROCESS = '.duckdock/process.yaml';
 const repos: string[] = [];
-const CHECK_WITHIN_MS = 120_000;
+const CHECK_WITHIN_MS = 30_000;
 
 async function projectNamed(name: string): Promise<Project> {
   const repo = repository({ 'README.md': 'x\n' });

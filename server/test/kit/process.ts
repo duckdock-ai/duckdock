@@ -114,3 +114,12 @@ export function fakePrograms(programs: Record<string, string>): Programs {
 
 export const FAKE_ENGINE = join(import.meta.dir, 'fakeEngine.ts');
 export const fakeEngineProgram = (mode: string, pids: string): string => `#!/bin/sh\nexec "${process.execPath}" "${FAKE_ENGINE}" ${mode} "${pids}" "$@"\n`;
+
+const SERVER = join(import.meta.dir, '..', '..');
+const FIXTURE_FILES = join('test', 'kit', 'fixtures', 'files');
+
+export async function runFixtureFile(name: string, env: Record<string, string> = {}): Promise<{ code: number; output: string }> {
+  const child = startProcess([process.execPath, 'test', `./${join(FIXTURE_FILES, name)}`], { cwd: SERVER, env: { ...process.env, ...env }, stdout: 'pipe', stderr: 'pipe' });
+  const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  return { code, output: `${out}${err}` };
+}

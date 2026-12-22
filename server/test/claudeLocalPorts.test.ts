@@ -9,7 +9,7 @@ import { guard, isolationOf, localReachOf } from '../src/flows/policy.js';
 import { fakeModel, type Reply } from './kit/model.js';
 import { scratch as scratchFolder } from './kit/temp.js';
 
-const RUN_WITHIN_MS = 120_000;
+const RUN_WITHIN_MS = 30_000;
 const root = realpathSync(scratchFolder('claude-ports'));
 const work = join(root, 'work');
 const scratch = join(root, 'scratch');

@@ -7,8 +7,8 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DOWN = 'The model server is down';
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ held: z.object({ text: z.string(), unstarted: z.boolean().optional() }).nullish() });

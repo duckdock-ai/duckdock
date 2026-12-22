@@ -8,7 +8,7 @@ import { until } from './kit/wait.js';
 import { fakeServer } from './kit/server.js';
 
 const STEP_WITHIN_MS = 20_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string() });
 const stateShape = z.object({ tasks: z.array(taskShape), pipelines: z.array(z.object({ id: z.string(), stages: z.array(z.object({ settings: z.record(z.string(), z.string()).optional() })) })) });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { scratch } from './kit/temp.js';
 import { runProgram } from './kit/process.js';
 
-const OPEN_WITHIN_MS = 60_000;
+const OPEN_WITHIN_MS = 30_000;
 const MODE_BITS = 0o777;
 const OWNER_FOLDER = 0o700;
 const OWNER_FILE = 0o600;

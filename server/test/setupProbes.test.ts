@@ -5,7 +5,7 @@ import { setupRead } from '../src/admin/setup.js';
 import { run } from '../src/platform/command.js';
 import { scratch } from './kit/temp.js';
 
-const MACHINE_CHECKS_MS = 60_000;
+const MACHINE_CHECKS_MS = 30_000;
 const OWNER_ONLY_RUN = 0o755;
 const operator = { kind: 'operator' } as const;
 const bin = scratch('setup-probes');
