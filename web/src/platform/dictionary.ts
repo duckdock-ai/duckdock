@@ -1686,6 +1686,7 @@ export interface Dict {
       currentLine: string;
       later: string;
     };
+    none: { title: string; line: string; add: string; model: string; agents: string; settings: string };
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
     looking: string;
     found: string;
@@ -3471,6 +3472,7 @@ export interface Dict {
       };
     };
     toggle: (name: string) => string;
+    sourceToggle: (source: string) => string;
     on: string;
     off: string;
     enabledNow: string;

@@ -13,7 +13,7 @@ import { errorText } from './kit/errorText.js';
 
 const base: ToolContext = { projectId: 'p', taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 const reviewer: ToolContext = { ...base, readOnly: true, role: 'review' };
-const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin: '', learned: '', path: '', enabled: true, pinned: false, loaded: 0, lastLoaded: null, stale: false, archived: false, unmet: [], shadowed: [] };
+const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin: '', learned: '', path: '', enabled: true, sourceOn: true, pinned: false, loaded: 0, lastLoaded: null, stale: false, archived: false, unmet: [], shadowed: [] };
 const loaded = (ctx: ToolContext) => runToolsOf(ctx).filter((tool) => tool.loaded).map((tool) => tool.name).sort();
 const offered = (ctx: ToolContext) => runToolsOf(ctx).map((tool) => tool.name);
 

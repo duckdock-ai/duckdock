@@ -12,6 +12,7 @@ export interface CommandMatch {
   words?: string[][];
   exact?: boolean;
   noOperands?: boolean;
+  printsLines?: boolean;
   flags?: string[];
   values?: string[];
   without?: string[];
@@ -29,6 +30,7 @@ export const NO_PLACE: Place = { folder: '' };
 const ANY_REST = '*';
 const WORD_GAP = ' ';
 const SHORT_FLAG = /^-[A-Za-z0-9]$/;
+const LINE_PRINT = /^\d+(,\d+)?p$/;
 const LONG_FLAG = '--';
 const VALUE_SEPARATOR = '=';
 const GLOB_STAR = /\*/g;
@@ -86,6 +88,7 @@ function wordsFit(match: CommandMatch, args: string[], fit: Fit): boolean {
   const slots = match.words ?? [];
   if (!slots.every((slot, at) => args[at] !== undefined && slot.some((one) => fit(one, args[at] ?? '')))) return false;
   if (match.exact && args.length !== slots.length) return false;
+  if (match.printsLines && !LINE_PRINT.test(args[slots.length] ?? '')) return false;
   return !match.noOperands || args.slice(slots.length).every((word) => word.startsWith('-'));
 }
 

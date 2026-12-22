@@ -21,10 +21,40 @@ version is cut is in `RELEASING.md`.
   and the answer is no longer repeated as a message of the person.
 - **For me counts an open draft.** It no longer says that nothing waits while a draft waits to be saved, and tasks that
   wait for other tasks are listed under "Starts after other tasks" instead of "Going on now".
+- **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
+  brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
+  model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.
 - **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
   such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
   addresses in order. Every private address of the name is checked before any of them is reached, and only checked
   addresses are connected to.
+- **"Allow always here" settles the command that was asked.** For `npm -v` the rule kept was `npm`, which matched
+  only a bare `npm`, so the same question came back. When a flag comes before the subcommand, the rule now keeps the
+  words asked and what may follow them (`npm -v *`), and no answer is offered as remembered unless its rule allows
+  the very command asked.
+- **Reading under Ask no longer asks.** A compound read such as `ls -la src && cat a 2>/dev/null; sed -n 1,40p f`
+  asked because `sed` was not on the read-only list. `sed -n` that only prints lines (`12p`, `1,40p`) is now a read;
+  one with a script, `-i` or `-e` still asks.
+- **A quick answer no longer restarts the agent.** A task agent that asks now waits up to 90 seconds for the answer
+  in the same turn: the command runs, or is refused with your note, and the agent goes on. With two questions in a
+  small task the time from answer to the agent's next step fell from 3.5–4.2 s to 1.7–1.8 s, and the run is not
+  ended and started again. Without an answer in that time the task waits for you as before.
+- **Every new project starts on Auto.** A plain folder without git started on Ask; it now starts on Auto like any
+  other project, since its work runs in a copy with the same sandbox, diff and rollback.
+- **Agents can run and check a dev server.** Node stopped at start in a process an agent started through DuckDock,
+  because the sandbox hid the file its output goes to, and the run's browser got the page for every file a dev
+  server serves, because the proxy passed the full address on. Both are fixed: a Vite server an agent starts with
+  `start_process` on its `PORT` now opens in its browser. Every working agent is told how to run a dev server
+  through DuckDock, and that no setting lets its own shell listen on a port, so it no longer sends you to look for
+  one. The lead agent plans a check in a browser only for an agent that has one.
+- **Dev servers stop with DuckDock.** A process started by a project command or an agent kept running after DuckDock
+  stopped, holding its port (such as 5173). DuckDock now ends every process it started when it stops.
+- **The prepare and check commands follow the project.** Without them, the lead agent offers the ones the repository
+  shows (`npm ci` and `npm run test` for npm, the pnpm, yarn or bun ones for those), and the setting fields suggest
+  the same instead of bun commands.
+- **Docs: the built interface is served on `DUCKDOCK_PORT`.** `DUCKDOCK_WEB_DIST` was said to use `DUCKDOCK_WEB_PORT`.
+  `bun run build` at the root now builds the interface into `web/dist`.
+
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
@@ -99,6 +129,10 @@ version is cut is in `RELEASING.md`.
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
 ### Changed
+
+- **Your own skills can be turned off as a whole.** The skills of `~/.claude/skills` and `~/.agents/skills` and those
+  of plugins have a switch beside their group on the Skills page (`skill.source`); while it is off none of them
+  reaches an agent, also one added later.
 
 - **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
   kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both

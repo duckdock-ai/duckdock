@@ -46,7 +46,7 @@ import { CHECK_TIMEOUT_MS, heldForHosts, policyOf, runCheck } from './stepPolicy
 import type { Held } from '../shapes/stepResult.shared.js';
 import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxed.js';
-import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, cachesOf, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, cachesOf, holdOf, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 import { researchModel } from './researchModel.js';
 
@@ -220,7 +220,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
   const { isolation, ...limits } = limitsOf(run, runtime, env);
   const afterPerson = sessionId !== null && !!taskReport(fresh).held;
-  const guard = guardOf(run, isolation, port);
+  const guard = guardOf(run, isolation, port, holdOf(run));
   const browser = await browserFor(run, port, guard);
   const spec: RunSpec = {
     cwd: worktree,
@@ -245,6 +245,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     after: afterOf(run),
     ...inboxOf(run, runtime),
     waitsOnPerson: personWaits(run, afterPerson),
+    asksPerson: holdOf(run) > 0,
     resumedAfterPerson: afterPerson,
     ...withoutToolsOf(run),
     repoSettings,

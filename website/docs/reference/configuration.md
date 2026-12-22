@@ -65,7 +65,7 @@ These are set by the desktop app and its build; you need them only to run a pack
 
 | Variable | What it is |
 |---|---|
-| `DUCKDOCK_WEB_DIST` | A folder with the built interface. When set, the server serves the interface itself on `DUCKDOCK_WEB_PORT`, so the interface, the API and the event stream share one address. |
+| `DUCKDOCK_WEB_DIST` | A folder with the built interface. When set, the server serves the interface itself on its own port, `DUCKDOCK_PORT`, so the interface, the API and the event stream share one address; `DUCKDOCK_WEB_PORT` is not used then. From the source, `bun run build` at the root of the repository builds it into `web/dist`. |
 | `DUCKDOCK_SERVER_FILES` | The folder with the files the server reads at run time: the built-in skills, the Claude Code program and the browser server for agents. Started from source, the server finds them in the repository. |
 
 ### Other
