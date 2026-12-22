@@ -508,7 +508,9 @@ folder (`server/test/kitPreload.test.ts`).
 - **No network.** The preload fences `fetch`, `WebSocket`, `Bun.connect`, `node:net` sockets and `node:http`
   requests: anything but this machine (an address starting with `127.`, `::1`, `localhost`, a unix socket) is refused with the
   host named, and recorded. The preload fails the test, or the file, for every recorded attempt, so a call the
-  code swallowed still fails (`server/test/testsStayOffTheNetwork.test.ts`). Programs a test starts are outside
+  code swallowed still fails (`server/test/testsStayOffTheNetwork.test.ts`). Name lookups (`node:dns`) are fenced
+  too: a name off this machine has no address (`ENOTFOUND`) and no name server is asked, so a check that looks a
+  page's name up never waits on a slow resolver. Programs a test starts are outside
   the fence. A live test that downloads on purpose calls `openNetwork` and is listed in `realProcess` with the
   `network` rule.
 - **A scripted model answers only what was scripted.** A request past the last turn is answered with an error

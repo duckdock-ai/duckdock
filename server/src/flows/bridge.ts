@@ -12,6 +12,7 @@ import { extensionRunTools } from './extensionPoints.js';
 import { loadedAtStart, ofOtherRole, runMayHave, STEP_RESULT } from './runToolSets.js';
 import { m } from '../platform/i18n.js';
 import { rateLimit } from '../platform/rateLimit.js';
+import { withLeakedParameters } from './leakedParameters.js';
 
 const RUN_TOKEN_BYTES = 24;
 export const RPC_UNAUTHORIZED = -32001;
@@ -25,7 +26,11 @@ const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, .
 const refusedHere = (name: string, ctx: ToolContext) => (): never => { throw new Error(m().toolOfOtherStep(name, STEP_RESULT[ctx.role])); };
 const missingOf = (tool: Pick<McpTool<ToolContext>, 'inputSchema'>, args: Record<string, unknown>) => (tool.inputSchema.required ?? []).filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
 function withRequired<T extends Pick<McpTool<ToolContext>, 'name' | 'inputSchema' | 'run'>>(tool: T): T {
-  return { ...tool, run: (args, ctx) => { const missing = missingOf(tool, args); return missing.length ? m().toolInputMissing(tool.name, missing, Object.keys(args), JSON.stringify(tool.inputSchema)) : tool.run(args, ctx); } };
+  return { ...tool, run: (given, ctx) => {
+    const args = withLeakedParameters(given, tool.inputSchema.properties);
+    const missing = missingOf(tool, args);
+    return missing.length ? m().toolInputMissing(tool.name, missing, Object.keys(args), JSON.stringify(tool.inputSchema)) : tool.run(args, ctx);
+  } };
 }
 export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...withRequired(tool), loaded: loadedAtStart(tool), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
 

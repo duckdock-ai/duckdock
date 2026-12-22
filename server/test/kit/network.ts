@@ -1,3 +1,6 @@
+import { mock } from 'bun:test';
+import dns from 'node:dns';
+import * as resolver from 'node:dns/promises';
 import http from 'node:http';
 import net from 'node:net';
 import { noteBreach } from './breaches.js';
@@ -10,6 +13,7 @@ const OFF_MACHINE = 'ENETUNREACH';
 const NETWORKED = new Set(['http:', 'https:', 'ws:', 'wss:']);
 let open = false;
 const USE = 'serve it from fakeServer or scriptedModel in server/test/kit, on 127.0.0.1';
+const NO_SUCH_NAME = 'ENOTFOUND';
 
 export function onThisMachine(host: string): boolean {
   const name = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '').split('%')[0] ?? '';
@@ -103,7 +107,29 @@ function fenceRequests(): void {
   }
 }
 
+const unknownName = (name: string): Error =>
+  Object.assign(new Error(`getaddrinfo ${NO_SUCH_NAME} ${name}: a test has no names off this machine, so no name server is asked`), { code: NO_SUCH_NAME, hostname: name });
+const askedOffMachine = (name: unknown): name is string => typeof name === 'string' && !open && net.isIP(name) === 0 && !onThisMachine(name);
+
+function fenceNames(): void {
+  const realLookup = resolver.lookup;
+  const lookup = ((name: string, ...rest: unknown[]) =>
+    askedOffMachine(name) ? Promise.reject(unknownName(name)) : Reflect.apply(realLookup, resolver, [name, ...rest])) as typeof realLookup;
+  const promises = { ...resolver, lookup };
+  const realCallback = dns.lookup;
+  const callbackLookup = ((name: string, ...rest: unknown[]) => {
+    const done = rest.at(-1);
+    if (!askedOffMachine(name) || typeof done !== 'function') return Reflect.apply(realCallback, dns, [name, ...rest]);
+    process.nextTick(() => { done(unknownName(name)); });
+    return undefined;
+  }) as typeof realCallback;
+  void mock.module('node:dns/promises', () => ({ ...promises, default: promises }));
+  const callbacks = { ...dns, lookup: callbackLookup, promises };
+  void mock.module('node:dns', () => ({ ...callbacks, default: callbacks }));
+}
+
 export function fenceNetwork(): void {
+  fenceNames();
   fenceFetch();
   fenceWebSocket();
   fenceBunConnect();

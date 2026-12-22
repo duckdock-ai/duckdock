@@ -9,11 +9,12 @@ const PASSED = /^\(pass\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const HIDDEN_PREFIX = 'eval-hidden-';
 
-export interface MadeTask extends MadeRoute { id: string; project: string; title: string; description: string; objective: string; kind: string; parent: string | null; needs: string[]; started: boolean; followUp: boolean; changesFiles: boolean | null; pages: number }
+export interface MadeTask extends MadeRoute { id: string; project: string; title: string; description: string; objective: string; kind: string; parent: string | null; needs: string[]; started: boolean; followUp: boolean; changesFiles: boolean | null; pages: number; skills: string[] }
 
 export interface MadeRoute { writes: boolean; delivers: boolean; route: string }
 
-export interface Made { tasks: MadeTask[]; proposed: MadeTask[]; calls: string[]; held: { id: string; title: string; kind: string }[]; schedules: MadeRoute[] }
+export interface MadeProcess { name: string; command: string; task: string | null; port: number | null; state: string }
+export interface Made { tasks: MadeTask[]; proposed: MadeTask[]; calls: string[]; held: { id: string; title: string; kind: string }[]; schedules: MadeRoute[]; processes?: MadeProcess[] }
 
 export const nothingMade = (): Made => ({ tasks: [], proposed: [], calls: [], held: [], schedules: [] });
 
