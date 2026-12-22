@@ -508,7 +508,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;
   const setup = <GettingStarted stamp={setupStamp(state)} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section })} onKnowledge={() => go({ view: 'memory' })} onIntro={onIntro} notify={notify} />;
   if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} onAsk={askLead} notify={notify} />;
-  return <NoProject state={state} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section, item: null })} onAgents={() => onView('agents')} />;
+  return <NoProject state={state} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section, item: null })} onSettingsHome={() => go({ view: 'settings', section: SETTINGS_HOME, item: null })} onAgents={() => onView('agents')} />;
 }
 
 

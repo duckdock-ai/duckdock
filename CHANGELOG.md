@@ -7,6 +7,20 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Project commands in Settings follow what is saved.** The form kept the list it opened with, so after the lead
+  agent added a command the page still showed the old list, and Save would have removed the new one. The form now
+  takes a change saved elsewhere at once; when you have unsaved edits it keeps them and says the commands changed
+  meanwhile, with "Take the new version" and "Save mine over it". The same holds for Files outside git.
+- **Project commands start from Settings.** Each saved command has Start (or Stop, with the address it serves) in
+  the project's settings, and the text says where else they are: Activity at the bottom of the sidebar, not "under
+  the chat".
+- **Agents and Settings open without a project.** From "No project yet", picking an agent other than the first sent
+  you back to the empty page, and Settings opened on General. The address now keeps the view without a project, and
+  Settings opens on its home.
+- **A statechart opens readable.** It is fitted to its frame and centred when it fits at a readable size; otherwise
+  it opens at full size around the start state, never with labels below 11 px. Drag to move, pinch or Ctrl and the
+  wheel to zoom, and "Show everything" fits the whole chart. A state no `view` rule names shows only the variables
+  that differ from the start. The model-check skill now tells the agent to always write `view` in the product's words.
 - **In Discuss a described wish waits on the proposal card.** About one Discuss turn in four on Haiku still quoted a
   wish ("something like … would be nice, anything I am missing?") as the person's request and made the task at once.
   The words the lead quotes as the request now also go to a short check on a small model (the new row Request check

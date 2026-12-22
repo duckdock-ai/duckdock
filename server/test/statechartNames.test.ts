@@ -29,8 +29,14 @@ test('a state no view rule names is a short summary of its variables, never the 
   expect(valueSummary('"active"')).toBe('active');
   const chart = statechart(manifest, { graph, whole: true, distinct: graph.states.length, broken: [], sentence: () => '' });
   const names = chart?.regions[0]?.states.map((state) => state.path.at(-1)) ?? [];
-  expect(names).toEqual([`tasks: ${m().chartValue.none}, filter: all`, `tasks: ${m().chartValue.items(1)}, filter: all`, `tasks: ${m().chartValue.items(2)}, filter: all`, `tasks: ${m().chartValue.items(2)}, filter: done`]);
+  expect(names[0]).toBe(`tasks: ${m().chartValue.none}, filter: all`);
   expect(names.every((name) => !name?.includes('|->'))).toBe(true);
+});
+
+test('past the start a state no view rule names shows only what changed from the start', () => {
+  const chart = statechart(manifest, { graph, whole: true, distinct: graph.states.length, broken: [], sentence: () => '' });
+  const names = chart?.regions[0]?.states.map((state) => state.path.at(-1)) ?? [];
+  expect(names).toEqual([`tasks: ${m().chartValue.none}, filter: all`, `tasks: ${m().chartValue.items(1)}`, `tasks: ${m().chartValue.items(2)}`, `tasks: ${m().chartValue.items(2)}, filter: done`]);
 });
 
 test('a view rule still names the state in the reader\'s words', () => {

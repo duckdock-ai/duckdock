@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { onShowFile } from './FileRef';
 import { SECTIONS, extensionOf, sectionView, type PanelView, type Section } from '../../../server/src/platform/screens.shared';
 import { PERMISSIONS_PLACE } from '../../../server/src/flows/askReason.shared';
+import { HOME_VIEW, VIEW_QUERY, viewInQuery, viewNamed } from './viewAddress';
 
 export type { Section };
 export const SETTINGS_HOME = 'home';
@@ -38,18 +39,19 @@ const placeOf = (segment: string | undefined): Place => SECTIONS.find((section) 
 function viewOf(segment: string | undefined): View {
   const named = segment ? decodeURIComponent(segment) : '';
   if (isPluginView(named)) return named;
-  return VIEWS.find((view) => view === named) ?? 'mine';
+  return VIEWS.find((view) => view === named) ?? HOME_VIEW;
 }
 
 function parse(): Route {
-  const [, scope, project, view] = window.location.pathname.split('/');
+  const { pathname, search } = window.location;
+  const [, scope, project] = pathname.split('/');
   const settings = scope === SCOPE.settings;
   const customize = scope === SCOPE.customize;
-  const query = new URLSearchParams(window.location.search);
+  const query = new URLSearchParams(search);
   const open = query.get('open') as Modal;
   return {
     project: scope === SCOPE.project && project ? decodeURIComponent(project) : query.get(PROJECT),
-    view: settings ? 'settings' : customize ? 'customize' : viewOf(view),
+    view: settings ? 'settings' : customize ? 'customize' : viewOf(viewNamed(pathname, search)),
     task: query.get('task'),
     item: query.get('id') ?? query.get(PAGE),
     run: query.get('run'),
@@ -75,6 +77,7 @@ function format(r: Route): string {
   itemQuery(r, query);
   if (r.modal) query.set('open', r.modal);
   if (r.project && (r.view === 'settings' || r.view === 'customize')) query.set(PROJECT, r.project);
+  if (viewInQuery(r.project, r.view)) query.set(VIEW_QUERY, r.view);
   const tail = query.size ? `?${query}` : '';
   if (r.view === 'settings') return `/${SCOPE.settings}/${r.section}${tail}`;
   if (r.view === 'customize') return `/${SCOPE.customize}/${extensionOf(r.section)}${tail}`;

@@ -808,6 +808,14 @@ export interface Dict {
     hideOutput: string;
     silent: string;
     edit: string;
+    runningAt: (url: string) => string;
+  };
+  followed: {
+    title: string;
+    lead: string;
+    now: (now: string) => string;
+    take: string;
+    keep: string;
   };
   carried: {
     title: string;

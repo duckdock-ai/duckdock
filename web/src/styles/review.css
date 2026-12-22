@@ -28,7 +28,7 @@
 .sc-expand .icon-btn { border: var(--border-width) solid var(--color-border); background: var(--color-background-card); }
 .sc-canvas { display: flex; padding: var(--spacing-5); overflow: auto; max-height: 78vh; }
 .statechart { flex: 0 1 auto; width: 100%; max-height: 70vh; margin: auto; height: auto; font-family: inherit; }
-.sc.full .statechart { max-height: none; }
+.pan-zoom-layer > .statechart, .sc.full .statechart { max-height: none; }
 .statechart text { font-size: 13px; font-weight: 600; fill: var(--color-text-primary); }
 .sc-together rect { fill: none; stroke: var(--color-border-emphasized); stroke-dasharray: 6 5; }
 .sc-together text, .sc-region text, .sc-parent text { font-size: 12px; fill: var(--color-text-secondary); }

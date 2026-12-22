@@ -33,7 +33,7 @@ Put the files where the task or the project says models live. For each model wri
 
 `rules` gives every rule the config checks one plain sentence a person can judge without reading TLA+. `steps` names each action in the words of the product. `shows` lists the variables whose values make a state of the chart; keep it to what a person cares about, or the chart will not fit. `covers` lists the files of the code the model describes. Do not write `synced` by hand.
 
-`view` turns the model's variables into the chart a person reads. Write it for someone who has never seen the model: the product owner, a reviewer comparing the chart with a screenshot.
+`view` turns the model's variables into the chart a person reads. Always write it: without `view` the chart shows variable names and summaries such as `justCleared: yes, used: 2 items`, which only the author of the model can read. Write it for someone who has never seen the model: the product owner, a reviewer comparing the chart with a screenshot. Name each state in the plain words of the product, as the person sees it on the screen ("Two tasks, one done", "List just cleared"), never a variable, a TLA+ value or a code identifier.
 
 ```json
 "view": {
