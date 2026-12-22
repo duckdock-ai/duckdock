@@ -7,6 +7,13 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Deleting a conversation while the lead answers no longer stops DuckDock.** The answer was stopped, but its last
+  lines were still written to the conversation that was gone, and the server ended. A line for a conversation that
+  no longer exists is now dropped, so the answer ends quietly; the same holds when the whole project is deleted
+  during an answer, and for a `!command` whose output comes after its conversation was deleted.
+- **The title DuckDock gives a new conversation no longer offers Undo.** The first message names the conversation by
+  itself; that title was kept as the person's own change, so "Changed title of …" covered the draft and the board.
+  Only a title the person sets is a change they can undo.
 - **A download cut off by the server now fails in the sandbox instead of looking whole.** When the server reset
   the connection partway through, the sandbox proxy closed the agent's side as if the download had finished. A
   package manager then saw a short file, reported "Integrity check failed for tarball", and could hang. The proxy
