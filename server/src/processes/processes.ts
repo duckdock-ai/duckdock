@@ -12,7 +12,8 @@ import { m } from '../platform/i18n.js';
 import { commandsOf } from '../projects/namedCommands.js';
 import { reachableTask } from '../people/taskAccess.js';
 import { when } from '../platform/lifecycle.js';
-import { birthOf, endGroup, groupAlive, isSame } from './processIdentity.js';
+import { birthOf, endGroup, forceEndGroup, groupAlive, isSame } from './processIdentity.js';
+import { whenServerStops } from '../platform/serverStop.js';
 import { ProcessOutput } from './processOutput.js';
 import { listeningPort } from './listening.js';
 import { MAX_COMMAND_CHARS, MAX_RUN_NAME_CHARS, SHELL } from '../platform/shell.js';
@@ -29,6 +30,9 @@ const LAST_WORDS_CHARS = 600;
 const MAX_WAIT_MS = 30_000;
 const WAIT_STEP_MS = 250;
 const WATCH_MS = 2000;
+const SERVER_STOP_GRACE_MS = 2000;
+const SERVER_STOP_POLL_MS = 100;
+const FORCED_END_MS = 500;
 const SETTLE_MS = 3000;
 const KEEP_ENDED_MS = 604_800_000;
 const MAX_ENDED_PER_TASK = 20;
@@ -55,7 +59,7 @@ function admit(owner: string): void {
 }
 
 export interface Launched { file: string; args: string[]; env: NodeJS.ProcessEnv; close(): void }
-export type Launch = (command: string, port: number) => Promise<Launched>;
+export type Launch = (command: string, port: number, output: string) => Promise<Launched>;
 const fromPerson: Launch = async (command) => ({ file: SHELL, args: ['-c', command], env: process.env, close: () => undefined });
 
 interface Asked { projectId: string; taskId: string | null; name: string; command: string; cwd: string; timeoutMs: number | null; quietMs: number | null; ownPort?: number }
@@ -68,7 +72,7 @@ export async function startProcess(p: Asked, launch: Launch = fromPerson): Promi
     mkdirSync(DIR, { recursive: true });
     const id = newId();
     const port = await portFor(p.ownPort);
-    const launched = await launch(p.command, port);
+    const launched = await launch(p.command, port, logOf(id));
     const out = openSync(logOf(id), 'a');
     const child = spawn(launched.file, launched.args, { cwd: p.cwd, detached: true, stdio: ['ignore', out, out], env: { ...launched.env, [PORT_VARIABLE]: String(port) } });
     closeSync(out);
@@ -134,6 +138,22 @@ export function stopProcess(id: string, why: EndReason = 'stopped'): void {
 }
 when('runOver', ({ taskId }) => { for (const p of taskProcesses(taskId)) if (p.state === 'running') stopProcess(p.id, 'task-over'); });
 
+const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+async function groupsEnded(groups: number[], ms: number): Promise<number[]> {
+  const until = Date.now() + ms;
+  let left = groups.filter(groupAlive);
+  while (left.length && Date.now() < until) { await pause(SERVER_STOP_POLL_MS); left = left.filter(groupAlive); }
+  return left;
+}
+export async function endAllProcesses(): Promise<void> {
+  const running = liveProcesses().filter((p) => p.state !== 'ended');
+  for (const p of running) stopProcess(p.id);
+  const left = await groupsEnded(running.flatMap((p) => (p.pgid ? [p.pgid] : [])), SERVER_STOP_GRACE_MS);
+  for (const pgid of left) forceEndGroup(pgid);
+  await groupsEnded(left, FORCED_END_MS);
+  for (const p of running) look(p.id);
+}
+
 function retire(): void {
   const perTask = new Map<string | null, number>();
   for (const p of endedProcesses()) {
@@ -145,6 +165,7 @@ function retire(): void {
   }
 }
 export function resumeProcesses(): void {
+  whenServerStops(endAllProcesses);
   for (const p of liveProcesses()) {
     if (p.pid && p.birth && isSame(p.pid, p.birth)) live.set(p.id, { output: new ProcessOutput(logOf(p.id), KEPT_OUTPUT_BYTES) });
     else setProcess(p.id, { state: 'ended', reason: 'lost', ended: Date.now() });

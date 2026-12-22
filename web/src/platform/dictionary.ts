@@ -3464,6 +3464,7 @@ export interface Dict {
       };
     };
     toggle: (name: string) => string;
+    sourceToggle: (source: string) => string;
     on: string;
     off: string;
     enabledNow: string;

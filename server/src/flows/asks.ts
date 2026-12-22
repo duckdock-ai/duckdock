@@ -138,16 +138,46 @@ function settleSiblings(ask: Ask, rules: PermissionRule[], choice: AskChoice, an
 }
 
 const noticeOf = (ask: Pick<Ask, 'id'>) => `ask:${ask.id}`;
+const raiseAsk = (ask: Ask) => raise({ project_id: ask.project_id, subject: noticeOf(ask), kind: 'permission', title: m().ask.noticeTitle(ask.agent || m().chatAgentName), text: ask.subject, people: ask.person ? [ask.person] : [] });
 export function parkAsk(ask: Ask): void {
   if (ask.asker === 'task' || getAsk(ask.id)?.status !== 'open') return;
-  raise({ project_id: ask.project_id, subject: noticeOf(ask), kind: 'permission', title: m().ask.noticeTitle(ask.agent || m().chatAgentName), text: ask.subject, people: ask.person ? [ask.person] : [] });
+  raiseAsk(ask);
+}
+
+interface Holder { taskId: string; done: (ask: Ask | null) => void }
+const holders = new Map<string, Holder>();
+export function holdForAnswer(ask: Ask, ms: number, signal: AbortSignal): Promise<Ask | null> {
+  if (signal.aborted || ask.status !== 'open') return Promise.resolve(null);
+  raiseAsk(ask);
+  return new Promise((resolve) => {
+    const done = (answered: Ask | null) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', gaveUp);
+      holders.delete(ask.id);
+      if (!answered) settleNotice(noticeOf(ask));
+      resolve(answered);
+    };
+    const gaveUp = () => done(null);
+    const timer = setTimeout(gaveUp, ms);
+    signal.addEventListener('abort', gaveUp, { once: true });
+    holders.set(ask.id, { taskId: ask.task_id ?? '', done });
+  });
+}
+
+function handOver(ask: Ask, choice: AskChoice, told: string, answerer: Answerer): boolean {
+  const holder = holders.get(ask.id);
+  const answered = getAsk(ask.id);
+  if (!holder || !answered || choice === 'stop' || !ask.task_id) return false;
+  addEvent(ask.task_id, 'user', answerer.by, told);
+  holder.done(answered);
+  return true;
 }
 
 function settle(ask: Ask, choice: AskChoice, note: string, answerer: Answerer, ruleId: string | null): void {
   settleNotice(noticeOf(ask));
   setAsk(ask.id, { status: 'answered', choice, note, answered_by: answerer.by, answered_at: Date.now(), rule_id: ruleId });
   const told = toldOf(ask, choice, note);
-  if (ask.asker === 'task') resumeTask(ask, choice, told, answerer);
+  if (ask.asker === 'task' && !handOver(ask, choice, told, answerer)) resumeTask(ask, choice, told, answerer);
   announce({ type: 'asks', project_id: ask.project_id });
   signal('askAnswered', { askId: ask.id });
 }
@@ -177,5 +207,8 @@ function withdrawAsks(asks: Ask[]): void {
 }
 
 const WAITS_FOR_ANSWER = 'review';
-when('runOver', ({ taskId, how }) => { if (how !== 'done') withdrawAsks(openAsksOfTask(taskId)); });
+when('runOver', ({ taskId, how }) => {
+  for (const holder of [...holders.values()]) if (holder.taskId === taskId) holder.done(null);
+  if (how !== 'done') withdrawAsks(openAsksOfTask(taskId));
+});
 when('taskMoved', ({ taskId, to }) => { if (to !== WAITS_FOR_ANSWER) withdrawAsks(openAsksOfTask(taskId)); });

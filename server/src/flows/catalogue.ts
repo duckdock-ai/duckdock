@@ -113,6 +113,7 @@ export const READ_ONLY_COMMANDS: CommandMatch[] = [
   { programs: ['rg'], without: ['--pre', '--pre-glob', '--hostname-bin', '--search-zip', '-z'] },
   { programs: ['tree'], without: ['-o'] },
   { programs: ['uniq'], noOperands: true },
+  { programs: ['sed'], words: [['-n', '--quiet', '--silent']], printsLines: true, without: ['-i', '--in-place', '-e', '--expression', '-f', '--file'] },
   { programs: ['file'], without: ['-C', '--compile'] },
   { programs: ['date'], without: ['-s', '--set'] },
   { programs: ['find'], without: ['-delete', '-exec', '-execdir', '-ok', '-okdir', '-fprint', '-fprint0', '-fprintf', '-fls'] },

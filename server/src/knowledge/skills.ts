@@ -12,6 +12,8 @@ import { listOf, readJson } from '../platform/stored.js';
 import { WORKER_SKILL } from './skills.shared.js';
 
 export type SkillSource = 'project' | 'dock' | 'user' | 'plugin' | 'bundled';
+export const OUTSIDE_SOURCES = ['user', 'plugin'] as const;
+export type OutsideSource = (typeof OUTSIDE_SOURCES)[number];
 export interface Skill {
   name: string; description: string;
   scope: SkillSource;
@@ -19,6 +21,7 @@ export interface Skill {
   learned: string;
   path: string;
   enabled: boolean;
+  sourceOn: boolean;
   pinned: boolean;
   loaded: number;
   lastLoaded: number | null;
@@ -51,7 +54,7 @@ const DESCRIPTION_LENGTH = 300;
 const SKILL_TEXT_LIMIT = 60_000;
 const FILE_LIST_LIMIT = 60;
 
-type Found = Omit<Skill, 'enabled' | 'pinned' | 'loaded' | 'lastLoaded' | 'stale' | 'archived' | 'shadowed'>;
+type Found = Omit<Skill, 'enabled' | 'sourceOn' | 'pinned' | 'loaded' | 'lastLoaded' | 'stale' | 'archived' | 'shadowed'>;
 const CLAUDE_FOLDER = '.claude';
 const AGENTS_FOLDER = '.agents';
 const SKILLS_FOLDER = 'skills';
@@ -60,6 +63,12 @@ const STALE_AFTER_DAYS = 14;
 const ARCHIVE_AFTER_DAYS = 30;
 const OFF = 'skills_off';
 export const skillsOff = (): string[] => readJson(getSetting(OFF), listOf(z.string()), []);
+const SOURCES_OFF = 'skill_sources_off';
+export const skillSourcesOff = (): string[] => readJson(getSetting(SOURCES_OFF), listOf(z.string()), []);
+export function setSkillSourceEnabled(source: OutsideSource, enabled: boolean) {
+  const others = skillSourcesOff().filter((one) => one !== source);
+  setSetting(SOURCES_OFF, JSON.stringify(enabled ? others : [...others, source]));
+}
 const ARCHIVED = 'skills_archived';
 const skillsArchived = (): string[] => readJson(getSetting(ARCHIVED), listOf(z.string()), []);
 export function setSkillEnabled(name: string, enabled: boolean, archived = false) {
@@ -138,14 +147,16 @@ export function listSkills(repoPath?: string, now = Date.now()): (Skill & { idle
     else first.set(s.name, s);
   }
   const off = skillsOff();
+  const sourcesOff = skillSourcesOff();
   const pinned = skillsPinned();
   const used = new Map(skillUsage().map((u) => [u.skill, u]));
   const archived = skillsArchived();
   const kept = referencedSkills();
   const told = (s: Found) => {
     const idle = s.learned ? idleDays(s, used.get(s.name), now) : 0;
-    const enabled = !off.includes(s.name);
-    return { ...s, shadowed: shadowed.get(s.name) ?? [], enabled, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && !kept.has(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
+    const sourceOn = !sourcesOff.includes(s.scope);
+    const enabled = sourceOn && !off.includes(s.name);
+    return { ...s, shadowed: shadowed.get(s.name) ?? [], enabled, sourceOn, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && !kept.has(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
   };
   return [...first.values()].sort((a, b) => a.name.localeCompare(b.name)).map(told);
 }
