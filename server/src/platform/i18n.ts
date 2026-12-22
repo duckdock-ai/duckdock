@@ -787,6 +787,7 @@ The version pull request may be merged only when its checks are green on a head 
   carried: (paths) => `Files outside git copied into the working copy: ${paths}`,
   notCarried: (paths) => `Not copied: ${paths}. The file is not in the project folder or git does not ignore it — such a file would end up in the task's changes.`,
   prepareFailed: (command, output) => `Preparing the working copy failed: ${command}\n${output}\nFix the preparation command in the project settings and run the task again.`,
+  prepareWriteRefused: (command, output) => `Preparing the working copy failed: ${command}\n${output}\nThe sandbox refused a write: the command ran in the project's sandbox, which lets it write only to the task's copy, its temporary folder and the project's tool caches. Find the place it tried to write in the output; the command itself may be right. Run the task again once that place is allowed, or turn the sandbox off in the project settings.`,
   checkFailed: (command) => `Project check failed: ${command}.`,
   verdictLine: (verdict) => (verdict === 'pass' ? '**Verdict: nothing to fix**' : '**Verdict: changes needed**'),
   claimsUnbacked: (missing) => `DuckDock compared the worker's report with the changes and the tool calls, and not everything was found. Do not take these points on trust: check them yourself and say in the review when what was claimed is not there.\n${missing}`,

@@ -22,7 +22,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
-import { fileWriters, guard, isolated, isolationOf, localReachOf, pageAddressVerdict, runTemp, type Guarded } from './policy.js';
+import { fileWriters, guard, isolated, isolationOf, localReachOf, pageAddressVerdict, runTemp, toolCacheEnv, type Guarded } from './policy.js';
 import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
@@ -32,8 +32,8 @@ import { commandInside, unattended } from './unsandboxed.js';
 
 const BUDGET_FAILURE: Failure = 'budget';
 
-export async function sandboxEnv(taskId: string, port: number): Promise<Record<string, string>> {
-  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), DUCKDOCK_NO_DIALOGS: '1', ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
+export async function sandboxEnv(taskId: string, port: number, cachesFor: string | null): Promise<Record<string, string>> {
+  return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), ...(cachesFor ? toolCacheEnv(DUCKDOCK_HOME, cachesFor) : {}), DUCKDOCK_NO_DIALOGS: '1', ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
 }
 
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;
@@ -43,6 +43,7 @@ const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(
 const localOnly = (run: AgentRun) => offline(run.at.stage);
 const guardOnly = (run: AgentRun): boolean => run.guardOnly === true;
 export const runIsolated = (run: AgentRun): boolean => !guardOnly(run) && (isolated(run.at.project) || offline(run.at.stage) || readsOnly(run));
+export const cachesOf = (run: AgentRun): string | null => (runIsolated(run) ? run.at.project.repo_path : null);
 export const mayGuardInsteadOfSandbox = (run: AgentRun): boolean => !localOnly(run) && runIsolated(run);
 const hostsListed = (run: AgentRun): boolean => isolated(run.at.project) || guardOnly(run);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && hostsListed(run);

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAgent, createConnection, deleteConnection, liftProblem, openSystemProblems, createProject, createTask, getConnection, getTask, lastEndedRun, listEvents, listProjects, openProblemWith, openSystemProblem, readyTasks, rulesOf, runningTasks, setConnection, setTask, tasksHeldBy, type Task } from '../src/db.js';
+import { createAgent, createConnection, deleteConnection, liftProblem, openSystemProblems, createProject, createTask, getConnection, getTask, lastEndedRun, listEvents, listProjects, openNoticesOf, openProblemWith, openSystemProblem, readyTasks, rulesOf, runningTasks, setConnection, setTask, tasksHeldBy, type Task } from '../src/db.js';
 import { checkConnection } from '../src/agents/connections.js';
 import { tick } from '../src/flows/dispatcher.js';
 import { applyDefaultRules, seedRuleSets } from '../src/flows/ruleCommands.js';
@@ -135,6 +135,7 @@ test('an account failure opens the problem on the first run, a refused connectio
   tick();
   await settled([first], (t) => t.problem_id !== null, 'the account problem to open');
   expect(getConnection(connection.id)?.ok).toBe(0);
+  expect(openNoticesOf(project.id).filter((notice) => notice.kind === 'problem').map((notice) => notice.title)).toEqual([m().problemNoticeTitle(m().systemProblemTitle(1))]);
   const refused = queue(project.id, agent.id, 'Key two');
   tick();
   await settled([refused], (t) => t.problem_id !== null, 'the refused task to join');

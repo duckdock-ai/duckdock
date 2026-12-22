@@ -756,6 +756,7 @@ export interface Messages {
   carried: (paths: string) => string;
   notCarried: (paths: string) => string;
   prepareFailed: (command: string, output: string) => string;
+  prepareWriteRefused: (command: string, output: string) => string;
   checkFailed: (command: string) => string;
   verdictLine: (verdict: 'pass' | 'changes') => string;
   claimsUnbacked: (missing: string) => string;

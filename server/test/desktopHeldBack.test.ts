@@ -33,5 +33,5 @@ test('the sign-in button opens no browser tab under a test run, and the page it 
 });
 
 test('a DuckDock a task agent starts runs without the desktop too', async () => {
-  expect((await sandboxEnv('desktop-task', 0)).DUCKDOCK_NO_DIALOGS).toBe('1');
+  expect((await sandboxEnv('desktop-task', 0, null)).DUCKDOCK_NO_DIALOGS).toBe('1');
 });
