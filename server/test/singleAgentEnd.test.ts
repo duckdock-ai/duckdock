@@ -35,8 +35,15 @@ const SAID_IN_TEXT = 'The readme is short and correct. Nothing to change.';
 const OUT_OF_TURNS = 'Read everything there is';
 const WHERE_STOPPED = 'Read README.md. Left: the rest of the files.';
 const CLAIMS = 'Claim more than was done';
+const WRITES_IN_TEXT = 'Write a note and say so in words';
+const KEEPS_TO_TEXT = 'Write a long note and never report';
+const REPORTED_WHEN_ASKED = 'Wrote note.txt.';
+const LONG_WORDS = 'abcdefghij '.repeat(200).trim();
+const ASKED_TO_REPORT = 'You stopped without a report';
 const report = (summary: string) => calls('report_result', { summary });
-const SCRIPTS: Record<string, ((n: number) => Response)> = {
+const SCRIPTS: Record<string, ((n: number, askedToReport: boolean) => Response)> = {
+  [WRITES_IN_TEXT]: (n, askedToReport) => (n === 0 ? calls('Write', { file_path: 'note.txt', content: 'note\n' }) : n === 1 && askedToReport ? report(REPORTED_WHEN_ASKED) : n === 1 ? said('I wrote note.txt.') : said('Done.')),
+  [KEEPS_TO_TEXT]: (n) => (n === 0 ? calls('Write', { file_path: 'long.txt', content: 'long\n' }) : said(LONG_WORDS)),
   [RESEARCH]: (n) => (n === 0 ? report('The readme is at the root.') : said('Done.')),
   [WRITE]: (n) => (n === 0 ? calls('Write', { file_path: 'greeting.txt', content: 'hello\n' }) : n === 1 ? report('Added greeting.txt.') : said('Done.')),
   [NOTHING]: (n) => (n === 0 ? report('Nothing needed a change.') : said('Done.')),
@@ -60,7 +67,7 @@ const model = fakeServer(async (req) => {
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
     if (title) asked.set(title, (asked.get(title) ?? 0) + 1);
-    return script ? script(answered(messages)) : said('Done.');
+    return script ? script(answered(messages), JSON.stringify(messages).includes(ASKED_TO_REPORT)) : said('Done.');
   }
 );
 
@@ -177,6 +184,31 @@ test.if(sandboxReady())('an agent that ends with a message but no report is take
   expect(asked.get(IN_TEXT)).toBe(1);
   const events = await dock.get(`/api/tasks/${task.id}/events`, z.array(z.object({ kind: z.string(), text: z.string() })));
   expect(events.some((e) => e.text.includes('reported in text'))).toBe(true);
+}, TEST_WITHIN_MS);
+
+const workOf = (task: { report: string } | undefined) => z.object({ work: z.object({ summary: z.string(), unreported: z.boolean().optional() }).nullish() }).parse(JSON.parse(task?.report ?? '{}')).work;
+const eventTexts = async (id: string) => (await dock.get(`/api/tasks/${id}/events`, z.array(z.object({ kind: z.string(), text: z.string() })))).map((e) => e.text);
+
+test('a coder that changes files and ends with a message is asked once for report_result, and its report is the account', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: WRITES_IN_TEXT, description: 'Write note.txt.', agent_id: coder, start: true }, idShape);
+  const waits = await waiting(task.id);
+  expect(workOf(waits)).toEqual({ summary: REPORTED_WHEN_ASKED });
+  const texts = await eventTexts(task.id);
+  expect(texts).toContain('The worker stopped without a report: DuckDock asked it to report.');
+  expect(texts.some((text) => text.includes('reported in text'))).toBe(false);
+}, TEST_WITHIN_MS);
+
+test('a coder that still answers only in words after the request is taken at its word, cut at a whole word', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: KEEPS_TO_TEXT, description: 'Write long.txt.', agent_id: coder, start: true }, idShape);
+  const work = workOf(await waiting(task.id));
+  expect(work?.unreported).toBe(true);
+  const kept = work?.summary.replace(/…$/, '') ?? '';
+  expect(work?.summary.endsWith('…')).toBe(true);
+  expect(LONG_WORDS.startsWith(kept)).toBe(true);
+  expect(LONG_WORDS.charAt(kept.length)).toBe(' ');
+  const texts = await eventTexts(task.id);
+  expect(texts).toContain('The worker stopped without a report: DuckDock asked it to report.');
+  expect(texts.some((text) => text.includes('reported in text'))).toBe(true);
 }, TEST_WITHIN_MS);
 
 test.if(sandboxReady())('a read-only agent that finds a criterion not met hands its verdict to the person, not back to itself', async () => {
