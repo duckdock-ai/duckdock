@@ -145,6 +145,7 @@ function news(id: string, waitMs: number): Promise<void> {
 }
 
 export const shownProcess = (p: TaskProcess) => ({ ...p, url: p.port ? `http://${machineHost()}:${p.port}` : '' });
+const runningFor = (p: TaskProcess) => (p.state === 'running' ? { running_seconds: Math.floor((Date.now() - p.started) / SECOND_MS) } : {});
 function nextStep(p: TaskProcess): string {
   if (p.state === 'running') return 'Still running. To wait for new output or for its end, poll again with wait_ms instead of polling in a loop.';
   if (p.state === 'stopping') return 'Asked to stop, not gone yet. Poll again to confirm before you say it is stopped.';
@@ -204,14 +205,14 @@ const redactedRead = (read: { output: string; missed: boolean }) => ({ ...read, 
 export const processPoll = define({
   name: 'process.poll',
   effect: 'read',
-  description: 'The state of a process and what it printed. The task\'s own agent gets what is new since it last asked, and `missed` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.',
+  description: 'The state of a process and what it printed. The task\'s own agent gets what is new since it last asked, and `missed` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process. While it runs, running_seconds says how long it has run.',
   input: z.object({ id: z.string(), wait_ms: z.number().int().min(0).max(MAX_WAIT_MS).default(0) }),
   run: async ({ id, wait_ms }, actor) => {
     const mine = actor.kind === 'agent';
     if (wait_ms > 0 && reach(id, actor).state !== 'ended') await news(id, wait_ms);
     const p = reach(id, actor);
     const read = mine ? redactedRead(outputOf(id).unread(ANSWER_BYTES)) : { output: redacted(outputOf(id).tail(ANSWER_BYTES)), missed: false };
-    return { ...shownProcess(p), ...read, next: nextStep(p) };
+    return { ...shownProcess(p), ...read, ...runningFor(p), next: nextStep(p) };
   },
 });
 export const processLog = define({
