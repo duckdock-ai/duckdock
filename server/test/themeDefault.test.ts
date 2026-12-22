@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import { startApp, type App } from './kit/app.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const stateShape = z.object({ theme: z.string() });
 const settingShape = z.array(z.object({ key: z.string(), value: z.string() }));
 

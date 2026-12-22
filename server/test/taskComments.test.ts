@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 let dock: App;
 let repo: string;

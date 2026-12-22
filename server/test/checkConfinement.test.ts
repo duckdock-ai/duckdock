@@ -8,7 +8,7 @@ import { createProject, getProject, updateProject } from '../src/db.js';
 import { scratch } from './kit/temp.js';
 import { git } from './kit/git.js';
 
-const SANDBOX_TEST_MS = 60_000;
+const SANDBOX_TEST_MS = 30_000;
 const base = realpathSync(scratch('check'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const repo = join(base, 'repo');

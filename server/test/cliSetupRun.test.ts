@@ -5,7 +5,7 @@ import { fakeServer, type FakeServer } from './kit/server.js';
 import { startProcess } from './kit/process.js';
 
 const CLI = join(import.meta.dir, '..', '..', 'cli', 'bin', 'duckdock.mjs');
-const CLI_WITHIN_MS = 60_000;
+const CLI_WITHIN_MS = 30_000;
 const NOT_FOUND = 404;
 
 interface Asked { method: string; path: string }

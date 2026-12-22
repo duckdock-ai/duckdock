@@ -53,6 +53,18 @@
         "serve"
       ],
       "why": "which listener gets a request when two servers share a port is what is tested, so it binds the ports itself"
+    },
+    "localServer.live.test.ts": {
+      "rules": [
+        "network"
+      ],
+      "why": "downloads the pinned engine and a tiny pinned model from the internet; runs only with DUCKDOCK_LOCAL_LIVE=1, in its own CI step"
+    }
+  },
+  "longLimit": {
+    "localServer.live.test.ts": {
+      "withinMs": 600000,
+      "why": "downloads the pinned engine and a tiny pinned model and starts the engine; runs only with DUCKDOCK_LOCAL_LIVE=1, in its own CI step"
     }
   }
 }

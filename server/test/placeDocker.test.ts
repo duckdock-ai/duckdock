@@ -15,8 +15,8 @@ import { git as gitIn } from './kit/git.js';
 
 const IMAGE = 'oven/bun:1.3';
 const dockerHere = runProgram(['docker', 'image', 'inspect', IMAGE]).status === 0;
-const DOCKER_TEST_MS = 240_000;
-const RUN_MS = 60_000;
+const DOCKER_TEST_MS = 30_000;
+const RUN_MS = 20_000;
 const root = realpathSync(scratch('docker'));
 const repo = join(root, 'repo');
 const git = (...args: string[]) => gitIn(repo, ...args);

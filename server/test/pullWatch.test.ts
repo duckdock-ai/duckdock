@@ -10,8 +10,8 @@ import { until } from './kit/wait.js';
 import { scratch } from './kit/temp.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 240_000;
-const WAIT_MS = 90_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DAY_MS = 86_400_000;
 const SITE = 'https://github.com';
 const REPO = 'duck/pond';

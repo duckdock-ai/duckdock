@@ -5,7 +5,7 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { errorText } from './kit/errorText.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), pipeline_id: z.string().nullable(), agent_id: z.string().nullable() });
 const stateShape = z.object({

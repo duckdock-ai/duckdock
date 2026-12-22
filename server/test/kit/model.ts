@@ -1,5 +1,6 @@
 import type { Message, TurnEvent, TurnRequest } from '../../src/agents/adapters/duckdock/transcript.js';
 import { z } from 'zod';
+import { noteBreach } from './breaches.js';
 import { fakeServer } from './server.js';
 export type Reply = (request: Request) => Response | Promise<Response>;
 
@@ -12,14 +13,22 @@ export function fakeModel(replies: Reply[], fallback?: Reply): FakeModel {
     const text = await request.text();
     seen.push({ path: new URL(request.url).pathname, body: text ? JSON.parse(text) : null });
     const reply = queue.shift() ?? fallback;
-    return reply ? reply(request) : new Response('no reply scripted', { status: 500 });
+    if (reply) return reply(request);
+    noteBreach(`the fake model got request ${seen.length} but ${replies.length} replies were scripted: script the reply or give a fallback`);
+    return new Response('no reply scripted', { status: 500 });
   });
   return { url: server.url, seen, stop: server.stop };
 }
 
 export const inTurn = (replies: Reply[]): Reply => {
   const queue = [...replies];
-  return (request) => (new URL(request.url).pathname.endsWith('/messages') ? (queue.shift() ?? json(500, { error: 'no reply scripted' }))(request) : Response.json({ error: 'not here' }, { status: 404 }));
+  return (request) => {
+    if (!new URL(request.url).pathname.endsWith('/messages')) return Response.json({ error: 'not here' }, { status: 404 });
+    const reply = queue.shift();
+    if (reply) return reply(request);
+    noteBreach(`the fake model got one more turn than the ${replies.length} scripted: script the reply`);
+    return Response.json({ error: 'no reply scripted' }, { status: 500 });
+  };
 };
 
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}): Reply => () => Response.json(body, { status, headers });
@@ -61,10 +70,10 @@ export interface FakeCall { id: string; name: string; args: string }
 export interface FakeThought { text: string; signature: string }
 export interface FakeTransformation { type: string; path: string; reason: string }
 export interface FakeFailure { status: number; type: string; message: string }
-export interface FakeTurn { fail?: FakeFailure; transformations?: FakeTransformation[]; thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
+export interface FakeTurn { repeat?: boolean; fail?: FakeFailure; transformations?: FakeTransformation[]; thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
 export type Protocol = 'anthropic' | 'responses' | 'chat';
 export interface Received { protocol: Protocol; body: Record<string, unknown>; beta: string | null }
-export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; stop(): Promise<void> }
+export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; everyTurnUsed(): void; stop(): Promise<void> }
 
 interface Frame { event?: string; data: unknown }
 const DEFAULT_INPUT = 100;
@@ -173,7 +182,13 @@ function streamed(frames: Frame[], hold: boolean, signal: AbortSignal): Response
   return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
 }
 
+function turnAt(turns: FakeTurn[], n: number): FakeTurn | undefined {
+  const last = turns.at(-1);
+  return turns[n] ?? (last?.repeat ? last : undefined);
+}
+
 export function scriptedModel(turns: FakeTurn[]): ScriptedModel {
+  if (turns.slice(0, -1).some((turn) => turn.repeat)) throw new Error('only the last scripted turn may repeat');
   const requests: Received[] = [];
   const waiting: { count: number; done: () => void }[] = [];
   let next = 0;
@@ -186,7 +201,12 @@ export function scriptedModel(turns: FakeTurn[]): ScriptedModel {
     requests.push({ protocol, body, beta: request.headers.get('anthropic-beta') });
     for (const w of waiting.filter((one) => requests.length >= one.count)) w.done();
     const n = next;
-    const turn = turns[Math.min(next++, turns.length - 1)] ?? {};
+    next += 1;
+    const turn = turnAt(turns, n);
+    if (!turn) {
+      noteBreach(`the scripted model got request ${n + 1} but ${turns.length} turns were scripted: script the turn, or mark the last turn repeat`);
+      return Response.json({ type: 'error', error: { type: 'api_error', message: 'no turn scripted' } }, { status: 500 });
+    }
     if (turn.fail) return Response.json({ type: 'error', error: { type: turn.fail.type, message: turn.fail.message } }, { status: turn.fail.status });
     if (protocol === 'chat' && body.stream !== true) return Response.json(chatAnswer(turn, n));
     return streamed(FRAMES[protocol](turn, n), turn.hold === true, request.signal);
@@ -195,6 +215,7 @@ export function scriptedModel(turns: FakeTurn[]): ScriptedModel {
     url: server.url,
     requests,
     arrived: (count) => (requests.length >= count ? Promise.resolve() : new Promise((done) => { waiting.push({ count, done }); })),
+    everyTurnUsed: () => { if (next < turns.length) throw new Error(`the scripted model answered ${next} of ${turns.length} scripted turns`); },
     stop: server.stop,
   };
 }

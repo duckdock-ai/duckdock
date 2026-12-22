@@ -9,7 +9,7 @@ import { scratch } from './kit/temp.js';
 
 const FULL = 1;
 const HALF = 0.5;
-const WITHIN_MS = 60_000;
+const WITHIN_MS = 30_000;
 const root = scratch('eval-map');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 

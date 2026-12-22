@@ -18,7 +18,7 @@ import { git } from './kit/git.js';
 
 setSetting('service_terms_model', '');
 const READING = 'A sign-in form with a red error under the password.\nText in the picture:\nWrong password, try again';
-const model = scriptedModel([{ text: READING }]);
+const model = scriptedModel([{ text: READING, repeat: true }]);
 const connection = createConnection({ name: 'Sees pictures', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm' });
 setConnection(connection.id, { ok: 1, checked: Date.now() });
 afterAll(() => { model.stop(); deleteConnection(connection.id); forgetSettingsStartingWith('service_pictures'); forgetSettingsStartingWith('knowledge_pictures'); });

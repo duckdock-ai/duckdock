@@ -9,7 +9,7 @@ import { scratch } from './kit/temp.js';
 import { fakeServer } from './kit/server.js';
 
 const STEP_WITHIN_MS = 20_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const EXECUTABLE = 0o755;
 const PULL_URL = 'https://github.com/duck/pond/pull/1';
 const HOSTING_TOOL = `#!/bin/sh

@@ -7,7 +7,7 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const sizes = (version: number) => `export default { id: 'sizes', register(api) {
   api.taskField(${version === 1

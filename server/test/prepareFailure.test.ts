@@ -10,7 +10,7 @@ import { repository } from './kit/git.js';
 import { until } from './kit/wait.js';
 import '../src/flows/rules.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const DENIED_OUTPUT = 'error: bun is unable to write files to tempdir: PermissionDenied';
 const model = fakeModel([], json(200, { data: [{ id: 'fake', type: 'model' }] }));
 

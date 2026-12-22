@@ -5,7 +5,7 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const fileShape = z.object({ id: z.string(), name: z.string(), mime: z.string(), bytes: z.number() });
 const taskShape = z.object({ id: z.string(), inputs: z.string() });

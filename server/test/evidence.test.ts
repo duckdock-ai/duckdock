@@ -9,8 +9,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const shownShape = z.object({ kind: z.string(), state: z.string(), open: z.number().nullable(), head: z.string(), uncommitted: z.boolean(), shown: z.string(), sources: z.array(z.string()) });
 const recordShape = z.object({ kind: z.string(), source: z.string(), status: z.string(), head: z.string(), tree: z.string(), base: z.string(), stale: z.number(), data: z.record(z.string(), z.unknown()) });

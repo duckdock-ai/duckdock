@@ -8,8 +8,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const UNFINISHED = 'Add subtract, but the edit fails';
 const UNREPORTED = 'Stop without a report';
 const FINISHED = 'Write the notes and finish';

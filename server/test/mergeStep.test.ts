@@ -6,8 +6,8 @@ import { git, repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
-const STEP_WITHIN_MS = 30_000;
-const TEST_WITHIN_MS = 90_000;
+const STEP_WITHIN_MS = 20_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), delivered: z.string(), worktree: z.string().nullable(), branch: z.string().nullable() });
 const stateShape = z.object({ tasks: z.array(taskShape) });

@@ -6,7 +6,7 @@ import { fakeServer } from './kit/server.js';
 import { startProcess } from './kit/process.js';
 
 const SCRIPT = join(import.meta.dir, 'kit', 'freshHomeTask.ts');
-const RUN_WITHIN_MS = 60_000;
+const RUN_WITHIN_MS = 30_000;
 const chunk = (delta: unknown, finish: string | null = null) => ({ id: 'c', object: 'chat.completion.chunk', created: 1, model: 'own-model', choices: [{ index: 0, delta, finish_reason: finish }] });
 const USAGE = { id: 'c', object: 'chat.completion.chunk', created: 1, model: 'own-model', choices: [], usage: { prompt_tokens: 100, completion_tokens: 7, total_tokens: 107 } };
 const sse = (chunks: unknown[]) => new Response(chunks.map((one) => `data: ${JSON.stringify(one)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });

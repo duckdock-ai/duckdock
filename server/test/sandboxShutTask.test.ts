@@ -8,8 +8,8 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 import { DUCKDOCK_HOME } from '../src/platform/home.js';
 
-const HELD_WITHIN_MS = 30_000;
-const TEST_WITHIN_MS = 60_000;
+const HELD_WITHIN_MS = 20_000;
+const TEST_WITHIN_MS = 30_000;
 const shut = realpathSync(dirname(DUCKDOCK_HOME));
 const NEVER_REACHED = 'http://127.0.0.1:9';
 

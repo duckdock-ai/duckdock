@@ -7,7 +7,7 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const SEEN_WITHIN_MS = 10_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const plugin = `export default { id: 'estimates', register(api) {
   api.taskField({ id: 'points', name: { en: 'Points' }, type: 'number' });

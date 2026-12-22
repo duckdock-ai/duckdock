@@ -10,8 +10,8 @@ import { timeHosting } from '../src/hosting/timing.js';
 import { scratch } from './kit/temp.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 120_000;
-const WAIT_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const DAY_MS = 86_400_000;
 const SITE = 'https://github.com';
 const idShape = z.object({ id: z.string() });

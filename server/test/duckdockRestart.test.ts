@@ -11,8 +11,8 @@ import { m } from '../src/platform/i18n.js';
 import { scratch } from './kit/temp.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 90_000;
-const WAIT_MS = 30_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), sessions: z.string(), pending_input: z.string(), steers: z.boolean() });
 const stateShape = z.object({ tasks: z.array(taskShape) });

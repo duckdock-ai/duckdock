@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { CLAUDE_CODE_NEEDED, claudeCodeRefusal, outdatedRefusal, sessionOptions } from '../src/agents/claudeCode.js';
 import { claudeCode } from '../src/agents/adapters/claude.js';
 
-const RUNS_THE_PROGRAM_MS = 60_000;
+const RUNS_THE_PROGRAM_MS = 30_000;
 
 test('every Claude Code start sends its settings and sandbox over stdin, never on the command line', () => {
   expect(sessionOptions({}).settingsDelivery).toBe('initialize');
