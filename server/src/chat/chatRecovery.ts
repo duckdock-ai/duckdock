@@ -25,7 +25,7 @@ function markCut(rows: ChatInputRow[]) {
   const question = sent.some((row) => payloadOf(row).questioned);
   const cut: CutTurn = { input_id: first.id, sender: first.sender, question };
   const card = addChat(first.project_id, 'interrupted', JSON.stringify(cut), { conversationId: first.conversation_id });
-  changeInputs(sent.map((row) => row.id), { status: 'unknown', card: card.id });
+  changeInputs(sent.map((row) => row.id), { status: 'unknown', card: card?.id ?? null });
 }
 
 export function recoverChatInputs(): void {

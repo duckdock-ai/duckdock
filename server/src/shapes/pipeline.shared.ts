@@ -52,6 +52,7 @@ export interface TaskReport {
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
   held?: { ts: number; text: string; question?: boolean; asks?: string[]; turns?: number; unstarted?: boolean; conflict?: { with: string[]; files: string[]; tries: number; back: string } } | null;
   decided?: { ts: number; kind: 'accepted' | 'returned' | 'closed'; text: string; override?: string } | null;
+  model_tool?: { lacks: string[] } | null;
 }
 export const NOTHING_MARK = 'nothing';
 const ENDING_DOTS = /[.\s]+$/;

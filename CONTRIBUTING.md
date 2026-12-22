@@ -14,7 +14,7 @@ and a person's decision, each in its own git worktree. Thank you for helping.
 
 ## Set up
 
-Bun 1.3 or newer, git.
+Bun 1.5 or newer, git.
 
 ```sh
 bun install

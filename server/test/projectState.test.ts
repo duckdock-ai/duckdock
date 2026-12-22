@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { openConnection } from '../src/db/connection.js';
 import { createProject, createTask, listChat, openConversation, saveMemory, setTask } from '../src/db.js';
 import { actionCards } from '../src/chat/actionCards.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -88,8 +88,9 @@ test('opening the state beside the chat is pointing, not a change, so it leaves 
 });
 
 function statementsDuring(work: () => unknown): string[] {
-  const prepared = spyOn(Database.prototype, 'prepare');
-  const queried = spyOn(Database.prototype, 'query');
+  const client = openConnection();
+  const prepared = spyOn(client, 'prepare');
+  const queried = spyOn(client, 'query');
   try {
     work();
     return [...prepared.mock.calls, ...queried.mock.calls].map(([sql]) => sql);

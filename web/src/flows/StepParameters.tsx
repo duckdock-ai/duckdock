@@ -17,7 +17,7 @@ import { CommandPick } from './CommandPick';
 import { ConditionChecks } from './ConditionChecks';
 import { ConnectionPick } from './ConnectionPick';
 import { type StageData } from './Flow';
-import { ModelTool } from './ModelTool';
+import { ModelTool } from '../platform/ModelTool';
 import { AgentField, AgentSummary } from './StepAgent';
 import { canLimit, StepReach } from './StepLimits';
 import { reachOf } from './StepResources';
