@@ -12,6 +12,54 @@ version is cut is in `RELEASING.md`.
   the task said it ended without a report. It now gets that one request first; only if it still does not report is its
   message the account. A run that stops to wait for the person's answer no longer writes its message as a report, and
   a summary taken from a message is cut at a whole word, not in the middle of one.
+- **A draft of the lead agent reads like a form for people.** Its fields have names and values a person uses: "Agent",
+  "Epic", "Waits for", "Acceptance" one per line, the agent and the tasks by their names, and no help written for the
+  model, no JSON and no command names. A plan whose tasks wait for each other is now one draft: a task can name an
+  earlier task of the same draft before it exists. The working line shows the draft's summary instead of its raw input.
+- **The chat follows the newest message.** Sending a message brings the chat back to the bottom and it keeps following
+  the answer; "new below" shows only while the person reads higher up.
+- **The replay of what the lead agent did stays where the person is.** It plays only for the answer the person is
+  waiting for, never for a change the lead agent makes later on its own, and "Skip the replay" also skips the rest of
+  that answer. What the person saved from a draft is no longer counted as changes made while they were busy.
+- **The confirmation in the chat is clear.** It names the action and the task by its title, without a command name or
+  an id; Allow is chosen at first and Answer works at once; a step that waits for the answer no longer counts as failed;
+  and the answer is no longer repeated as a message of the person.
+- **For me counts an open draft.** It no longer says that nothing waits while a draft waits to be saved, and tasks that
+  wait for other tasks are listed under "Starts after other tasks" instead of "Going on now".
+- **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
+  brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
+  model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.
+- **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
+  such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
+  addresses in order. Every private address of the name is checked before any of them is reached, and only checked
+  addresses are connected to.
+- **"Allow always here" settles the command that was asked.** For `npm -v` the rule kept was `npm`, which matched
+  only a bare `npm`, so the same question came back. When a flag comes before the subcommand, the rule now keeps the
+  words asked and what may follow them (`npm -v *`), and no answer is offered as remembered unless its rule allows
+  the very command asked.
+- **Reading under Ask no longer asks.** A compound read such as `ls -la src && cat a 2>/dev/null; sed -n 1,40p f`
+  asked because `sed` was not on the read-only list. `sed -n` that only prints lines (`12p`, `1,40p`) is now a read;
+  one with a script, `-i` or `-e` still asks.
+- **A quick answer no longer restarts the agent.** A task agent that asks now waits up to 90 seconds for the answer
+  in the same turn: the command runs, or is refused with your note, and the agent goes on. With two questions in a
+  small task the time from answer to the agent's next step fell from 3.5–4.2 s to 1.7–1.8 s, and the run is not
+  ended and started again. Without an answer in that time the task waits for you as before.
+- **Every new project starts on Auto.** A plain folder without git started on Ask; it now starts on Auto like any
+  other project, since its work runs in a copy with the same sandbox, diff and rollback.
+- **Agents can run and check a dev server.** Node stopped at start in a process an agent started through DuckDock,
+  because the sandbox hid the file its output goes to, and the run's browser got the page for every file a dev
+  server serves, because the proxy passed the full address on. Both are fixed: a Vite server an agent starts with
+  `start_process` on its `PORT` now opens in its browser. Every working agent is told how to run a dev server
+  through DuckDock, and that no setting lets its own shell listen on a port, so it no longer sends you to look for
+  one. The lead agent plans a check in a browser only for an agent that has one.
+- **Dev servers stop with DuckDock.** A process started by a project command or an agent kept running after DuckDock
+  stopped, holding its port (such as 5173). DuckDock now ends every process it started when it stops.
+- **The prepare and check commands follow the project.** Without them, the lead agent offers the ones the repository
+  shows (`npm ci` and `npm run test` for npm, the pnpm, yarn or bun ones for those), and the setting fields suggest
+  the same instead of bun commands.
+- **Docs: the built interface is served on `DUCKDOCK_PORT`.** `DUCKDOCK_WEB_DIST` was said to use `DUCKDOCK_WEB_PORT`.
+  `bun run build` at the root now builds the interface into `web/dist`.
+
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
@@ -38,6 +86,18 @@ version is cut is in `RELEASING.md`.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
+- **A sandboxed install works under a home folder that holds a `package.json`.** On macOS a `package.json`, lock file
+  or other project file in a folder above the project (a stray `~/package.json`, for one) was closed, and Bun, which
+  looks for them in every folder above, stopped with `EPERM` while installing a package with an install script. The
+  project files a tool looks up in the folders above a working copy are now readable there, under seatbelt and
+  bubblewrap alike; `.npmrc`, `.yarnrc`, `.netrc` and the other files with tokens beside them stay closed.
+- **Preparing a task reaches the package registry under Auto.** DuckDock's own commands (the preparation, the project
+  check and command steps) took only the project's host list, which is empty by default, so under Auto `bun install`
+  was refused the registry, retried for ten minutes and then told you to fix the preparation command. These commands
+  now follow the project's permission mode like its agents: under Auto public addresses pass and are listed under Ran
+  without asking, and the private network stays closed. Under Ask and Read only the command stops at once and the task
+  waits on a question naming the address; once you allow it the step runs again. A refused address is named, with how
+  to allow it.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
@@ -74,6 +134,10 @@ version is cut is in `RELEASING.md`.
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
 ### Changed
+
+- **Your own skills can be turned off as a whole.** The skills of `~/.claude/skills` and `~/.agents/skills` and those
+  of plugins have a switch beside their group on the Skills page (`skill.source`); while it is off none of them
+  reaches an agent, also one added later.
 
 - **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
   kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both

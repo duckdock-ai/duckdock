@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChatLayoutScrollButton, useChatLayoutContext } from '@astryxdesign/core/Chat';
 import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
@@ -35,6 +35,19 @@ export function JumpLatest({ count }: { count: number }) {
     el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   };
   return <ChatLayoutScrollButton isVisible={up} {...(fresh ? { label: t.chat.newBelow(fresh) } : {})} onClick={jump} />;
+}
+
+export function FollowAsked({ line }: { line: ChatLine | undefined }) {
+  const layout = useChatLayoutContext();
+  const seen = useRef(line?.id);
+  const id = line?.id;
+  useEffect(() => {
+    if (id === undefined || seen.current === id) return;
+    seen.current = id;
+    const el = scroller(layout?.scrollContainerRef);
+    el?.scrollTo({ top: el.scrollHeight });
+  }, [id, layout]);
+  return null;
 }
 
 export function StickyPrompt({ line }: { line: ChatLine | undefined }) {

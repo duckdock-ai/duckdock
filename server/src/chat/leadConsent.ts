@@ -1,5 +1,5 @@
 import { ASK_CHOICES, getAsk, getProject, type Ask, type AskChoice, type Project } from '../db.js';
-import type { PersonRef } from '../platform/command.js';
+import { commandNamed, type PersonRef } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { members } from '../people/people.ee.js';
@@ -22,7 +22,21 @@ const askingOf = (place: ConsentPlace, command: string): Asking => ({
 });
 export const leadAllowed = (place: ConsentPlace, command: string): boolean => decide(askingOf(place, command)).effect === 'allow';
 
+const FIRST_SENTENCE = /^(.+?)[.:](\s|$)/;
+const lowered = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+function actOf(command: string): string {
+  const named = Object.entries(m().leadActs).find(([name]) => name === command)?.[1];
+  if (named) return named;
+  const description = commandNamed(command)?.description ?? '';
+  return lowered(FIRST_SENTENCE.exec(description)?.[1] ?? description) || command;
+}
+const consentQuestion = (consent: Pick<Consent, 'command' | 'shown'>): string => m().leadAsks(actOf(consent.command), consent.shown);
+const consentWhat = (consent: Pick<Consent, 'command' | 'shown'>): string => { const act = actOf(consent.command); return `${act.charAt(0).toUpperCase()}${act.slice(1)}${consent.shown ? `: ${consent.shown}` : ''}`; };
+
+const LEAD_WORDS: Record<string, () => string> = { once: () => m().leadAllow, refuse: () => m().leadDeny };
 function labelOf(ask: Ask, choice: string): string {
+  const own = Object.entries(LEAD_WORDS).find(([key]) => key === choice)?.[1];
+  if (own) return own();
   const choices = m().ask.buttons;
   const named = Object.entries(choices).find(([key]) => key === choice)?.[1] ?? choice;
   return choice === 'project' || choice === 'always' ? `${named}: ${patternsOf(ask).join(', ')}` : named;
@@ -31,18 +45,21 @@ const refusalOf = (ask: Ask): string | null => (ask.choice !== 'refuse' ? null :
 
 async function onScreen(place: ConsentPlace, ask: Ask, consent: Consent): Promise<string | null> {
   const labels = optionsOf(ask).map((choice) => ({ label: labelOf(ask, choice), choice }));
-  const question = m().leadAsks(consent.command, consent.shown);
+  const question = consentQuestion(consent);
   const lane: Lane = { projectId: place.project.id, conversationId: place.conversationId };
   shownOnScreen.set(ask.id, lane);
-  const reply = await asking(lane, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal, { ...reasonOf(ask), project_id: ask.project_id })
-    .finally(() => shownOnScreen.delete(ask.id));
-  const now = getAsk(ask.id);
-  if (now?.status === 'answered') return refusalOf(now);
-  const said = reply.answers?.[question];
-  if (!said) return m().ask.nobodyHere;
-  const picked = labels.find(({ label }) => label === said)?.choice;
-  const choice = ASK_CHOICES.find((one) => one === picked);
-  return refusalOf(answerAsk(ask.id, choice ?? 'refuse', choice ? '' : said, { kind: 'operator', person: place.sender }));
+  try {
+    const reply = await asking(lane, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal, { ...reasonOf(ask), project_id: ask.project_id });
+    const now = getAsk(ask.id);
+    if (now?.status === 'answered') return refusalOf(now);
+    const said = reply.answers?.[question];
+    if (!said) return m().ask.nobodyHere;
+    const picked = labels.find(({ label }) => label === said)?.choice;
+    const choice = ASK_CHOICES.find((one) => one === picked);
+    return refusalOf(answerAsk(ask.id, choice ?? 'refuse', choice ? '' : said, { kind: 'operator', person: place.sender }));
+  } finally {
+    shownOnScreen.delete(ask.id);
+  }
 }
 
 export async function leadConsent(place: ConsentPlace, consent: Consent): Promise<string | null> {
@@ -50,7 +67,7 @@ export async function leadConsent(place: ConsentPlace, consent: Consent): Promis
   if (decision.effect === 'deny') return decision.reason;
   if (decision.effect === 'allow') return null;
   const ask = openAsk({
-    kind: APP, asker: 'lead', subject: consent.command, input: { shown: consent.shown }, risk: consent.about, why: consent.shown, place: place.project.repo_path,
+    kind: APP, asker: 'lead', subject: consent.command, input: { shown: consent.shown }, risk: consent.about, why: consentWhat(consent), place: place.project.repo_path,
     project_id: place.project.id, conversation_id: place.conversationId, agent: '', person: place.sender?.id ?? null,
     patterns: consent.lasting ? [consent.command] : null, cause_rule_id: decision.rule, ...(consent.lasting ? {} : { options: ONLY_ONCE }),
   });

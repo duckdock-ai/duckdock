@@ -5,7 +5,7 @@ import { announce } from '../platform/bus.js';
 import { CommandError, define, personOf, type Actor, type Listed, type PersonRef } from '../platform/command.js';
 import { getConversation, seesConversation } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
-import type { Draft, DraftItem } from '../platform/draft.shared.js';
+import { refOf, type Draft, type DraftItem } from '../platform/draft.shared.js';
 import { m } from '../platform/i18n.js';
 import { asking, settleQuestion, type Lane } from './chatQuestions.js';
 import type { Desk } from './leadDesk.js';
@@ -30,19 +30,27 @@ function shown(desk: Desk, draft: Draft | null, ended: { id: string; saved: stri
   announce({ type: 'draft', project_id: desk.project.id, person: desk.turn.sender?.id ?? null, draft, ended });
 }
 
-export interface Change { command: Listed; input: Record<string, unknown>; title: string }
-export const draftItem = ({ command, input, title }: Change): DraftItem => {
+export interface Change { command: Listed; input: Record<string, unknown>; title: string; ref?: string | undefined }
+export const draftItem = ({ command, input, title, ref }: Change): DraftItem => {
   const form = command.form(input);
-  return { command: command.name, title, input, place: form?.place ?? null, card: form?.card ?? !form, shows: form?.shows ?? null, change: form?.change ?? null, shape: command.shape() };
+  return { command: command.name, title, input, place: form?.place ?? null, card: form?.card ?? !form, shows: form?.shows ?? null, change: form?.change ?? null, shape: command.shape(), ref: ref ?? null };
 };
+
+const madeId = (made: Map<string, string>, value: unknown): unknown => { const ref = refOf(value); return ref === null ? value : made.get(ref) ?? value; };
+const withMade = (input: Record<string, unknown>, made: Map<string, string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(input).map(([key, value]) => [key, Array.isArray(value) ? value.map((one) => madeId(made, one)) : madeId(made, value)]));
 
 function saveAll(desk: Desk, open: Open, commands: Listed[]) {
   const lead = open.pressedBy ? { ...desk.lead, behalf: open.pressedBy } : desk.lead;
+  const made = new Map<string, string>();
   const results = open.draft.items.map((item, i) => {
     const command = commands[i];
     if (!command || open.skipped.has(i)) return { title: item.title, saved: false };
     try {
-      return { title: item.title, saved: true, result: confirmedRun.run(true, () => command.run(item.input, lead)) };
+      const result = confirmedRun.run(true, () => command.run(withMade(item.input, made), lead));
+      const id = savedId(result);
+      if (item.ref && id) made.set(item.ref, id);
+      return { title: item.title, saved: true, result };
     } catch (e) {
       if (e instanceof CommandError) return { title: item.title, saved: false, refused: e.message };
       throw e;

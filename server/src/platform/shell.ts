@@ -9,7 +9,7 @@ export const MAX_RUN_NAME_CHARS = 40;
 export const SHELL = 'sh';
 
 export interface ShellResult { ok: boolean; output: string }
-export interface ShellRun { cwd: string; timeoutMs: number; tail: number; env?: Record<string, string>; onlyEnv?: Record<string, string> }
+export interface ShellRun { cwd: string; timeoutMs: number; tail: number; env?: Record<string, string>; onlyEnv?: Record<string, string>; signal?: AbortSignal | undefined }
 export interface Bounded { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number; signal?: AbortSignal | undefined }
 export const ENDED = { exited: 'exited', timedOut: 'timedOut', stopped: 'stopped' } as const;
 export type Ending = (typeof ENDED)[keyof typeof ENDED];
@@ -40,7 +40,7 @@ const endingSaid = (ran: Ran, timeoutMs: number): string => (ran.ended === ENDED
 
 export async function runProgram(file: string, args: string[], run: ShellRun): Promise<ShellResult> {
   let ran: Ran;
-  try { ran = await runBounded(file, args, { cwd: run.cwd, env: run.onlyEnv ?? { ...process.env, ...run.env }, timeoutMs: run.timeoutMs }); }
+  try { ran = await runBounded(file, args, { cwd: run.cwd, env: run.onlyEnv ?? { ...process.env, ...run.env }, timeoutMs: run.timeoutMs, signal: run.signal }); }
   catch (e) { return { ok: false, output: e instanceof Error ? e.message : String(e) }; }
   const output = [`${ran.stdout}${ran.stderr}`.trim().slice(-run.tail), endingSaid(ran, run.timeoutMs)].filter(Boolean).join('\n');
   return { ok: ran.code === 0 && ran.ended === ENDED.exited, output };

@@ -1308,6 +1308,12 @@ export interface Dict {
     changes: string;
     taken: (taken: number, all: number) => string;
     saveTaken: (count: number) => string;
+    fields: Record<string, string>;
+    values: Record<string, Record<string, string>>;
+    commands: Record<string, string>;
+    listHint: string;
+    yes: string;
+    no: string;
   };
   review: {
     tab: string;
@@ -1680,6 +1686,7 @@ export interface Dict {
       currentLine: string;
       later: string;
     };
+    none: { title: string; line: string; add: string; model: string; agents: string; settings: string };
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
     looking: string;
     found: string;
@@ -2522,6 +2529,7 @@ export interface Dict {
     waitingIn: (project: string, n: number) => string;
     needs: string;
     going: string;
+    after: string;
     recent: string;
     where: { pullTitle: (n: number) => string; merged: (into: string, files: number) => string };
     needsEmpty: string;
@@ -3464,6 +3472,7 @@ export interface Dict {
       };
     };
     toggle: (name: string) => string;
+    sourceToggle: (source: string) => string;
     on: string;
     off: string;
     enabledNow: string;
