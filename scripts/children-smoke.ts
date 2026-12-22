@@ -6,6 +6,7 @@ const ROOT = resolve(import.meta.dir, '..');
 const SERVER = join(ROOT, 'server', 'src', 'index.ts');
 const STARTED_WITHIN_MS = 60_000;
 const GONE_WITHIN_MS = 15_000;
+const REMOVE_TRIES = 20;
 const POLL_MS = 250;
 const SLEEP_MS = 600_000;
 const ANY_PORT = 0;
@@ -36,10 +37,16 @@ if (process.platform !== 'win32') fail('the children smoke runs on Windows, wher
 const work = mkdtempSync(join(tmpdir(), 'duckdock-children-'));
 const home = join(work, 'home');
 const bin = join(work, 'bin');
-const pidFile = join(work, 'docker.pid');
+const pidFile = join(work, 'docker.pids');
 mkdirSync(bin);
 const sleeper = join(work, 'sleeper.ts');
-writeFileSync(sleeper, `require('node:fs').writeFileSync(process.env.${PID_FILE_VARIABLE}, String(process.pid));\nsetTimeout(() => {}, ${SLEEP_MS});\n`);
+writeFileSync(sleeper, [
+  `const file = process.env.${PID_FILE_VARIABLE};`,
+  `const role = process.argv[2] === 'helper' ? 'helper' : 'docker';`,
+  `if (role === 'docker') require('node:child_process').spawn(process.execPath, ['helper'], { detached: true, stdio: 'ignore' }).unref();`,
+  `require('node:fs').appendFileSync(file, role + ' ' + process.pid + '\\n');`,
+  `setTimeout(() => {}, ${SLEEP_MS});`,
+].join('\n'));
 const built = Bun.spawnSync([process.execPath, 'build', '--compile', sleeper, '--outfile', join(bin, 'docker.exe')], { stdout: 'inherit', stderr: 'inherit' });
 if (built.exitCode !== 0) fail('the stand-in docker.exe was not built');
 
@@ -48,25 +55,33 @@ const env = { ...process.env, [pathKey]: `${bin}${delimiter}${process.env[pathKe
 
 console.log('children smoke: the server starts and its start-up check runs docker, which here never ends');
 const server = Bun.spawn([process.execPath, SERVER], { cwd: join(ROOT, 'server'), env, stdout: 'inherit', stderr: 'inherit' });
-let leftPid: number | null = null;
 let failure: unknown = null;
+const started = (): Map<string, number> => new Map((existsSync(pidFile) ? readFileSync(pidFile, 'utf8') : '').split('\n').filter(Boolean).map((line) => { const [role = '', pid = ''] = line.split(' '); return [role, Number(pid)] as const; }));
+async function removable(folder: string): Promise<string | null> {
+  let last = '';
+  for (let tried = 0; tried < REMOVE_TRIES; tried += 1) {
+    try { rmSync(folder, { recursive: true, force: true }); return null; } catch (e) { last = e instanceof Error ? e.message : String(e); }
+    await Bun.sleep(POLL_MS);
+  }
+  return last;
+}
 try {
-  await until('the server starting docker', STARTED_WITHIN_MS, () => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== '');
-  const dockerPid = Number(readFileSync(pidFile, 'utf8').trim());
-  leftPid = dockerPid;
-  console.log(`children smoke: docker runs as ${dockerPid}; the server ${server.pid} is killed with taskkill /F`);
+  await until('the server starting docker and docker starting its helper', STARTED_WITHIN_MS, () => started().size === 2);
+  const pids = started();
+  const dockerPid = pids.get('docker') ?? fail('no docker pid');
+  console.log(`children smoke: docker runs as ${dockerPid} with a helper ${pids.get('helper')} of its own; the server ${server.pid} is killed with taskkill /F`);
   killHard(server.pid);
   await server.exited;
   await until(`docker ${dockerPid} ending with the killed server`, GONE_WITHIN_MS, () => !alive(dockerPid));
-  leftPid = null;
-  rmSync(home, { recursive: true, force: true });
-  console.log('children smoke: passed: the child ended with the server and the data folder is free');
+  const held = await removable(home);
+  if (held !== null) fail(`the data folder stays busy after the server and its docker ended: ${held}`);
+  console.log('children smoke: passed: docker ended with the server and nothing it left holds the data folder');
 } catch (e) {
   failure = e;
   console.error(e);
 } finally {
   if (server.exitCode === null) killHard(server.pid);
-  if (leftPid !== null && alive(leftPid)) killHard(leftPid);
+  for (const pid of started().values()) if (alive(pid)) killHard(pid);
   try { rmSync(work, { recursive: true, force: true }); } catch (e) { console.error(`children smoke: ${work} stays: ${e instanceof Error ? e.message : String(e)}`); }
 }
 if (failure !== null) process.exit(1);
