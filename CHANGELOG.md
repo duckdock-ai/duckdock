@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
+  brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
+  model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
