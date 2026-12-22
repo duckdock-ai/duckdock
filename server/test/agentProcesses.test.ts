@@ -22,6 +22,7 @@ const WAIT_MS = 5000;
 const MAX_POLLS = 12;
 const SILENT_SECONDS = 60;
 const WAITED_MS = 5000;
+const OUTLIVES_ITS_SHELL = '(trap "" TERM; while kill -0 $$ 2>/dev/null; do sleep 0.1; done; sleep 1) & sleep 60';
 const base = realpathSync(scratchFolder('processes'));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const repo = join(base, 'repo');
@@ -149,4 +150,12 @@ test('polling a silent process still running says how long it has run, so a pati
     await tool('stop_process').run({ id }, ctx);
     await printed(ctx, id ?? '');
   }
+}, SANDBOX_TEST_MS);
+
+test('a stopped process is over once its whole group has ended, though what it started outlives the shell that led it', async () => {
+  const ctx = ctxOf({ launch: runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: base }) });
+  const { id } = await started(ctx, OUTLIVES_ITS_SHELL);
+  await tool('stop_process').run({ id }, ctx);
+  const answer = JSON.parse(await tool('process_poll').run({ id, wait_ms: WAIT_MS }, ctx));
+  expect(answer.state).toBe('ended');
 }, SANDBOX_TEST_MS);
