@@ -281,6 +281,8 @@ export interface Messages {
   leadMailbox: (lines: string, more: number) => string;
   archiveOnlyDone: string;
   flowStepUnreached: (step: string) => string;
+  flowNoStart: (first: string) => string;
+  edgeNamesNoStep: (from: string, to: string, end: string, steps: string[]) => string;
   flowNoLine: (step: string, outcome: string) => string;
   chartTitle: (flow: string) => string;
   modelToolLacks: {

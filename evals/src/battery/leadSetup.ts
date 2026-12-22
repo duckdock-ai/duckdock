@@ -16,7 +16,30 @@ function stepsOf(call: DraftCall): DraftedStep[] {
   if (!Array.isArray(steps)) return [];
   return steps.map((raw) => { const step = recordOf(raw); return { name: String(step.name ?? ''), type: String(step.type ?? ''), settings: settingsOf(step.settings), next: recordOf(step.next) }; });
 }
-const pipelineSteps = (drafts: DraftCall[]) => drafted(drafts, PIPELINE_SAVES).flatMap(stepsOf);
+const GRAPH_SAVE = 'pipeline.graph';
+const GRAPH_START = '$start';
+interface GraphEdge { from: string; to: string; on: string }
+const edgesOf = (value: unknown): GraphEdge[] => (Array.isArray(value) ? value.map(recordOf).map((edge) => ({ from: String(edge.from ?? ''), to: String(edge.to ?? ''), on: String(edge.on ?? 'pass') })) : []);
+function reachedFromStart(edges: GraphEdge[]): Set<string> {
+  const reached = new Set<string>();
+  let wave = edges.filter((edge) => edge.from === GRAPH_START).map((edge) => edge.to);
+  while (wave.length) {
+    for (const id of wave) reached.add(id);
+    wave = edges.filter((edge) => reached.has(edge.from) && !reached.has(edge.to)).map((edge) => edge.to);
+  }
+  return reached;
+}
+function graphStepsOf(call: DraftCall): DraftedStep[] {
+  const edges = edgesOf(call.input.edges);
+  const reached = reachedFromStart(edges);
+  const stages = Array.isArray(call.input.stages) ? call.input.stages.map(recordOf) : [];
+  return stages.filter((stage) => reached.has(String(stage.id ?? ''))).map((stage) => {
+    const next: Record<string, string[]> = {};
+    for (const edge of edges.filter((one) => one.from === stage.id)) next[edge.on] = [...(next[edge.on] ?? []), edge.to];
+    return { name: String(stage.name ?? stage.id ?? ''), type: String(stage.kind ?? ''), settings: settingsOf(stage.settings), next };
+  });
+}
+const pipelineSteps = (drafts: DraftCall[]) => [...drafted(drafts, PIPELINE_SAVES).flatMap(stepsOf), ...drafted(drafts, [GRAPH_SAVE]).flatMap(graphStepsOf)];
 const forks = (steps: DraftedStep[]) => steps.some((step) => Object.values(step.next).some((to) => Array.isArray(to) && to.length > 1));
 const commandsOf = (drafts: DraftCall[]) => drafts.map((one) => one.command).join(', ') || 'none';
 
