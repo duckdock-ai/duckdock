@@ -2,7 +2,8 @@ import { afterAll, expect, test } from 'bun:test';
 import { createServer } from 'node:http';
 import { originForm, startProxy } from '../src/agents/adapters/duckdock/proxy.js';
 
-const site = createServer((request, response) => { response.end(`url=${request.url ?? ''}`); }).listen(0, '127.0.0.1');
+const ASKED = '/src/main.js?v=1';
+const site = createServer((request, response) => { response.end(request.url === ASKED ? 'origin form' : 'other form'); }).listen(0, '127.0.0.1');
 afterAll(() => { site.close(); });
 async function portOf(): Promise<number> {
   if (!site.listening) await new Promise((resolve) => site.once('listening', resolve));
@@ -22,7 +23,7 @@ test('a dev server behind the proxy sees the path of each file the browser asks 
   const port = await portOf();
   const proxy = await startProxy(async () => ({ allow: true }), undefined, { privates: true });
   try {
-    const answer = await fetch(`http://127.0.0.1:${port}/src/main.js?v=1`, { proxy: proxy.url });
-    expect(await answer.text()).toBe('url=/src/main.js?v=1');
+    const answer = await fetch(`http://127.0.0.1:${port}${ASKED}`, { proxy: proxy.url });
+    expect(await answer.text()).toBe('origin form');
   } finally { proxy.close(); }
 });
