@@ -1,4 +1,5 @@
 import { describePipeline, describeStepTypes, pipelineSave, projectPipelineSet } from '../flows/pipelineCommands.js';
+import { agentModelSaid } from '../agents/connections.js';
 import { weightedOf } from '../shapes/tokens.shared.js';
 import { describeStatuses, projectStatuses, projectStatusesSet } from '../fields/statuses.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -74,7 +75,7 @@ export const operatorTools: McpTool<Outside>[] = [
   { name: 'task_diff', effect: 'read', description: 'The full change of a task against the base branch, as a git diff (cut when very long).', inputSchema: obj({ id: S }, ['id']),
     run: async ({ id }) => { const t = task(id); const p = getProject(t.project_id); if (!p) throw new Error('no project'); const d = await taskDiff(p, t); return d ? (d.length > DIFF_LIMIT ? `${d.slice(0, DIFF_LIMIT)}\n… (cut: ${d.length} chars in all)` : d) : 'no changes'; } },
   { name: 'agents', effect: 'read', description: 'List the agents DuckDock can run: id, name, role, runtime, model.', inputSchema: obj({}),
-    run: () => listAgents().map((a) => `[${a.id}] ${a.name} — ${a.about || a.role} · ${a.runtime} ${a.model || 'default model'}${a.browser ? ' · browser' : ''}${a.read_only ? ' · read only' : ''}`).join('\n') || 'no agents' },
+    run: () => listAgents().map((a) => `[${a.id}] ${a.name} — ${a.about || a.role} · ${a.runtime} ${agentModelSaid(a)}${a.browser ? ' · browser' : ''}${a.read_only ? ' · read only' : ''}`).join('\n') || 'no agents' },
   { name: 'workflow', effect: 'read', description: 'How a project works: its statuses (board columns), every pipeline step by step with where each outcome leads, and the step types a pipeline can be built from.', inputSchema: obj({ project: S }),
     run: ({ project: ref }) => { const p = project(ref); return `Statuses of ${p.name}: ${describeStatuses(projectStatuses(p))}\nDefault pipeline: ${p.pipeline_id ?? 'none'}\n\n${listPipelines().map(describePipeline).join('\n\n') || 'no pipelines'}\n\nStep types:\n${describeStepTypes()}`; } },
   { name: 'statuses_save', effect: 'write', description: projectStatusesSet.description, inputSchema: obj({ project: S, statuses: { type: 'array', items: obj({ id: S, name: S, color: S, state: S }, ['name', 'state']) } }, ['statuses']),

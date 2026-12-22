@@ -173,7 +173,7 @@ Agents are listed in *Agents*. Each one has:
 | Browser (`browser`) | Whether it may open the app in a browser. |
 | *Sub-agents* (`subagents`) | How many sub-agents one run may start, 0 to 6. Off (0) by default. |
 | Skills (`skills`) | Skills it gets in every task. |
-| Connection (`connection_id`) | An account of its own. Empty means the first working connection of its runtime. |
+| Connection (`connection_id`) | An account of its own. With no connection and no model of its own, the agent runs on the lead agent's connection and model while that connection works, and otherwise on the first working connection of its runtime, in the order the connections were added. The agent's screen and the models screen say which: “Same as the lead” with the model. |
 | *Turn limit per run* (`max_turns`) | How many turns one run may take. |
 | *Role* (`role`) | Your own word for lists. It changes neither the work nor rights. |
 
@@ -463,6 +463,10 @@ runtime, or its program is not installed, the lead agent moves to DuckDock's own
 of the connection. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
 DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.
 
+A task agent with no connection and no model of its own runs on the lead agent's connection and model, so
+choosing a model for the chat (or *Use it* on a model) moves those agents too. When the lead's connection does
+not work, they take the first working connection in the order the connections were added.
+
 ### What it reads
 
 The lead agent reads the folders of DuckDock's projects: its home project's and every other project's. Its file
@@ -669,8 +673,10 @@ runtime when the official SDK can reach it:
 - an OpenAI API key;
 - any address added under one of the OpenAI-compatible providers below.
 
-An agent with no connection of its own takes the first working connection that serves its runtime
-(*First for the runtime*).
+An agent with no connection and no model of its own runs on the lead agent's
+connection and model (“Same as the lead” with the model). When the lead's connection does not work, or cannot serve
+the agent's runtime, the agent takes the first working connection that serves its runtime, in the order the
+connections were added. An agent's own connection or model, and the model chosen for a kind of work, still come first.
 
 The lead agent follows the same rules. When its connection cannot
 serve the runtime it is set to, it moves to the DuckDock runtime, so the chat works with only an OpenAI key or

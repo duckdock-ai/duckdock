@@ -2,7 +2,7 @@ import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
 import { MAX_SUBAGENTS } from '../../../server/src/agents/subagents.shared';
 import { useModelNames } from '../platform/useModels';
 import { effortOf } from '../../../server/src/platform/effort.shared';
-import { accountName } from '../platform/ModelPick';
+import { accountName, agentModelLabel, followedLead } from '../platform/ModelPick';
 import { AgentModelFields, EngineRow, EnginesMissing } from './AgentEngine';
 import { SaveBar, SettingDisclosure, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -83,7 +83,7 @@ interface Props {
   agent: Agent | null;
   draft?: Owned | null;
   mentions?: Mentions;
-  state: Pick<State, 'runtimes' | 'connections' | 'service_connections' | 'tool_servers' | 'spend_today' | 'places'>;
+  state: Pick<State, 'runtimes' | 'connections' | 'service_connections' | 'tool_servers' | 'spend_today' | 'places' | 'lead_place'>;
   place?: AgentPlace;
   onSaved: (agent: Agent) => void; onDeleted?: () => void;
   onGiveTask?: () => void;
@@ -194,7 +194,9 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
   const spent = (state.spend_today ?? []).filter((one) => agent && one.agent_name === agent.name).reduce((sum, one) => sum + tokensOf(one), 0);
   const row = (part: Part, value: ReactNode, label = partTitle(t, part)): LinkRow => ({ label, hint: t.agents.parts[part].hint, value, point: doorMark(part), onOpen: () => open(part) });
   const link = (part: Part, value: ReactNode) => <SettingLink key={part} {...row(part, value)} />;
-  const model = [form.model ? names[form.model] ?? form.model : t.agents.modelDefault, effort ? t.chat.efforts[effort] : '', several ? accountName(t, state.connections, form.connection_id) : ''].filter(Boolean).join(' · ');
+  const lead = followedLead(state.lead_place, form);
+  const leadNames = useModelNames('', lead?.connection_id ?? null);
+  const model = [agentModelLabel(t, state.lead_place, form, lead ? leadNames : names), effort ? t.chat.efforts[effort] : '', several ? lead?.connection ?? accountName(t, state.connections, form.connection_id) : ''].filter(Boolean).join(' · ');
   return {
     first: [
       <SettingRow key="name" label={t.agents.name} hint={t.agents.nameHint}><div {...fieldMark('name')}><TextInput label={t.agents.name} isLabelHidden value={form.name} onChange={(v) => set('name', v)} placeholder={t.agents.namePlaceholder} /></div></SettingRow>,
@@ -253,7 +255,7 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
     model: () => (
       <SettingGroup>
         <div className="agent-fields">
-          <AgentModelFields form={form} setForm={setForm} connections={state.connections} notify={props.notify} />
+          <AgentModelFields form={form} setForm={setForm} connections={state.connections} lead={state.lead_place} notify={props.notify} />
         </div>
       </SettingGroup>
     ),

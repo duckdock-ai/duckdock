@@ -11,7 +11,7 @@ const RUNTIME_MISSING_EN: Record<string, string> = {
   codex: 'GPT models through your OpenAI key run on DuckDock’s own engine; the Codex program is optional. It adds a ChatGPT sign-in and its own loop. Install it with one command:',
 };
 const RUNTIME_ABOUT_EN: Record<string, string> = {
-  '': 'The engine that fits the connection: a Claude subscription runs in Claude Code, an API key or an own model address on DuckDock’s own engine. With no connection chosen, the first working one is used, usually the one connected in the first run.',
+  '': 'The engine that fits the connection: a Claude subscription runs in Claude Code, an API key or an own model address on DuckDock’s own engine. With no connection chosen, the agent runs on the lead’s connection while it works, otherwise on the first working one.',
   'claude-code': 'The Claude Code program: a Claude subscription, an API key or an own model address',
   codex: 'The Codex CLI program: a ChatGPT sign-in or an OpenAI key',
   duckdock: 'DuckDock’s own loop: models by API key (Anthropic, OpenAI) or at an own address such as Ollama. A Claude subscription does not work here.',
@@ -2335,7 +2335,7 @@ const en: Dict = {
     serverFound: 'A server answers on this machine', serverSilent: 'Nothing answers at this address right now. Start the server or correct the address.',
     signedInAs: (who) => `Login found: ${who}`, whereKey: (name) => `Where to get a key: ${name}`,
     fromEnv: (name) => `Take the key from the server's environment (${name})`, fromEnvHint: 'DuckDock stores this key in the connection, encrypted.', envKeyFound: (name) => `Key found: ${name}`,
-    agentsThrough: 'Agents that work through this connection', agentsThroughHint: 'An agent with no connection of its own takes the first working one for its runtime.',
+    agentsThrough: 'Agents that work through this connection', agentsThroughHint: 'An agent with no connection and no model of its own runs on the lead’s connection and model while it works, otherwise on the first working one for its runtime.',
     ownAccount: 'Another account, apart from the login on this machine', ownAccountHint: 'DuckDock gives the connection its own Claude Code settings folder. The login on the machine does not change.', ownAccountNext: 'DuckDock creates the connection first, then you sign in to the account right here.', makeAndSignIn: 'Create and sign in',
     limitedUntil: (time) => `Limit until ${time}`, limitedNote: 'The provider takes no requests until the limit resets. Meanwhile agents go through another working account of the same provider, if one is connected.',
     usageWindows: { five_hour: '5 hours', seven_day: 'Week', seven_day_opus: 'Week · Opus', seven_day_sonnet: 'Week · Sonnet', seven_day_model: 'Week' }, usageOfModel: (window, model) => `${window} · ${model}`, usageLeft: (percent) => `${percent}% left`, usageResets: (date) => `Resets ${date}`, usageFailed: 'Could not check plan usage',
@@ -2490,6 +2490,8 @@ const en: Dict = {
     model: 'Model',
     modelPlaceholder: 'Runtime default',
     modelDefault: 'Default',
+    sameAsLead: (what) => `Same as the lead: ${what}`,
+    accountHint: 'Which connection the requests go through. With none of its own the agent runs on the lead’s connection and model while that works, otherwise on the first working one.',
     modelLoading: 'Asking the runtime for its models',
     modelManual: 'The runtime does not list its models. Type a model id by hand.',
     prompt: 'Agent instructions',

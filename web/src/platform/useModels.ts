@@ -21,7 +21,7 @@ export function modelOptions(models: OfferedModel[], chosen: string, emptyLabel:
   return [{ value: '', label: emptyLabel }, ...models.map((x) => ({ value: x.id, label: x.name })), ...(chosen && !models.some((x) => x.id === chosen) ? [{ value: chosen, label: chosen }] : [])];
 }
 
-export function useModelNames(runtime: string): Record<string, string> {
-  const models = useModels(runtime, null);
+export function useModelNames(runtime: string, connectionId: string | null = null): Record<string, string> {
+  const models = useModels(runtime, connectionId);
   return Object.fromEntries((models ?? []).map((one) => [one.id, one.name]));
 }

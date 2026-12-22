@@ -4568,6 +4568,8 @@ export interface Dict {
     model: string;
     modelPlaceholder: string;
     modelDefault: string;
+    sameAsLead: (what: string) => string;
+    accountHint: string;
     modelLoading: string;
     modelManual: string;
     prompt: string;

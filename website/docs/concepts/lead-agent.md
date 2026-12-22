@@ -92,6 +92,10 @@ runtime, or its program is not installed, the lead agent moves to DuckDock's own
 of the connection. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
 DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.
 
+A task agent with no connection and no model of its own runs on the lead agent's connection and model, so
+choosing a model for the chat (or <Label>Use it</Label> on a model) moves those agents too. When the lead's connection does
+not work, they take the first working connection in the order the connections were added.
+
 ## What it reads
 
 The lead agent reads the folders of DuckDock's projects: its home project's and every other project's. Its file
