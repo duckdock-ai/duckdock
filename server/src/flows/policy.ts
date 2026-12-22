@@ -226,11 +226,26 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
   if (refusal) throw new PlaceRefused(refusal);
 }
 
+export const LOOKED_UP_ABOVE = [
+  'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'bun.lock', 'bun.lockb', 'yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  'lerna.json', 'nx.json', 'turbo.json', 'tsconfig.json', 'jsconfig.json', 'deno.json', 'deno.jsonc', 'biome.json', '.editorconfig',
+  '.nvmrc', '.node-version', '.tool-versions', 'pyproject.toml', 'setup.cfg', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.work', 'Gemfile', 'composer.json',
+];
+const isPlainFile = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
+export function lookedUpAbove(kept: string[], roots: string[]): string[] {
+  const shut = roots.map(real);
+  const inShut = (path: string) => shut.some((root) => inside(path, root));
+  const above = new Set(bothForms(kept).filter(inShut).flatMap((path) => withParents(dirname(path)).filter(inShut)));
+  const open = bothForms(kept);
+  return [...above].flatMap((folder) => LOOKED_UP_ABOVE.map((name) => join(folder, name))).filter((path) => !open.some((one) => inside(path, one)) && isPlainFile(path));
+}
+
 export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean; nodePrefixes?: string[] }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const caches = place.readOnly ? [] : [toolCachesOf(place.home, place.repo)];
-  const kept = [place.worktree, store, place.scratch, ...caches, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const places = [place.worktree, store, place.scratch, ...caches, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const kept = [...places, ...lookedUpAbove(places, [place.home, place.user, tmpdir()])];
   const credentials = nodeCredentials(place.user, place.nodePrefixes);
   const inUser = credentials.filter((path) => inside(path, place.user)).map((path) => relative(place.user, path));
   const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, [...PRIVATE_PLACES, ...inUser]), tmpdir(), kept, []);
