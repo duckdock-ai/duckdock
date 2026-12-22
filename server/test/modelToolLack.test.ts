@@ -1,0 +1,36 @@
+import { expect, test } from 'bun:test';
+import { createProject, createTask, getTask, setTask, taskReport } from '../src/db.js';
+import { run } from '../src/platform/command.js';
+import { m } from '../src/platform/i18n.js';
+import { modelCheck, modelConfirm } from '../src/models/modelCommands.js';
+import { repository } from './kit/git.js';
+
+const spec = '---- MODULE Counter ----\nVARIABLE n\nInit == n = 0\nStep == n < 2 /\\ n\' = n + 1\nNext == Step\nSmall == n <= 2\n====\n';
+const manifest = { title: 'Counter', spec: 'Counter.tla', config: 'Counter.cfg', rules: { Small: 'The counter stays small.' }, steps: { Step: 'the counter grows' }, covers: ['src/count.ts'] };
+const repo = repository({
+  'src/count.ts': 'export const count = (n: number) => n + 1;\n',
+  'models/Counter.tla': spec,
+  'models/Counter.cfg': 'INIT Init\nNEXT Next\nINVARIANT Small\n',
+  'models/counter.model.json': JSON.stringify(manifest),
+});
+const project = createProject({ name: 'Models', repo_path: repo, base_branch: 'main', slots: 1 });
+const task = createTask({ project_id: project.id, title: 'Model the counter' });
+setTask(task.id, { worktree: repo });
+const agent = { kind: 'agent', name: 'Coder', projectId: project.id, taskId: task.id } as const;
+
+async function refusal(): Promise<string> {
+  try { await run(modelCheck, { task_id: task.id, folder: 'models' }, agent); } catch (e) { return e instanceof Error ? e.message : String(e); }
+  return '';
+}
+
+test('an agent whose check lacks the checker is told not to install it, and the task carries what is missing', async () => {
+  run(modelConfirm, { task_id: task.id, path: 'models/counter.model.json' }, agent);
+  const said = await refusal();
+  expect(said).toContain(m().modelToolNotYours);
+  expect(said).not.toContain('pipeline');
+  const lacks = taskReport(getTask(task.id) ?? task).model_tool?.lacks ?? [];
+  expect(lacks).toContain('checker');
+  expect(lacks.at(-1)).toBe('checker');
+  const java = said.indexOf('Java');
+  if (lacks.includes('java') || lacks.includes('newerJava')) expect(java).toBeLessThan(said.indexOf('TLC is not installed'));
+});

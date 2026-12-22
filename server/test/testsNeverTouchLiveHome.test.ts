@@ -7,7 +7,7 @@ import { runProgram } from './kit/process.js';
 const ROOT = resolve(import.meta.dir, '..', '..');
 const HOME_MODULE = resolve(import.meta.dir, '..', 'src', 'platform', 'home.ts');
 const LIVE_FOLDER = '.duckdock';
-const RUN_WITHIN_MS = 60_000;
+const RUN_WITHIN_MS = 30_000;
 
 const withoutHome = (home: string): Record<string, string> => {
   const env: Record<string, string> = {};

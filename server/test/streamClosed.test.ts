@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { startApp, type App } from './kit/app.js';
 
 const STREAMS_PAST_THE_LISTENER_LIMIT = 110;
-const TEST_MS = 60_000;
+const TEST_MS = 30_000;
 const LEAK_WARNING = 'MaxListenersExceededWarning';
 
 let instance: App;

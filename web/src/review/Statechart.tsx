@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import type { ChartBug, Statechart } from '../../../server/src/shapes/statechart.shared';
+import { STEP_JOIN, type ChartBug, type Statechart } from '../../../server/src/shapes/statechart.shared';
+import { keyedSteps, type StepKey } from './stepKeys';
 import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
 import { PanZoom } from '../platform/PanZoom';
-import { BOX, FLOW, LINE_HEIGHT, layOut, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
+import { BOX, FLOW, LABEL_PX, LINE_HEIGHT, layOut, SEPARATE_ARROWS, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
 
 const CORNER = 8;
 const BOX_RADIUS = 9;
@@ -19,7 +20,10 @@ const FRAME = 28;
 const FRAME_HEAD = 40;
 const HALF = 2;
 const TEXT_SHIFT = 4;
-const SMALLEST = 0.72;
+const READABLE_PX = 11;
+const LEAST_ZOOM = READABLE_PX / LABEL_PX;
+const INLINE_ROOM = 64;
+const INLINE_MOST = '70vh';
 
 const between = (a: Point, b: Point, far: number): Point => {
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -45,7 +49,7 @@ function useLayout(chart: Statechart, flow: Flow): Laid | null {
   const [laid, setLaid] = useState<{ of: Statechart; laid: Laid } | null>(null);
   useEffect(() => {
     let current = true;
-    void layOut(chart, getComputedStyle(document.body).fontFamily, flow).then((made) => { if (current) setLaid({ of: chart, laid: made }); });
+    void layOut(chart, getComputedStyle(document.body).fontFamily, flow, new Map(), SEPARATE_ARROWS).then((made) => { if (current) setLaid({ of: chart, laid: made }); });
     return () => { current = false; };
   }, [chart, flow]);
   return laid?.of === chart ? laid.laid : null;
@@ -80,15 +84,16 @@ function BoxShape({ box, phase, hot, onPick }: { box: Box; phase: string; hot: b
 }
 
 function ArrowShape({ arrow, hot }: { arrow: Arrow; hot: boolean }) {
+  const head = `url(#sc-head${hot ? '-hot' : ''})`;
   return (
     <g className={`sc-arrow${hot ? ' hot' : ''}`}>
-      <path d={pathOf(arrow.points)} markerEnd={`url(#sc-head${hot ? '-hot' : ''})`} />
-      {arrow.label && (
-        <>
-          <rect x={arrow.label.x} y={arrow.label.y} width={arrow.label.width} height={arrow.label.height} rx={TEXT_SHIFT} />
-          <text x={arrow.label.x + arrow.label.width / HALF} y={arrow.label.y + arrow.label.height - TEXT_SHIFT} textAnchor="middle">{arrow.label.text}</text>
-        </>
-      )}
+      <path d={pathOf(arrow.points)} markerEnd={head} markerStart={arrow.both ? head : undefined} />
+      {arrow.labels.map((label) => (
+        <g key={`${label.x}:${label.y}`}>
+          <rect x={label.x} y={label.y} width={label.width} height={label.height} rx={TEXT_SHIFT} />
+          <text x={label.x + label.width / HALF} y={label.y + label.height - TEXT_SHIFT} textAnchor="middle">{label.text}</text>
+        </g>
+      ))}
     </g>
   );
 }
@@ -100,6 +105,12 @@ function chartFrame(chart: Statechart, laid: Laid, plain: boolean) {
   return { together, pad, head, width: laid.width + pad * HALF, height: laid.height + pad + head };
 }
 
+function startOf(chart: Statechart, laid: Laid, plain: boolean): Point {
+  const { pad, head, width } = chartFrame(chart, laid, plain);
+  const start = laid.boxes.find((box) => box.kind === BOX.start);
+  return start ? { x: pad + start.x + start.width / HALF, y: head + start.y + start.height / HALF } : { x: width / HALF, y: 0 };
+}
+
 function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; laid: Laid; shown: ChartBug | null; plain: boolean; picking?: Picking }) {
   const t = useT();
   const { together, pad, head, width, height } = chartFrame(chart, laid, plain);
@@ -107,7 +118,7 @@ function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; lai
   const order = [BOX.region, BOX.parent, BOX.state, BOX.start];
   const boxes = [...laid.boxes].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return (
-    <svg className={`statechart${shown ? ' tracing' : ''}`} viewBox={`0 0 ${width} ${height}`} style={{ width, minWidth: Math.round(width * SMALLEST), aspectRatio: `${width} / ${height}` }} role="img" aria-label={chart.title}>
+    <svg className={`statechart${shown ? ' tracing' : ''}`} viewBox={`0 0 ${width} ${height}`} style={{ maxWidth: width, aspectRatio: `${width} / ${height}` }} role="img" aria-label={chart.title}>
       <defs>
         <marker id="sc-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="sc-head" d="M0 0 10 5 0 10z" /></marker>
         <marker id="sc-head-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="sc-head hot" d="M0 0 10 5 0 10z" /></marker>
@@ -127,12 +138,24 @@ function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; lai
   );
 }
 
-function Legend({ chart, shown, onShow }: { chart: Statechart; shown: ChartBug | null; onShow: (bug: ChartBug | null) => void }) {
+function StepKeys({ keys }: { keys: StepKey[] }) {
+  const t = useT();
+  if (!keys.length) return null;
+  return (
+    <div className="sc-keys" aria-label={t.review.stepKeys}>
+      <Text type="label" color="secondary">{t.review.stepKeys}</Text>
+      <dl>{keys.map((one) => <div key={one.key}><dt>{one.key}</dt><dd><Text type="supporting">{one.text}</Text></dd></div>)}</dl>
+    </div>
+  );
+}
+
+function Legend({ chart, keys, shown, onShow }: { chart: Statechart; keys: StepKey[]; shown: ChartBug | null; onShow: (bug: ChartBug | null) => void }) {
   const t = useT();
   const names = useMemo(() => new Map(chart.regions.flatMap((r) => r.states.map((s): [string, string] => [s.id, s.path.at(-1) ?? '']))), [chart]);
   const phases = Object.entries(chart.phases);
   return (
     <div className="sc-legend">
+      <StepKeys keys={keys} />
       {phases.length > 0 && <div className="sc-phases">{phases.map(([name, colour]) => <span key={name} className={`sc-phase ${colour}`}>{name}</span>)}</div>}
       {chart.bugs.length > 0 && (
         <ol className="sc-bugs">
@@ -154,23 +177,28 @@ function Legend({ chart, shown, onShow }: { chart: Statechart; shown: ChartBug |
   );
 }
 
-export function StatechartView({ chart, plain = false, picking }: { chart: Statechart; plain?: boolean; picking?: Picking }) {
+export function StatechartView({ chart: given, plain = false, picking }: { chart: Statechart; plain?: boolean; picking?: Picking }) {
   const t = useT();
+  const { chart, keys } = useMemo(() => { const keyed = keyedSteps(given.regions, STEP_JOIN); return { chart: { ...given, regions: keyed.regions }, keys: keyed.keys }; }, [given]);
   const laid = useLayout(chart, plain ? FLOW.right : FLOW.down);
   const [shown, setShown] = useState<ChartBug | null>(null);
   const [full, setFull] = useState(false);
   const drawn = laid ? <Canvas chart={chart} laid={laid} shown={shown} plain={plain} picking={picking} /> : null;
+  const frame = useMemo(() => (laid ? chartFrame(chart, laid, plain) : null), [chart, laid, plain]);
+  const start = useMemo(() => (laid ? startOf(chart, laid, plain) : null), [chart, laid, plain]);
   return (
     <div className="sc">
-      <div className="sc-canvas">{drawn ?? <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}</div>
+      {drawn && frame && start
+        ? <PanZoom size={frame} label={chart.title} least={LEAST_ZOOM} focus={start} wheel="pinch" height={`min(${frame.height + INLINE_ROOM}px, ${INLINE_MOST})`}>{drawn}</PanZoom>
+        : <div className="sc-canvas"><div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div></div>}
       {drawn && <span className="sc-expand"><ExpandButton full={false} onFull={setFull} /></span>}
-      <Legend chart={chart} shown={shown} onShow={setShown} />
+      <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
       {laid && (
         <FullScreen isOpen={full} onClose={() => setFull(false)} label={chart.title}>
           <div className="sc full">
             <span className="sc-expand"><ExpandButton full onFull={setFull} /></span>
-            <PanZoom size={chartFrame(chart, laid, plain)} label={chart.title}>{drawn}</PanZoom>
-            <Legend chart={chart} shown={shown} onShow={setShown} />
+            {frame && start && <PanZoom size={frame} label={chart.title} least={LEAST_ZOOM} focus={start}>{drawn}</PanZoom>}
+            <Legend chart={chart} keys={keys} shown={shown} onShow={setShown} />
           </div>
         </FullScreen>
       )}

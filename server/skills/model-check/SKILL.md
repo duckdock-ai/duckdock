@@ -1,6 +1,6 @@
 ---
 name: model-check
-description: "Prove a rule of the code for every order of events, not only the cases a test lists: write a small TLA+ model of one promise the code makes, check it with model_check, and leave it in the repository so the pipeline's Model check step guards that promise on every task. Use for races, retries, state machines, queues, locks, joins, and whenever the task says to model, prove or verify a rule."
+description: "Prove a rule of the code for every order of events, not only the cases a test lists: write a small TLA+ model of one promise the code makes, check it with model_check, and leave it in the repository so the pipeline's Model check step guards that promise on every task. Use for races, retries, state machines, queues, locks, joins, and whenever the task says to model, prove or verify a rule. The checker is DuckDock's own and model_check runs it: never search the disk for it."
 ---
 
 # Check a rule with a model
@@ -33,7 +33,7 @@ Put the files where the task or the project says models live. For each model wri
 
 `rules` gives every rule the config checks one plain sentence a person can judge without reading TLA+. `steps` names each action in the words of the product. `shows` lists the variables whose values make a state of the chart; keep it to what a person cares about, or the chart will not fit. `covers` lists the files of the code the model describes. Do not write `synced` by hand.
 
-`view` turns the model's variables into the chart a person reads. Write it for someone who has never seen the model: the product owner, a reviewer comparing the chart with a screenshot.
+`view` turns the model's variables into the chart a person reads. Always write it: without `view` the chart shows variable names and summaries such as `justCleared: yes, used: 2 items`, which only the author of the model can read. Write it for someone who has never seen the model: the product owner, a reviewer comparing the chart with a screenshot. Name each state in the plain words of the product, as the person sees it on the screen ("Two tasks, one done", "List just cleared"), never a variable, a TLA+ value or a code identifier.
 
 ```json
 "view": {
@@ -71,6 +71,10 @@ DuckDock finds every broken rule in one check, not only the first: each gets a n
 1. Run `model_check` with the folder of the models. Read each result. When a rule is broken you get the shortest path as numbered steps: replay it against the real code, one step per line. If a step cannot happen in the code, the model is wrong; fix the model and say what was wrong. If every step can happen, it is a bug in the code.
 2. When the model describes the code as it is now, call `model_confirm` with the path of its `.model.json`. That stamps the covered files. Until then the check refuses to count the model.
 3. Run `model_check` once more and see it pass. DuckDock draws the statechart of the model into the task and into the project's review: the whole system when the checker could walk it, with every broken rule marked on it.
+
+## When the checker is missing
+
+The checker is DuckDock's own: `model_check` runs it and says what this machine lacks. Never look for TLC, `tla2tools.jar` or Java on the disk (`which`, `find`, Homebrew folders); run `model_check` first. When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names what is missing, Java first: the person installs Java; DuckDock installs the checker with Install on the task or through the lead agent. Your model stays in the repository and the check runs once they have.
 
 ## When you change code a model covers
 

@@ -11,12 +11,13 @@ import { processPoll, processStart } from '../src/processes/processes.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { createProject, createTask, setTask } from '../src/db.js';
 import { freePort } from '../src/platform/net.js';
+import { DUCKDOCK_HOME } from '../src/platform/home.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { scratch as scratchFolder } from './kit/temp.js';
 import { git } from './kit/git.js';
 import { fakeClock } from './kit/clock.js';
 
-const SANDBOX_TEST_MS = 90_000;
+const SANDBOX_TEST_MS = 30_000;
 const WAIT_MS = 5000;
 const MAX_POLLS = 12;
 const SILENT_SECONDS = 60;
@@ -100,11 +101,19 @@ test('the first process of a run gets the port of the run, the one its browser m
   const ownPort = await freePort();
   const ctx = ctxOf({ launch, ownPort });
   const { id, text } = await started(ctx, 'echo "port=$PORT"');
-  expect(JSON.parse(text).port).toBe(ownPort);
+  expect(JSON.parse(text).offered_port).toBe(ownPort);
   expect(await printed(ctx, id ?? '')).toContain(`port=${ownPort}`);
 }, SANDBOX_TEST_MS);
 
 describe.skipIf(!sandboxReady())('in an isolated project', () => {
+  test.skipIf(!Bun.which('node'))('node starts in a sandboxed process although its output file lives in the closed data folder', async () => {
+    const closed = isolationOf({ worktree: repo, repo, home: DUCKDOCK_HOME, scratch, readOnly: false, user: homedir(), runtime: [], branch: null, local });
+    const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: closed, env: { DUCKDOCK_HOME: scratch }, ports: () => [], cwd: base });
+    const ctx = ctxOf({ launch });
+    const { id } = await started(ctx, 'node -p "40 + 2"');
+    expect(await printed(ctx, id ?? '')).toContain('42');
+  }, SANDBOX_TEST_MS);
+
   test('a process runs in the same sandbox as the shell', async () => {
     const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation, env: { DUCKDOCK_HOME: scratch }, ports: () => [], cwd: base });
     const ctx = ctxOf({ launch });

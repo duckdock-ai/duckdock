@@ -1,21 +1,55 @@
 import type { Manifest, NameRule } from './manifest.js';
-import type { ChartBug, ChartRegion, ChartState, ChartStep, Statechart } from '../shapes/statechart.shared.js';
+import { STEP_JOIN, type ChartBug, type ChartRegion, type ChartState, type ChartStep, type Statechart } from '../shapes/statechart.shared.js';
+import { m } from '../platform/i18n.js';
 import { INITIAL, type Broken, type GraphState, type StateGraph, type Vars } from './tlcOutput.js';
 
 export const MAX_REGION_STATES = 60;
 const WHOLE = '';
 const BEFORE_LAST = -2;
 const JOIN = ' › ';
+const SHORT_VALUE = 24;
+const OPENERS: Record<string, string> = { '{': '}', '<': '>', '[': ']', '(': ')' };
+const SEQUENCE = /^<<([\s\S]*)>>$/;
+const SET = /^\{([\s\S]*)\}$/;
+const RECORD = /^\[([\s\S]*)\]$/;
+const ARROWS = /\|->|:>/g;
 
 const bare = (value: string) => value.replace(/^"(.*)"$/, '$1');
 const fits = (vars: Vars, when: Record<string, string>) => Object.entries(when).every(([name, value]) => bare(vars[name] ?? '') === value);
 
+function topLevel(inner: string): number {
+  if (!inner.trim()) return 0;
+  let depth = 0;
+  let quoted = false;
+  let parts = 1;
+  for (const char of inner.replace(ARROWS, ' ')) {
+    if (char === '"') quoted = !quoted;
+    else if (quoted) continue;
+    else if (char in OPENERS) depth += 1;
+    else if (Object.values(OPENERS).includes(char)) depth -= 1;
+    else if (char === ',' && depth === 0) parts += 1;
+  }
+  return parts;
+}
+export function valueSummary(raw: string): string {
+  const value = raw.trim();
+  const many = SEQUENCE.exec(value)?.[1] ?? SET.exec(value)?.[1];
+  if (many !== undefined) { const n = topLevel(many); return n ? m().chartValue.items(n) : m().chartValue.none; }
+  const record = RECORD.exec(value)?.[1];
+  if (record !== undefined) return m().chartValue.fields(topLevel(record));
+  if (value === 'TRUE') return m().chartValue.yes;
+  if (value === 'FALSE') return m().chartValue.no;
+  const text = bare(value);
+  return text.length > SHORT_VALUE ? `${text.slice(0, SHORT_VALUE)}…` : text;
+}
+
 interface Named { path: string[]; phase: string }
-function nameOf(vars: Vars, rules: NameRule[], shows: string[]): Named {
+function nameOf(vars: Vars, rules: NameRule[], shows: string[], start: Vars | undefined): Named {
   const rule = rules.find((r) => fits(vars, r.when));
   if (rule) return { path: rule.name, phase: rule.phase ?? '' };
   const names = shows.length ? shows.filter((name) => name in vars) : Object.keys(vars);
-  return { path: [names.map((name) => `${name} = ${bare(vars[name] ?? '')}`).join(', ')], phase: '' };
+  const changed = start ? names.filter((name) => vars[name] !== start[name]) : [];
+  return { path: [(changed.length ? changed : names).map((name) => `${name}: ${valueSummary(vars[name] ?? '')}`).join(', ')], phase: '' };
 }
 
 export function graphOfTraces(broken: Broken[]): StateGraph {
@@ -33,8 +67,9 @@ export function graphOfTraces(broken: Broken[]): StateGraph {
 interface Projection { region: ChartRegion; idOf: (vars: Vars) => string }
 function project(graph: StateGraph, name: string, rules: NameRule[], at: { manifest: Manifest; prefix: string }): Projection {
   const ids = new Map<string, ChartState>();
+  const start = graph.states.find((state) => state.initial)?.vars;
   const stateOf = (vars: Vars): ChartState => {
-    const named = nameOf(vars, rules, at.manifest.shows);
+    const named = nameOf(vars, rules, at.manifest.shows, start);
     const key = named.path.join(JOIN);
     const known = ids.get(key);
     if (known) return known;
@@ -59,7 +94,7 @@ function project(graph: StateGraph, name: string, rules: NameRule[], at: { manif
     if (label && !arrow.labels.includes(label)) arrow.labels.push(label);
     arrows.set(key, arrow);
   }
-  return { region: { name, states: [...ids.values()], steps: [...arrows.values()].map(({ labels, from, to }) => ({ from, to, label: labels.join(' / ') })) }, idOf: (vars) => stateOf(vars).id };
+  return { region: { name, states: [...ids.values()], steps: [...arrows.values()].map(({ labels, from, to }) => ({ from, to, label: labels.join(STEP_JOIN) })) }, idOf: (vars) => stateOf(vars).id };
 }
 
 function bugOf(broken: Broken, n: number, sentence: string, projections: Projection[]): ChartBug {

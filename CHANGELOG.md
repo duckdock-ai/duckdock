@@ -96,11 +96,18 @@ version is cut is in `RELEASING.md`.
 - **Open a task's working copy.** The task shows its copy by the branch name, with Open folder and a button that
   copies the path.
 
+- **Turn your own skills off as a whole.** The skills of `~/.claude/skills`, `~/.agents/skills` and of plugins have a
+  switch beside their group on the Skills page; while it is off none of them reaches an agent, also one added later.
+
 ### Changed
 
+- **DuckDock needs Bun 1.5.0 or newer.** The installer, `duckdock doctor` and the build use Bun 1.5.0, and the
+  installer upgrades an older Bun. Building from source needs it too. Bun 1.3 could neither send nor see a connection
+  reset, which the sandbox proxy now needs.
 - **Permission presets are Read only, Ask, Auto and Full access.** Each is a card that says in one line what agents
   may do without asking, with its rules under Customize. Auto is the new default: research opens public pages without
-  a question while the private network stays closed. An agent can carry its own preset for every project.
+  a question while the private network stays closed, and every new project starts on it, a plain folder too. An agent
+  can carry its own preset for every project.
 - **A calmer task view.** The head has one menu, each property shows once, tabs say what they hold and past runs fold
   to one line. A task that waits for you reads as one sentence, such as "Ready to apply to main · 2 files · +9 −1",
   with Send back and Apply to main, and Overview starts with the result.
@@ -126,6 +133,55 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Packages install in the sandbox.** DuckDock's own commands (the preparation, the project check and command steps)
+  now follow the project's permission mode like its agents, so under Auto `bun install` reaches the registry instead of
+  retrying for ten minutes; under Ask and Read only the task waits on a question naming the address. Project files a
+  tool looks up in the folders above a working copy, such as a stray `~/package.json`, are readable there, while
+  `.npmrc`, `.netrc` and the other files with tokens stay closed. Each repository gets package caches that sandboxed
+  runs may write, your own caches stay read-only, and a write the sandbox refused is named as such.
+- **The sandbox proxy is reliable.** It tries every address a name resolves to, so `localhost` reaches a server that
+  listens on IPv4 only, and every private address of the name is checked first. A download the server cuts off now
+  fails for the program instead of looking whole, so a package manager retries rather than reporting a broken file.
+- **Agents and the lead run the app.** A dev server an agent starts through DuckDock now runs and opens in its browser,
+  the lead runs the project's commands itself instead of handing you `npm run dev`, and offers a dev-server command
+  from the project's scripts when there is none. A start answers with the port the process really listens on, or with
+  the exit code and last output of a command that ended, and every process DuckDock started stops with it.
+- **Project commands in Settings follow what is saved.** Each saved command has Start or Stop with its address, and the
+  form takes a change saved elsewhere at once; with unsaved edits it keeps them and offers "Take the new version" and
+  "Save mine over it". The same holds for Files outside git. The prepare and check commands the lead offers follow the
+  repository's package manager.
+- **Questions settle faster and stay settled.** A task agent that asks now waits up to 90 seconds for the answer in the
+  same turn instead of ending and restarting. "Allow always here" keeps a rule that matches the command asked, such as
+  `npm -v *`, and `sed -n` that only prints lines counts as a read under Ask.
+- **Discuss and Plan wait for you.** A described wish ("something like … would be nice") no longer makes a task: the
+  words the lead quotes as your request go to a short check on a small model (the new Request check row in Settings,
+  Models), and only words that ask for the change now let it through. Otherwise Discuss proposes and Plan drafts.
+- **Starting an epic starts all of it.** Every step still in the backlog is queued, each waiting for the one before,
+  and the lead says only what the answer shows.
+- **Reports are read fairly.** A worker that ended with a message instead of a report is asked for the report once
+  before the task says "Ended without a report", a run that stops to wait for you writes no report, and a summary no
+  longer shows tool markup. Checks that ran as a started dev server, in the browser or before a wait now count.
+- **Drafts of the lead agent read like a form for people.** Fields have names and values a person uses, with agents and
+  tasks by their names, and a plan whose tasks wait for each other is one draft. A draft fills in field by field as it
+  plays, fits a narrow panel, comes back after a reload, and the replay plays only for the answer you wait for.
+- **The chat speaks in words.** Settings show their labels, tasks their titles, models their names (Haiku 5.5), and the
+  running line reads "Preparing a draft" or "Reading a file". A confirmation names the action and the task, Allow is
+  chosen first, and the chat follows the newest message.
+- **The chat stays steady.** Deleting a conversation or a project while the lead answers no longer stops DuckDock, and
+  the title DuckDock gives a new conversation no longer offers Undo. For me counts an open draft and lists tasks that
+  wait for others under "Starts after other tasks".
+- **Model checks find their checker.** The lead knows DuckDock checks models, gives a model-checking task the
+  `model-check` skill, and tasks never search the disk for the checker. A task waiting for it shows Install, Settings,
+  Models, Model check has it, and a model's badge says what stops its check, such as "Java is missing".
+- **Statecharts read at a glance.** A chart opens fitted and readable, steps between the same two states are one arrow
+  with their letters, a step sentence used on many arrows is written once under the chart, and a state shows only what
+  differs from the start. The Run timeline says "answered" and "passed" instead of "next".
+- **Adding a project later leads to a usable app.** After "Add a project later" a page says there is no project yet,
+  with Add a project, Connect a model, Agents and Settings, which all work without a project.
+- **Smaller interface fixes.** The decision bar explains what is missing under Details, the list view gives its room
+  to the titles, the sidebar's screen hints stay inside the window, and a process that crashed on its own signal is no
+  longer said to be killed from outside.
+- **Docs: the built interface is served on `DUCKDOCK_PORT`**, and `bun run build` at the root builds it into `web/dist`.
 - **Unfinished work is no longer shown as done.** A task whose agent reported unfinished work, or ended without a
   report, waits as "Not finished, your decision" or "Ended without a report", with the agent's reason and Send back
   first. A check the agent only claims never gets a tick: it reads "the agent says passed", and "not run" when nothing
@@ -133,9 +189,6 @@ version is cut is in `RELEASING.md`.
   changed.
 - **One number of what waits for you.** For me, the header, the sidebar, State and the chat's waiting line count the
   same things, and empty sections and tiles are hidden.
-- **Package installs work in the sandbox.** Each repository gets its own package caches that sandboxed runs may write,
-  so an install in a fresh copy no longer fails with a permission error; your own caches stay read-only. A write the
-  sandbox refused is named as such instead of blaming the command, and no longer holds the task as an account problem.
 - **A long check is no longer stopped as a repeat.** The repeat guard counts a call only when the same call gets the
   same result, so an agent waiting on a long check with many polls keeps going.
 - **The lead agent can draw a pipeline graph.** It is told that every task begins at `$start`, and an edge to a step

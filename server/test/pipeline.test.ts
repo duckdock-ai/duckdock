@@ -7,7 +7,7 @@ import { startApp, type App } from './kit/app.js';
 import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 
 const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable() });
 const stateShape = z.object({ tasks: z.array(taskShape) });

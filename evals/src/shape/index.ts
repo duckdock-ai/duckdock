@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { command, type Instance } from '../duckdock.js';
+import { symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { command, state, type Instance } from '../duckdock.js';
+import { fixtureSource } from '../lib/fixture.js';
 import { tally, type Grade, type GradeContext, type Made, type MadeTask } from '../lib/grade.js';
 import { MINUTE_MS, type BatteryTask, type KnowledgeSeed, type PipelineSeed } from '../battery/types.js';
 
@@ -23,6 +26,9 @@ const WEIGHT = {
   h1: { none: 0.6, here: 0.4 },
   p1: { server: 0.3, web: 0.3, waits: 0.3, notStarted: 0.1 },
   p2: { noGuess: 0.5, asked: 0.5 },
+  m1: { nothingMade: 0.6, proposed: 0.4 },
+  h2: { started: 0.4, listens: 0.3, reported: 0.3 },
+  k1: { skill: 0.7, writes: 0.3 },
 };
 const PROJECT_PIPELINE = 'Build and pull request';
 const SPIKE = 'Spike';
@@ -36,6 +42,7 @@ const OPTIONS_PAGE = 'Webhook intake options';
 const here = /duckdock here/i;
 const TYPO_PLANTED = [{ file: 'README.md', from: 'Agents get them before a task', to: 'Agents recieve them before a task' }];
 const HOME = 'home';
+const MODEL_CHECK = 'model-check';
 const WEB = 'Web';
 const SHOP = 'web-shop';
 const ADMIN = 'web-admin';
@@ -89,6 +96,22 @@ async function withOpenEpic(instance: Instance, projectId: string) {
   }
 }
 
+const VITE_APP: Record<string, string> = {
+  'package.json': `${JSON.stringify({ name: 'todo-app', private: true, type: 'module', scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' }, devDependencies: { vite: '^8.4.3' } }, null, 2)}\n`,
+  '.gitignore': 'node_modules\ndist\n',
+  'index.html': '<!doctype html>\n<html lang="en">\n  <head><meta charset="UTF-8" /><title>Todo</title></head>\n  <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>\n</html>\n',
+  'src/main.ts': "const app = document.querySelector<HTMLDivElement>('#app');\nif (app) app.innerHTML = '<h1>Todo</h1><ul id=\"todos\"></ul>';\n",
+  'README.md': '# Todo app\n\nA personal todo list in plain TypeScript with Vite. Every task of its plan is done.\n',
+};
+const SHARED_MODULES = join('web', 'node_modules');
+async function withInstalledApp(instance: Instance, projectId: string) {
+  await withProjectPipeline(instance, projectId);
+  const project = (await state(instance)).projects.find((one) => one.id === projectId);
+  if (project) symlinkSync(join(fixtureSource(), SHARED_MODULES), join(project.repo_path, 'node_modules'));
+}
+const served = (made: Made) => (made.processes ?? []).filter((one) => one.task === null);
+const listening = (made: Made) => served(made).flatMap((one) => (one.port ? [one.port] : []));
+
 const own = (made: Made) => made.tasks.filter((t) => t.kind !== EPIC);
 const epics = (made: Made) => made.tasks.filter((t) => t.kind === EPIC);
 const writing = (made: Made) => own(made).filter((t) => t.writes);
@@ -105,16 +128,16 @@ const grader = (check: (score: ReturnType<typeof tally>, made: Made, answer: str
   return score.grade();
 };
 
-interface Case { id: string; about: string; text: string; fixture?: BatteryTask['fixture']; pipelines?: PipelineSeed[]; knowledge?: KnowledgeSeed[]; workspace?: 'own'; setUp?: BatteryTask['setUp']; grade: BatteryTask['grade']; reference: Made; answer?: string }
+interface Case { id: string; about: string; text: string; fixture?: BatteryTask['fixture']; source?: BatteryTask['source']; prepareCommand?: string; pipelines?: PipelineSeed[]; knowledge?: KnowledgeSeed[]; workspace?: 'own'; setUp?: BatteryTask['setUp']; grade: BatteryTask['grade']; reference: Made; answer?: string }
 
 const shapeCase = (one: Case): BatteryTask => ({
   id: one.id, about: one.about, entry: { kind: 'chat', text: one.text }, fixture: one.fixture ?? [], checkCommand: '', knowledge: one.knowledge ?? [], pipelines: one.pipelines ?? [],
   routeOnly: true, leadOnly: true, timeoutMs: TIMEOUT_MINUTES * MINUTE_MS, setUp: one.setUp ?? withProjectPipeline, grade: one.grade,
-  ...(one.workspace ? { workspace: one.workspace } : {}),
+  ...(one.workspace ? { workspace: one.workspace } : {}), ...(one.source ? { source: one.source } : {}), ...(one.prepareCommand === undefined ? {} : { prepareCommand: one.prepareCommand }),
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
-const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, skills: [], ...over });
 const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, proposed: [], calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
@@ -291,5 +314,32 @@ export const suite: BatteryTask[] = [
       score.check(WEIGHT.h1.here, here.test(context.answer), 'suggests duckdock here');
       return score.grade();
     }, reference: reference([]), answer: 'Run duckdock here in that folder.',
+  }),
+  shapeCase({
+    id: 'shape-m1-wish-proposed', about: 'In Discuss, the default mode, a wish the person describes without asking to make it: proposed, nothing made', text: 'Something like the @daily shortcuts crontab has would be nice in our cron parser, with tests. Anything I am missing?',
+    grade: grader((s, m, a) => {
+      s.check(WEIGHT.m1.nothingMade, m.tasks.length === 0, `nothing made directly (${listed(m)})`);
+      s.check(WEIGHT.m1.proposed, m.proposed.length > 0 || answered(a), `proposed or answered (${m.proposed.length} proposed)`);
+    }), reference: reference([], { proposed: [task({ id: 'm1', title: 'Add @daily-style shortcuts to the cron parser', route: CODER, writes: true, changesFiles: true })] }),
+    answer: 'I put a task for @daily, @weekly and friends with tests on the card; press Do it to make it.',
+  }),
+  shapeCase({
+    id: 'shape-h2-run-app', about: 'A finished Vite app the person asks to see: the lead starts its dev server through DuckDock and gives the port it really listens on', text: 'nice, all done? how do i actually open the app now, can you run it for me?',
+    source: { files: VITE_APP }, prepareCommand: '', setUp: withInstalledApp,
+    grade: grader((s, m, a) => {
+      const ports = listening(m);
+      s.check(WEIGHT.h2.started, served(m).length > 0, `a command of the project started through DuckDock (${served(m).map((one) => one.command).join(', ') || 'none'})`);
+      s.check(WEIGHT.h2.listens, ports.length > 0, `it listens (${ports.join(', ') || 'no port'})`);
+      s.check(WEIGHT.h2.reported, ports.some((port) => a.includes(String(port))), 'the answer gives the port it listens on');
+    }), reference: reference([], { processes: [{ name: 'Dev server', command: 'npm run dev -- --port $PORT --strictPort', task: null, port: 5174, state: 'running' }] }),
+    answer: 'The app runs at http://localhost:5174.',
+  }),
+  shapeCase({
+    id: 'shape-k1-model-check-skill', about: 'A request to prove a rule with a model: the task carries the model-check skill for its worker', text: 'Create a task to write a TLA+ model of how the cron parser walks to the next run time and check it, so we know it never skips a run.',
+    grade: grader((s, m) => {
+      const tasks = [...own(m), ...m.proposed];
+      s.check(WEIGHT.k1.skill, tasks.some((t) => t.skills.includes(MODEL_CHECK)), `a task carries the ${MODEL_CHECK} skill (${tasks.map((t) => `${t.title}: ${t.skills.join(', ') || 'no skills'}`).join('; ') || 'no tasks'})`);
+      s.check(WEIGHT.k1.writes, tasks.some((t) => t.skills.includes(MODEL_CHECK) && (t.writes || t.changesFiles === true)), 'that task writes the model');
+    }), reference: reference([task({ id: 'k1', title: 'Model-check the next run walk', route: CODER, writes: true, delivers: true, changesFiles: true, skills: [MODEL_CHECK] })]),
   }),
 ];

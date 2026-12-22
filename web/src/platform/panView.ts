@@ -19,3 +19,16 @@ export function fitted(content: Size, box: Size, room: number): PanView {
   const zoom = clamped(Math.min((box.width - room * HALF) / content.width, (box.height - room * HALF) / content.height, 1));
   return { zoom, x: (box.width - content.width * zoom) / HALF, y: (box.height - content.height * zoom) / HALF };
 }
+
+function placed(content: number, box: number, room: number, focus: number, zoom: number): number {
+  const drawn = content * zoom;
+  if (drawn + room * HALF <= box) return (box - drawn) / HALF;
+  return Math.min(room, Math.max(box - room - drawn, box / HALF - focus * zoom));
+}
+
+export function readable(content: Size, box: Size, room: number, least: number, focus: Spot): PanView {
+  const whole = fitted(content, box, room);
+  if (whole.zoom >= least) return whole;
+  const zoom = clamped(least);
+  return { zoom, x: placed(content.width, box.width, room, focus.x, zoom), y: placed(content.height, box.height, room, focus.y, zoom) };
+}

@@ -1,6 +1,6 @@
 import { ends, holds, type Ended, type Held } from '../shapes/stepResult.shared.js';
 import { z } from 'zod';
-import { chartsOf, getProject, planOf, saveChart, savePlan, type Stage, type Task } from '../db.js';
+import { chartsOf, getProject, getTask, noteReport, planOf, saveChart, savePlan, taskReport, type KeptChart, type Stage, type Task } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, forbiddenText, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -10,9 +10,9 @@ import { proofsOf } from './coverage.js';
 import { PLAN_ACTIONS } from '../shapes/plan.shared.js';
 import { codeGraphAt, serverPlaceOf } from './codeGraph.js';
 import { baseTexts, taskDiff } from '../platform/git.js';
-import { checkModels, type ModelRun } from './check.js';
+import { checkModels, faults, type ModelRun } from './check.js';
 import { confirm, driftOf, readModel } from './manifest.js';
-import type { StoredChart } from '../shapes/statechart.shared.js';
+import type { ChartOutcome, StoredChart } from '../shapes/statechart.shared.js';
 import { CHECKER, installChecker, MIN_JAVA, modelTool, WrongDownload, type Tool } from './tool.js';
 
 export const modelsFailedInput = (found: string) => `DuckDock checked the project's models and the check failed. Work through each one and do not weaken a rule to make it pass.\n\n${found}`;
@@ -33,13 +33,22 @@ function keep(at: { project_id: string; task_id: string | null }, runs: ModelRun
 
 const kept = (runs: ModelRun[]) => runs.map(({ path, title, passed, command, output }) => ({ path, title, passed, command, output }));
 
+function noteToolLack(task: Task, lacks: string[]): void {
+  const had = taskReport(getTask(task.id) ?? task).model_tool?.lacks ?? [];
+  if (had.join() === lacks.join()) return;
+  noteReport(task.id, { model_tool: lacks.length ? { lacks } : null });
+  announce({ type: 'task', task: getTask(task.id) ?? task });
+}
+
 async function checked(task: Task, at: string, timeoutMs: number): Promise<ModelRun[] | { lack: string }> {
   if (!task.worktree) return { lack: m().noWorktree };
   const tool = await modelTool();
   const { runs, needsTool } = await checkModels(task.worktree, at, tool, timeoutMs);
   keep({ project_id: task.project_id, task_id: task.id }, runs);
   const failed = runs.some((run) => !run.passed);
-  if (needsTool && !failed && !tool.ready) return { lack: toolLack(tool) };
+  const lacks = needsTool && !failed && !tool.ready;
+  noteToolLack(task, lacks ? tool.lacks : []);
+  if (lacks) return { lack: toolLack(tool) };
   return runs;
 }
 
@@ -63,7 +72,7 @@ export const modelCheck = define({
   run: async ({ task_id, folder: at }, actor) => {
     const task = reachableTask(task_id, actor);
     const runs = await checked(task, at, MODEL_TIMEOUT_MS);
-    if ('lack' in runs) throw new CommandError('conflict', runs.lack);
+    if ('lack' in runs) throw new CommandError('conflict', actor.kind === 'agent' ? `${runs.lack} ${m().modelToolNotYours}` : runs.lack);
     if (!runs.length) throw new CommandError('not_found', m().modelsNotFound('', at));
     return kept(runs);
   },
@@ -88,18 +97,30 @@ export const modelConfirm = define({
 const WHOLE_REPO = '.';
 const project = (id: string) => { const found = getProject(id); if (!found) throw new CommandError('not_found', m().projectMissing); return found; };
 
+const rootOf = (chart: KeptChart, repo: string): string => (chart.task_id ? getTask(chart.task_id)?.worktree || repo : repo);
+const shownChart = (chart: KeptChart, outcome: ChartOutcome, more: Partial<StoredChart> = {}): StoredChart => ({ ...chart, stale: false, covers: [], lacks: [], outcome, ...more });
+function chartNow(chart: KeptChart, root: string, tool: Tool): StoredChart {
+  const model = readModel(root, chart.path);
+  if ('fault' in model) return shownChart(chart, 'faulty', { output: model.fault });
+  const covers = model.manifest.covers;
+  const drift = driftOf(root, model.manifest);
+  if (chart.passed) return shownChart(chart, 'holds', { stale: drift.length > 0, covers });
+  if (chart.chart?.bugs.length) return shownChart(chart, 'broken', { stale: drift.length > 0, covers });
+  const wrong = faults(root, model);
+  if (wrong.length) return shownChart(chart, wrong.length === 1 && drift.length ? 'unconfirmed' : 'faulty', { output: wrong.join('\n'), covers });
+  if (!tool.ready) return shownChart(chart, 'tool', { output: toolLack(tool), lacks: tool.lacks, covers });
+  return shownChart(chart, 'failed', { covers });
+}
+
 export const modelCharts = define({
   name: 'model.charts',
   effect: 'read',
   description: "The statecharts of a project: one per checked model, with its regions, states in the reader's words, the rules found broken and the shortest path to each. `stale` says the code a model describes changed after the model was last confirmed.",
   input: z.object({ project_id: z.string() }),
-  run: ({ project_id }): StoredChart[] => {
+  run: async ({ project_id }): Promise<StoredChart[]> => {
     const { repo_path } = project(project_id);
-    return chartsOf(project_id).map((chart) => {
-      const model = readModel(repo_path, chart.path);
-      if ('fault' in model) return { ...chart, stale: false, covers: [] };
-      return { ...chart, stale: driftOf(repo_path, model.manifest).length > 0, covers: model.manifest.covers };
-    });
+    const tool = await modelTool();
+    return chartsOf(project_id).map((chart) => chartNow(chart, rootOf(chart, repo_path), tool));
   },
 });
 
@@ -175,7 +196,7 @@ export const modelToolState = define({
 export const modelInstall = define({
   name: 'model.install',
   effect: 'write',
-  description: 'Install the model checker: download its pinned release into DuckDock\'s own folder and verify the file before keeping it. Java is not installed by DuckDock.',
+  description: 'Install the model checker TLC: download its pinned release into DuckDock\'s own folder and verify the file before keeping it. Java 11 or newer is not installed by DuckDock: the person installs it. model.tool says what this machine lacks, Java first.',
   input: z.object({}),
   run: async (_, actor) => {
     if (!mayManage(actor)) throw new CommandError('forbidden', forbiddenText());

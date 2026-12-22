@@ -160,25 +160,26 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       parent_id: z.string().optional().describe('Id of the epic this task is part of'),
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
       follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
+      skills: z.array(z.string()).optional().describe('Names of skills of the library (skill.list) the worker is given for this work: it sees them listed and loads them. A task that writes or checks a TLA+ model carries model-check.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
     }, async (a) => inProject(project, a.project, (to) => {
       if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
       const unbriefed = a.kind === 'epic' ? [] : briefMissing(a);
       if (unbriefed.length) return text(briefNeeded(unbriefed));
       try {
-        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, skills: a.skills, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name, ...overlapsSaid(made) });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     })),
 
-    tool('update_task', 'Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
+    tool('update_task', 'Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. On an epic, "ready" queues every task of it still in the backlog, each starting once the tasks it needs are done, and the answer lists them in queued with what each waits for; this is how an epic is started. "done" and review decisions belong to the operator.', {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
       parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
       ...briefShape,
-    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => { const changed = run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead); return { ...brief(changed), ...(write_scope === undefined ? {} : overlapsSaid(changed)) }; })),
+    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => { const changed = run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead); return { ...brief(changed), ...('queued' in changed ? { queued: changed.queued } : {}), ...(write_scope === undefined ? {} : overlapsSaid(changed)) }; })),
 
     tool('message_task', "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.", { id: z.string(), text: z.string().min(1) }, async (a) => attempt(() => brief(run(taskMessage, a, lead)))),
   ];
@@ -198,7 +199,7 @@ export function agentTools({ project, turn, lead, tool }: Desk) {
         try { const { url, code, lines, running } = await run(signInLink, a, lead); return text({ url, code, lines, running }); } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
       }),
     tool('sign_in_code', signInInput.description, { provider: z.enum(PROVIDERS), text: z.string() }, async (a) => (turn.asked ? attempt(() => run(signInInput, a, lead)) : text(m().showNobody))),
-    tool('list_agents', 'Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.', {}, async () => text({
+    tool('list_agents', 'Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project. Only an agent with browser true can open the project in a browser: a check in a browser goes only to such an agent. Any agent that changes files can start a dev server through DuckDock and check that it starts by its output.', {}, async () => text({
       agents: listAgents().map((a) => ({ id: a.id, name: a.name, use_when: a.about || undefined, role: a.role, changes_files: a.read_only !== 1, browser: a.browser === 1, runtime: a.runtime, model: agentModelSaid(a) })),
       models: await listModels('claude-code', null).then((list) => list.map((x) => x.id), () => []),
       pipelines: listPipelines().map((p) => ({ id: p.id, name: p.name, for: p.purpose || undefined, ends: ENDS_SAID[pipelineEnds(p)], stages: p.stages.map((s) => s.name), default: p.id === project.pipeline_id })),

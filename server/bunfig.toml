@@ -1,2 +1,2 @@
 [test]
-preload = ["./test/kit/preload.ts"]
+preload = ["./test/kit/fileRoot.ts", "./test/kit/preload.ts"]

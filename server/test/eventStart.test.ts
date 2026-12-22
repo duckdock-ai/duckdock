@@ -6,7 +6,7 @@ import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const firedShape = z.object({ task_id: z.string().nullable(), started: z.number(), problem: z.string() });
 const stateShape = z.object({ tasks: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })), triggers: z.array(z.object({ id: z.string(), problem: z.string(), watching: z.boolean() })) });

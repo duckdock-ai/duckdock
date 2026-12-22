@@ -9,10 +9,10 @@ import { until } from './kit/wait.js';
 
 const ENTRY = join(import.meta.dir, '../../desktop/src/server/entry.ts');
 const LOOPBACK = '127.0.0.1';
-const READY_WAIT_MS = 60_000;
+const READY_WAIT_MS = 20_000;
 const READY_POLL_MS = 250;
-const COMPILE_MS = 120_000;
-const START_MS = 90_000;
+const COMPILE_MS = 30_000;
+const START_MS = 30_000;
 const USAGE_FAILED = 1;
 const ANY_PORT = 0;
 

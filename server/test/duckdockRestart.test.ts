@@ -11,8 +11,8 @@ import { m } from '../src/platform/i18n.js';
 import { scratch } from './kit/temp.js';
 import { fakeServer } from './kit/server.js';
 
-const TEST_WITHIN_MS = 90_000;
-const WAIT_MS = 30_000;
+const TEST_WITHIN_MS = 30_000;
+const WAIT_MS = 20_000;
 const idShape = z.object({ id: z.string() });
 const taskShape = z.object({ id: z.string(), status: z.string(), sessions: z.string(), pending_input: z.string(), steers: z.boolean() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
@@ -132,16 +132,17 @@ const settled = (id: string, requests: number, seen = asked) => until(async () =
 
 test('a duckdock session is kept in the database and resumes after the server restarts', async () => {
   const task = await dock.call('task.create', { project_id: projectId, title: 'Remember', description: 'Say what you see.', agent_id: agentId, start: true }, idShape);
-  const first = await settled(task.id, 1);
+  const first = await settled(task.id, 2);
+  expect(JSON.stringify(asked[1]?.messages.at(-1))).toContain(m().askReport);
   const session = Object.values(z.record(z.string(), z.object({ id: z.string() })).parse(JSON.parse(first.sessions)))[0]?.id ?? '';
   expect(session).not.toBe('');
   await dock.restart();
   await dock.call('task.message', { id: task.id, text: 'And now?' }, z.unknown());
-  await settled(task.id, 2);
-  const again = asked[1];
+  await settled(task.id, 3);
+  const again = asked[2];
   expect(again?.system[0]?.text).toBe(asked[0]?.system[0]?.text);
   expect(JSON.stringify(again?.messages)).toContain(FIRST_ANSWER);
-  expect(again?.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+  expect(again?.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
   expect(JSON.stringify(again?.messages.at(-1))).toContain('And now?');
 }, TEST_WITHIN_MS);
 
@@ -167,9 +168,10 @@ test('a message sent now reaches a running duckdock agent before its next model 
   await dock.call('task.steer', { id: task.id }, z.unknown());
   expect((await taskOf(task.id))?.pending_input).toBe(CORRECTION);
   writeFileSync(GO, '');
-  await settled(task.id, 2, steerAsked);
+  await settled(task.id, 3, steerAsked);
   expect((await taskOf(task.id))?.pending_input).toBe('');
-  expect(steerAsked).toHaveLength(2);
+  expect(steerAsked).toHaveLength(3);
+  expect(JSON.stringify(steerAsked[2]?.messages.at(-1))).toContain(m().askReport);
   const last = steerAsked[1]?.messages.at(-1);
   expect(last?.role).toBe('user');
   expect(JSON.stringify(last?.content)).toContain(CORRECTION);

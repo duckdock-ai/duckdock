@@ -7,7 +7,7 @@ import { startApp, type App } from './kit/app.js';
 import { scratch } from './kit/temp.js';
 import { runProgram } from './kit/process.js';
 
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const idShape = z.object({ id: z.string() });
 const files = {
   '.claude-plugin/marketplace.json': JSON.stringify({

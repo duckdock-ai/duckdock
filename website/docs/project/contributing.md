@@ -19,7 +19,7 @@ which is the source of truth, and adds what a first change needs.
 
 ## A development copy
 
-You need Bun 1.3 or newer and git.
+You need Bun 1.5 or newer and git.
 
 ```sh
 git clone https://github.com/duckdock-ai/duckdock.git

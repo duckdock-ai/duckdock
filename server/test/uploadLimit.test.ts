@@ -5,7 +5,7 @@ import { MAX_INPUT_FILE_BYTES, MAX_INPUT_FILE_MIB, MAX_REQUEST_BYTES } from '../
 import { repository } from './kit/git.js';
 import { startApp, type App } from './kit/app.js';
 
-const TEST_MS = 120_000;
+const TEST_MS = 30_000;
 const PICTURE_TOO_LARGE_BYTES = 6_000_000;
 const OVER_THE_REQUEST_LIMIT = MAX_REQUEST_BYTES + 1;
 const idShape = z.object({ id: z.string() });

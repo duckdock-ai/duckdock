@@ -18,7 +18,7 @@ import { scratch } from './kit/temp.js';
 const WAKE_WITHIN_MS = 10_000;
 
 watchGoals();
-const lead = scriptedModel([{ text: 'On it.' }]);
+const lead = scriptedModel([{ text: 'On it.', repeat: true }]);
 const connection = createConnection({ name: 'Scripted', runtime: 'duckdock', auth: 'endpoint', base_url: lead.url, models: 'm' });
 setConnection(connection.id, { ok: 1, checked: Date.now() });
 setSetting('chat_runtime', 'duckdock');

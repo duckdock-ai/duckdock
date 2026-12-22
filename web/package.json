@@ -11,11 +11,11 @@
     "theme": "astryx theme build src/themes/duckdock/duckdockTheme.ts --out theme/duckdock.css"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.22",
-    "@astryxdesign/theme-neutral": "^0.7.22",
-    "@blocknote/core": "^0.57.1",
-    "@blocknote/mantine": "^0.57.1",
-    "@blocknote/react": "^0.57.1",
+    "@astryxdesign/core": "^0.7.25",
+    "@astryxdesign/theme-neutral": "^0.7.25",
+    "@blocknote/core": "^0.58.0",
+    "@blocknote/mantine": "^0.58.0",
+    "@blocknote/react": "^0.58.0",
     "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/state": "6.7.6",
@@ -32,12 +32,12 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.22",
+    "@astryxdesign/cli": "^0.7.25",
     "@types/d3-force": "^3.0.10",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.3"
   }
 }

@@ -40,7 +40,7 @@ export function proposeChange(place: ProposalPlace, change: ProposalItem, elsewh
     return said(change.title, items.length);
   }
   const made = addChat(place.projectId, 'proposal', JSON.stringify({ items: [change], done: null }), { conversationId: place.conversationId });
-  openOfTurn.set(place.turn, made.id);
+  if (made) openOfTurn.set(place.turn, made.id);
   return said(change.title, 1);
 }
 

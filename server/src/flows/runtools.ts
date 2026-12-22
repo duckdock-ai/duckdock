@@ -44,7 +44,14 @@ export const REPORT_SUMMARY_CHARS = 1200;
 export const REPORT_TEXT_CHARS = 1200;
 export const REPORT_LIST_ITEMS = 12;
 export const CLAIMS_LISTED = 100;
-const cutText = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)}…` : text);
+const SPACE = /\s/;
+const LAST_WORD = /\s\S*$/;
+export function cutText(text: string, chars: number): string {
+  if (text.length <= chars) return text;
+  const head = text.slice(0, chars);
+  const lastSpace = SPACE.test(text.charAt(chars)) ? chars : head.search(LAST_WORD);
+  return `${(lastSpace > 0 ? head.slice(0, lastSpace) : head).trimEnd()}…`;
+}
 const capOf = (data: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, capped(value)]));
 function capped(value: unknown): unknown {
   if (typeof value === 'string') return cutText(value, REPORT_TEXT_CHARS);
@@ -201,7 +208,7 @@ export const processTools: SlowTool[] = [
   commandTool('stop_process', processStop),
 ];
 export const modelTools: SlowTool[] = [
-  commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes.' }),
+  commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes. The checker is DuckDock\'s own and this tool runs it: never search the disk for TLC, tla2tools.jar or Java (which, find, brew), and when the answer says what this machine lacks, ask the person.' }),
   commandTool('model_confirm', modelConfirm, { fixed: ownTask, roles: WORK_ONLY }),
   commandTool('ask_doubter', doubtAsk, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.' }),
   commandTool('map_search', mapSearch, { fixed: ownProject, advice: 'Ask it before searching text to find where code lives.' }),

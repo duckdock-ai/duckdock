@@ -63,7 +63,8 @@
 @media (prefers-reduced-motion: reduce) { .start-page > * { animation: none; } :is(.start-row, .start-card):hover { translate: none; } }
 .start-form { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-muted); }
 
-.named-command { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr) auto; gap: var(--spacing-2); align-items: center; }
+.named-command { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr) minmax(64px, auto) auto; gap: var(--spacing-2); align-items: center; }
+.named-command-url { grid-column: 1 / -1; font-size: 13px; color: var(--color-text-secondary); text-decoration: underline; text-underline-offset: 2px; }
 
 .schema-form { display: flex; flex-direction: column; gap: var(--spacing-3); }
 .start-form > .schema-form { margin-top: var(--spacing-2); }

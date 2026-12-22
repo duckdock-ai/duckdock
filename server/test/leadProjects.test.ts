@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createProject, currentConversation, listChat, listTasks, openConversation, updateConversation, type Conversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -9,6 +9,10 @@ import { proposalOf } from '../src/chat/proposal.shared.js';
 import type { LeadMode } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { scratch } from './kit/temp.js';
+import { fakeRequestCheck } from './kit/requestCheck.js';
+
+const requestCheck = fakeRequestCheck(() => 'yes');
+afterAll(() => requestCheck.stop());
 
 const folder = (name: string) => scratch(name);
 const server = createProject({ name: 'Server', repo_path: folder('server'), base_branch: 'main', slots: 1 });

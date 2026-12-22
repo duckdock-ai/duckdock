@@ -12,6 +12,7 @@ import { keyOf, shownOf, type PartOf, type WorkGroup } from './worked';
 import { PlanList } from '../platform/PlanList';
 import { ActionCard } from './ActionCard';
 import { ProposalCard } from './ProposalCard';
+import { stepNowSaid } from './stepWords';
 
 export type AnswerPart = PartOf<ChatLine>;
 const THINKING_PREVIEW_LINES = 3;
@@ -49,16 +50,17 @@ export function LivePart({ part }: { part: DraftPart }) {
 const linesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : [part.line]));
 const toolLinesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : []));
 
-function WorkedHead({ parts, going }: { parts: AnswerPart[]; going: boolean }) {
+
+function WorkedHead({ parts, going, live }: { parts: AnswerPart[]; going: boolean; live: boolean }) {
   const t = useT();
   const tools = toolLinesOf(parts);
-  const failed = failedSteps(tools, going);
+  const failed = failedSteps(tools, live);
   const now = going ? runningStep(tools, true) : undefined;
   return (
     <>
       {going && <Spinner size="sm" shade="subtle" aria-hidden="true" />}
       <b>{going ? t.chat.workingNow : t.chat.worked(workedTime(workedMs(linesOf(parts)), t))}</b>
-      {now && <code>{[now.name, now.target].filter(Boolean).join(' ')}</code>}
+      {now && <span className="steps-now">{stepNowSaid(t, now)}</span>}
       {failed > 0 && <span className="steps-failed">{t.chat.stepsFailed(failed)}</span>}
     </>
   );
@@ -71,10 +73,10 @@ function Worked({ group, going, ...shown }: PartsShown & { group: WorkGroup<Chat
       {group.parts.length > 0 && (
         <div className="steps worked">
           <button type="button" className="steps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <WorkedHead parts={group.parts} going={going} />
+            <WorkedHead parts={group.parts} going={going} live={shown.running} />
             <span className={`steps-fold${open ? ' open' : ''}`} aria-hidden="true"><Icon icon="chevronRight" size="xsm" color="inherit" /></span>
           </button>
-          {open && <div className="steps-list">{group.parts.map((part) => <Part key={keyOf(part)} part={part} {...shown} running={going} />)}</div>}
+          {open && <div className="steps-list">{group.parts.map((part) => <Part key={keyOf(part)} part={part} {...shown} />)}</div>}
         </div>
       )}
       {group.cards.map((part) => <Part key={keyOf(part)} part={part} {...shown} />)}

@@ -2,7 +2,7 @@ import type { Effort } from '../../../server/src/platform/effort.shared';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
-export interface OfferedModel { id: string; name: string; description: string; standard?: boolean; efforts?: Effort[] }
+export interface OfferedModel { id: string; name: string; description: string; standard?: boolean; resolves?: string; efforts?: Effort[] }
 
 export function useModels(runtime: string, connectionId: string | null): OfferedModel[] | null {
   const path = `/models?runtime=${encodeURIComponent(runtime)}&connection=${encodeURIComponent(connectionId ?? '')}`;
@@ -23,5 +23,5 @@ export function modelOptions(models: OfferedModel[], chosen: string, emptyLabel:
 
 export function useModelNames(runtime: string, connectionId: string | null = null): Record<string, string> {
   const models = useModels(runtime, connectionId);
-  return Object.fromEntries((models ?? []).map((one) => [one.id, one.name]));
+  return Object.fromEntries((models ?? []).flatMap((one) => [[one.id, one.name], ...(one.resolves ? [[one.resolves, one.name]] : [])]));
 }

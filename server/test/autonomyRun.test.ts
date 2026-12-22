@@ -6,7 +6,7 @@ import { startInstance, type Instance } from './kit/instance.js';
 import { until } from './kit/wait.js';
 
 const STEP_WITHIN_MS = 20_000;
-const TEST_WITHIN_MS = 60_000;
+const TEST_WITHIN_MS = 30_000;
 const COMMIT = "git -c user.name=Test -c user.email=test@example.invalid commit -qm";
 
 const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable(), gate: z.object({ holds: z.array(z.object({ by: z.string() })) }).optional() });

@@ -49,7 +49,7 @@ import type { Section } from '../platform/route';
 import { AboutYou } from './AboutYou';
 import { ApiTokens } from './ApiTokens';
 import { NotificationSettings } from './Notifications';
-import { RepositoryFacts } from './RepositoryFacts';
+import { ProjectCommands } from './RepositoryFacts';
 import { CarriedFiles } from '../projects/CarriedFiles';
 import { ProcessFile } from '../projects/ProcessFile';
 import { SpendSettings } from '../projects/Spend';
@@ -79,7 +79,7 @@ function settingsEntries(t: Dict, state: State, project: Project | undefined, op
     ...sections.map((section) => ({ key: `section:${section}`, label: sectionTitle(t, section), context: t.settings.title, open: () => open(section, null) })),
     ...state.projects.map((one) => ({ key: `project:${one.id}`, label: one.name, context: t.settings.projectSettings, open: () => onProject(one.id) })),
     ...(project ? PROJECT_PARTS.map((part) => ({ key: `part:${part}`, label: t.settings.projectParts[part], context: projectContext(), open: () => open('project', part) })) : []),
-    ...SETTING_MARKS.filter((one) => project || one.section !== 'project').map((one) => ({ key: `mark:${one.mark}`, label: one.label(t), context: one.section === 'project' ? projectContext(one.part) : sectionTitle(t, one.section), mark: one.mark, open: () => open(one.section, one.part ?? null) })),
+    ...SETTING_MARKS.filter((one) => project || one.section !== 'project').map((one) => ({ key: `mark:${one.mark}`, label: one.label(t), context: one.section === 'project' ? projectContext(one.part) : sectionTitle(t, one.section), mark: one.mark, ...(one.words ? { words: one.words(t) } : {}), open: () => open(one.section, one.part ?? null) })),
   ];
 }
 
@@ -278,12 +278,10 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
     code: () => (
         <>
           <SettingGroup>
-            <SettingRow mark="prepare_command" label={t.settings.projectPrepare} hint={t.settings.projectPrepareDescription}><TextInput label={t.settings.projectPrepare} isLabelHidden value={prepare} onChange={setPrepare} placeholder="bun install --frozen-lockfile" /></SettingRow>
-            <SettingRow mark="check_command" label={t.settings.projectCheck} hint={t.settings.projectCheckDescription}><TextInput label={t.settings.projectCheck} isLabelHidden value={check} onChange={setCheck} placeholder="bun run typecheck && bun test" /></SettingRow>
-            <div className="set-free"><RepositoryFacts project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} /></div>
+            <ProjectCommands project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} />
           </SettingGroup>
           {settingsParts('code').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}
-          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} notify={notify} /></div>
+          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} processes={state.processes ?? []} notify={notify} /></div>
           <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),

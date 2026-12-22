@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, personOf, type Actor, type Listed, type PersonRef } from '../platform/command.js';
-import { getConversation, seesConversation } from '../db.js';
+import { getConversation, projectTasks, seesConversation, type Task } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
-import type { Draft, DraftItem } from '../platform/draft.shared.js';
+import { refOf, type Draft, type DraftItem } from '../platform/draft.shared.js';
 import { m } from '../platform/i18n.js';
 import { asking, settleQuestion, type Lane } from './chatQuestions.js';
 import type { Desk } from './leadDesk.js';
@@ -30,19 +30,32 @@ function shown(desk: Desk, draft: Draft | null, ended: { id: string; saved: stri
   announce({ type: 'draft', project_id: desk.project.id, person: desk.turn.sender?.id ?? null, draft, ended });
 }
 
-export interface Change { command: Listed; input: Record<string, unknown>; title: string }
-export const draftItem = ({ command, input, title }: Change): DraftItem => {
+const MIN_ID_CHARS = 8;
+const HEX_WORD = new RegExp(`\\b[0-9a-f]{${MIN_ID_CHARS},}\\b`, 'g');
+const taskOfWord = (word: string, tasks: Pick<Task, 'id' | 'title'>[]) => { const found = tasks.filter((task) => task.id.startsWith(word)); return found.length === 1 ? found[0] : undefined; };
+const withTaskTitles = (text: string, tasks: Pick<Task, 'id' | 'title'>[]): string => text.replace(HEX_WORD, (word) => { const task = taskOfWord(word, tasks); return task ? `"${task.title}"` : word; });
+
+export interface Change { command: Listed; input: Record<string, unknown>; title: string; ref?: string | undefined }
+export const draftItem = ({ command, input, title, ref }: Change): DraftItem => {
   const form = command.form(input);
-  return { command: command.name, title, input, place: form?.place ?? null, card: form?.card ?? !form, shows: form?.shows ?? null, change: form?.change ?? null, shape: command.shape() };
+  return { command: command.name, title, input, place: form?.place ?? null, card: form?.card ?? !form, shows: form?.shows ?? null, change: form?.change ?? null, shape: command.shape(), ref: ref ?? null };
 };
+
+const madeId = (made: Map<string, string>, value: unknown): unknown => { const ref = refOf(value); return ref === null ? value : made.get(ref) ?? value; };
+const withMade = (input: Record<string, unknown>, made: Map<string, string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(input).map(([key, value]) => [key, Array.isArray(value) ? value.map((one) => madeId(made, one)) : madeId(made, value)]));
 
 function saveAll(desk: Desk, open: Open, commands: Listed[]) {
   const lead = open.pressedBy ? { ...desk.lead, behalf: open.pressedBy } : desk.lead;
+  const made = new Map<string, string>();
   const results = open.draft.items.map((item, i) => {
     const command = commands[i];
     if (!command || open.skipped.has(i)) return { title: item.title, saved: false };
     try {
-      return { title: item.title, saved: true, result: confirmedRun.run(true, () => command.run(item.input, lead)) };
+      const result = confirmedRun.run(true, () => command.run(withMade(item.input, made), lead));
+      const id = savedId(result);
+      if (item.ref && id) made.set(item.ref, id);
+      return { title: item.title, saved: true, result };
     } catch (e) {
       if (e instanceof CommandError) return { title: item.title, saved: false, refused: e.message };
       throw e;
@@ -54,7 +67,9 @@ function saveAll(desk: Desk, open: Open, commands: Listed[]) {
 }
 
 export async function propose(desk: Desk, summary: string, changes: Change[]): Promise<unknown> {
-  const draft: Draft = { id: randomUUID().slice(0, DRAFT_ID_CHARS), project_id: desk.project.id, summary: summary.slice(0, MAX_SUMMARY_CHARS), items: changes.map(draftItem) };
+  const tasks = projectTasks(desk.project.id);
+  const named = changes.map((change) => ({ ...change, title: withTaskTitles(change.title, tasks) }));
+  const draft: Draft = { id: randomUUID().slice(0, DRAFT_ID_CHARS), project_id: desk.project.id, summary: withTaskTitles(summary, tasks).slice(0, MAX_SUMMARY_CHARS), items: named.map(draftItem) };
   const question = m().draftAsk(draft.summary);
   const lane: Lane = { projectId: desk.project.id, conversationId: desk.lead.conversationId ?? '' };
   const open: Open = { draft, lane, question, saved: null, answer: null, skipped: new Set() };

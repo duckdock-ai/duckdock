@@ -9,8 +9,10 @@ import { routerJson, serverView, startEngineServer, stopEngineServer, stopOrphan
 import { machineFacts } from '../src/platform/machine.js';
 import { readJson } from '../src/platform/stored.js';
 import { z } from 'zod';
+import { openNetwork } from './kit/network.js';
 
 const LIVE = process.env.DUCKDOCK_LOCAL_LIVE === '1';
+if (LIVE) openNetwork();
 const TINY = { url: 'https://huggingface.co/ggml-org/tiny-llamas/resolve/99dd1a73db5a37100bd4ae633f4cfce6560e1567/stories260K.gguf', sha256: '047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b' };
 const TINY_ID = 'stories260K';
 const LIVE_TIMEOUT_MS = 600_000;

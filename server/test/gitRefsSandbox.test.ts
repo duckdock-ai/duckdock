@@ -11,7 +11,7 @@ import { runProgram } from './kit/process.js';
 import { scratch as scratchFolder } from './kit/temp.js';
 import { git } from './kit/git.js';
 
-const SANDBOX_TEST_MS = 60_000;
+const SANDBOX_TEST_MS = 30_000;
 const root = realpathSync(scratchFolder('refs'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const repo = join(root, 'repo');

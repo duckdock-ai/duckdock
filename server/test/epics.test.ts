@@ -33,7 +33,7 @@ test('an epic holds tasks, is never run itself and closes when all its tasks are
   const first = await create('Store the codes', { parent_id: epic.id });
   const second = await create('Show the discount', { parent_id: epic.id });
   expect(first.parent_id).toBe(epic.id);
-  expect(await refusal(change(epic.id, { status: 'ready' }))).not.toBe('');
+  expect(await refusal(change(epic.id, { status: 'backlog' }))).not.toBe('');
   expect(await refusal(create('An epic in an epic', { kind: 'epic', parent_id: epic.id }))).not.toBe('');
   expect(await refusal(create('In a task', { parent_id: first.id }))).not.toBe('');
   await change(first.id, { status: 'done' });

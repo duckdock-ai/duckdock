@@ -27,7 +27,8 @@ export function actionCards(projectId: string, conversationId: string, person: P
         continue;
       }
       const card: LeadAction = { kind, act, items: [item], by };
-      open.set(key, addChat(projectId, 'action', JSON.stringify(card), { conversationId }).id);
+      const made = addChat(projectId, 'action', JSON.stringify(card), { conversationId });
+      if (made) open.set(key, made.id);
     }
   };
 }

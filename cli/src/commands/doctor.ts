@@ -17,7 +17,7 @@ interface Finding { checkId: string; severity: Severity; message: string; fixHin
 interface Check { id: string; title: string; deep?: boolean; detect: () => Finding[] | Promise<Finding[]> }
 
 const BUN_NEEDED_MAJOR = 1;
-const BUN_NEEDED_MINOR = 3;
+const BUN_NEEDED_MINOR = 5;
 const BUN_NEEDED = [BUN_NEEDED_MAJOR, BUN_NEEDED_MINOR] as const;
 const OWNER_ONLY_MODE = 0o600;
 const GROUP_AND_OTHERS_BITS = 0o077;
