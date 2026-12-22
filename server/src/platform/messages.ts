@@ -756,6 +756,13 @@ export interface Messages {
   carried: (paths: string) => string;
   notCarried: (paths: string) => string;
   prepareFailed: (command: string, output: string) => string;
+  dockStepAsker: string;
+  hostsRefusedLine: (hosts: string[]) => string;
+  preparingDoing: (command: string) => string;
+  checkDoing: (command: string) => string;
+  commandDoing: (step: string, command: string) => string;
+  stepHostsAsked: (doing: string, hosts: string[]) => string;
+  stepHostsRefused: (doing: string, hosts: string[], output: string) => string;
   prepareWriteRefused: (command: string, output: string) => string;
   checkFailed: (command: string) => string;
   verdictLine: (verdict: 'pass' | 'changes') => string;

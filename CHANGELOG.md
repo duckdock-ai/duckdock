@@ -42,6 +42,13 @@ version is cut is in `RELEASING.md`.
   looks for them in every folder above, stopped with `EPERM` while installing a package with an install script. The
   project files a tool looks up in the folders above a working copy are now readable there, under seatbelt and
   bubblewrap alike; `.npmrc`, `.yarnrc`, `.netrc` and the other files with tokens beside them stay closed.
+- **Preparing a task reaches the package registry under Auto.** DuckDock's own commands (the preparation, the project
+  check and command steps) took only the project's host list, which is empty by default, so under Auto `bun install`
+  was refused the registry, retried for ten minutes and then told you to fix the preparation command. These commands
+  now follow the project's permission mode like its agents: under Auto public addresses pass and are listed under Ran
+  without asking, and the private network stays closed. Under Ask and Read only the command stops at once and the task
+  waits on a question naming the address; once you allow it the step runs again. A refused address is named, with how
+  to allow it.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
