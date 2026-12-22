@@ -23,7 +23,7 @@ const files = join(place, 'files');
 beforeAll(() => {
   mkdirSync(files);
   const built = runProgram([process.execPath, 'build', '--compile', ENTRY, '--outfile', executable]);
-  if (built.code !== 0) throw new Error(built.err);
+  if (built.status !== 0) throw new Error(built.stderr);
 }, COMPILE_MS);
 
 afterAll(() => rmSync(place, { recursive: true, force: true }));
@@ -47,6 +47,6 @@ test('the server compiled into one file starts and answers, with every file it r
 
 test('the compiled server runs the sandbox runner itself, without its source beside it', () => {
   const ran = runProgram([executable, BWRAP_MODE], { cwd: files, env: { PATH: process.env.PATH ?? '' } });
-  expect(ran.code).toBe(USAGE_FAILED);
-  expect(ran.err).toContain(`usage: ${BWRAP_MODE} outer`);
+  expect(ran.status).toBe(USAGE_FAILED);
+  expect(ran.stderr).toContain(`usage: ${BWRAP_MODE} outer`);
 });

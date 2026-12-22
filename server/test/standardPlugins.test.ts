@@ -90,7 +90,7 @@ const zipped = (files: Record<string, string>): Uint8Array<ArrayBuffer> => {
   for (const [path, body] of Object.entries(files)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), body); }
   const out = join(folder, 'out.zip');
   const made = runProgram(['zip', '-q', '-r', out, '.', '-x', 'out.zip'], { cwd: folder });
-  if (made.code !== 0) throw new Error(`zip failed: ${made.err}`);
+  if (made.status !== 0) throw new Error(`zip failed: ${made.stderr}`);
   const bytes = new Uint8Array(readFileSync(out));
   rmSync(folder, { recursive: true, force: true });
   return bytes;

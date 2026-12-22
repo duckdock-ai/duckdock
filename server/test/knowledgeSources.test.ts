@@ -1,7 +1,6 @@
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { addChat, addDecision, createConversation, createProject, createTask, setSetting, setTask } from '../src/db.js';
 import '../src/knowledge/chunks.js';
@@ -13,14 +12,15 @@ import { registerDocumentParser } from '../src/knowledge/documentParsers.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import { run } from '../src/platform/command.js';
 import { announce } from '../src/platform/lifecycle.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 setSetting('service_terms_model', '');
 
 const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
-const git = (cwd: string, ...args: string[]) => { const ran = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], { cwd }); if (ran.exitCode !== 0) throw new Error(ran.stderr.toString()); };
 function repoWith(files: Record<string, string>): string {
-  const repo = mkdtempSync(join(tmpdir(), 'duckdock-docs-'));
+  const repo = scratch('docs');
   git(repo, 'init', '-q', '-b', 'main');
   for (const [path, from] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });

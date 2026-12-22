@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunsAt } from '../src/agents/adapters/types.js';
 import { savePlace } from '../src/db.js';
@@ -10,14 +8,18 @@ import { ensureWorktree } from '../src/platform/git.js';
 import { runBounded } from '../src/platform/shell.js';
 import { dockerPlace, instanceMark, reconcileContainers } from '../src/places/docker.js';
 import type { Entered, Entering, PlaceRef } from '../src/places/place.js';
+import { scratch } from './kit/temp.js';
+import { fakeServer } from './kit/server.js';
+import { runProgram } from './kit/process.js';
+import { git as gitIn } from './kit/git.js';
 
 const IMAGE = 'oven/bun:1.3';
-const dockerHere = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0;
+const dockerHere = runProgram(['docker', 'image', 'inspect', IMAGE]).status === 0;
 const DOCKER_TEST_MS = 240_000;
 const RUN_MS = 60_000;
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-docker-')));
+const root = realpathSync(scratch('docker'));
 const repo = join(root, 'repo');
-const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+const git = (...args: string[]) => gitIn(repo, ...args);
 let place: PlaceRef;
 let worktree = '';
 let branch = '';
@@ -27,7 +29,7 @@ const allowed: string[] = [];
 
 beforeAll(async () => {
   if (!dockerHere) return;
-  execFileSync('mkdir', ['-p', repo]);
+  mkdirSync(repo, { recursive: true });
   git('init', '-q', '-b', 'main');
   writeFileSync(join(repo, 'README.md'), 'x\n');
   git('add', '-A');
@@ -73,14 +75,14 @@ test.skipIf(!dockerHere)('a value given to the place travels in the environment,
 }, DOCKER_TEST_MS);
 
 test.skipIf(!dockerHere)('a reversed port reaches the host server and any other host port stays closed', async () => {
-  const host = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('from the host') });
-  const other = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('must stay closed') });
+  const host = fakeServer(() => new Response('from the host'));
+  const other = fakeServer(() => new Response('must stay closed'));
   try {
     const { at } = await enter();
     await at.reverse(host.port ?? 0);
     expect((await inside(at, `bun -e "console.log(await (await fetch('http://127.0.0.1:${host.port}/')).text())"`)).out).toBe('from the host');
     expect((await inside(at, `bun -e "await fetch('http://127.0.0.1:${other.port}/').then(() => console.log('open'), () => console.log('closed'))"`)).out).toBe('closed');
-  } finally { void host.stop(true); void other.stop(true); }
+  } finally { void host.stop(); void other.stop(); }
 }, DOCKER_TEST_MS);
 
 test.skipIf(!dockerHere)('the container has no network but the proxy of the project hosts, which asks the guard', async () => {
@@ -103,7 +105,7 @@ test.skipIf(!dockerHere)('a writing run writes the working copy but not the hook
 
 test.skipIf(!dockerHere)('release removes the container, and reconcile removes only containers of this DuckDock whose task is over', async () => {
   await enter();
-  const listed = () => execFileSync('docker', ['ps', '-a', '--filter', `label=duckdock.instance=${instanceMark()}`, '--format', '{{.Names}}'], { encoding: 'utf8' });
+  const listed = () => runProgram(['docker', 'ps', '-a', '--filter', `label=duckdock.instance=${instanceMark()}`, '--format', '{{.Names}}']).stdout;
   expect(listed()).toContain(taskId);
   await reconcileContainers((id) => id === taskId);
   expect(listed()).toContain(taskId);

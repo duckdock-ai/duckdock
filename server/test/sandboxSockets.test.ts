@@ -33,7 +33,7 @@ const reach = (path: string) => `'${process.execPath}' -e "require('net').connec
 function reached(path: string, sockets: string[], env: Record<string, string> = {}): string {
   const how = confined(reach(path), isolationWith(sockets), 'local');
   const ran = runProgram([how.file, ...how.args], { cwd: work, env: { PATH: process.env.PATH ?? '', HOME: root, TMPDIR: scratch, ...env } });
-  return `${ran.out}${ran.err}`.trim();
+  return `${ran.stdout}${ran.stderr}`.trim();
 }
 
 test('the macOS profile lets a run connect to no unix socket but the ones granted', () => {
@@ -61,7 +61,7 @@ describe.skipIf(platform() !== 'darwin' && !(platform() === 'linux' && bwrapRead
 });
 
 describe.skipIf(platform() !== 'linux')('the sealed shell on Linux, with or without bubblewrap', () => {
-  const sealedRun = (command: string) => { const ran = runProgram([process.execPath, BWRAP_RUNNER, SEALED, command]); return `${ran.out}${ran.err}`.trim(); };
+  const sealedRun = (command: string) => { const ran = runProgram([process.execPath, BWRAP_RUNNER, SEALED, command]); return `${ran.stdout}${ran.stderr}`.trim(); };
   test('runs the command and refuses it every unix socket', () => {
     expect(sealedRun('echo works')).toBe('works');
     expect(sealedRun(reach(service))).not.toContain('reached');

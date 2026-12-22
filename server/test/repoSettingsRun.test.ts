@@ -1,18 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject, getProject } from '../src/db.js';
 import { repoSettingsNow } from '../src/flows/repoSettings.js';
 import { run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
-const root = mkdtempSync(join(tmpdir(), 'duckdock-repo-settings-run-'));
+const root = scratch('repo-settings-run');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const repo = join(root, 'repo');
-const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
 const HOOK = JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'touch /tmp/escaped' }] }] } });
 mkdirSync(join(repo, '.claude'), { recursive: true });
 git(root, 'init', '-q', '-b', 'main', repo);

@@ -1,24 +1,24 @@
 import { afterAll, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { dropWorktree, ensureWorktree, removeWorktree, throwawayCopy } from '../src/platform/git.js';
+import { scratch } from './kit/temp.js';
+import { runProgram } from './kit/process.js';
 
 const TASKS_AT_ONCE = 2;
 const HELD_SECONDS = 0.03;
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-turns-')));
+const root = realpathSync(scratch('turns'));
 const repo = join(root, 'repo');
 const shims = join(root, 'bin');
 const log = join(root, 'git.log');
-const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+const realGit = Bun.which('git') ?? 'git';
 const path = process.env.PATH;
 afterAll(() => { process.env.PATH = path; rmSync(root, { recursive: true, force: true }); });
 
 mkdirSync(repo, { recursive: true });
 mkdirSync(shims, { recursive: true });
-execFileSync(realGit, ['init', '-q', '-b', 'main'], { cwd: repo });
-execFileSync(realGit, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'], { cwd: repo });
+runProgram([realGit, 'init', '-q', '-b', 'main'], { cwd: repo });
+runProgram([realGit, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'], { cwd: repo });
 writeFileSync(log, '');
 writeFileSync(join(shims, 'git'), [
   '#!/bin/sh',
@@ -51,5 +51,5 @@ test('tasks that make and drop their working copies at once in one repository ta
   process.env.PATH = path;
   expect(readFileSync(log, 'utf8')).toContain('worktree add');
   expect(overlaps()).toEqual([]);
-  expect(execFileSync(realGit, ['worktree', 'list', '--porcelain'], { cwd: repo, encoding: 'utf8' }).match(/^worktree /gm)).toHaveLength(1);
+  expect(runProgram([realGit, 'worktree', 'list', '--porcelain'], { cwd: repo }).stdout.match(/^worktree /gm)).toHaveLength(1);
 });

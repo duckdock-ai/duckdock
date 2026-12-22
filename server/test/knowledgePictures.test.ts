@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { createConnection, createProject, deleteConnection, forgetSettingsStartingWith, RUN_KIND, setConnection, setSetting } from '../src/db.js';
@@ -14,6 +13,8 @@ import { run } from '../src/platform/command.js';
 import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
 import { scriptedModel } from './kit/model.js';
 import { pngOf } from '../src/knowledge/png.js';
+import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 setSetting('service_terms_model', '');
 const READING = 'A sign-in form with a red error under the password.\nText in the picture:\nWrong password, try again';
@@ -24,9 +25,8 @@ afterAll(() => { model.stop(); deleteConnection(connection.id); forgetSettingsSt
 
 const FIXTURES = join(import.meta.dir, 'kit', 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };
-const git = (cwd: string, ...args: string[]) => { const ran = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], { cwd }); if (ran.exitCode !== 0) throw new Error(ran.stderr.toString()); };
 function repoWith(files: Record<string, string>): string {
-  const repo = mkdtempSync(join(tmpdir(), 'duckdock-pictures-'));
+  const repo = scratch('pictures');
   git(repo, 'init', '-q', '-b', 'main');
   for (const [path, fixture] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
