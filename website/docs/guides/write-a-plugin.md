@@ -697,6 +697,28 @@ A page gets `state` (what the whole screen shows: projects, tasks, agents, pipel
 | `task:tab` | A tab in every task; pass `{ label }` | `task`, `project` |
 | `render:<language>` | A fenced block of that language in an agent's answer, a report or a knowledge page | `code`, `language` |
 | `step:<step type>` | The settings panel of a pipeline step of that type | `step`, `set` |
+| `view:<extension>` | How a file of that extension is shown: large in a task's chat and events, as a preview under Made in this task, as a thumbnail beside a step, and in the full-screen viewer | `src`, `name`, `path`, `fit` |
+
+### A viewer for a file type
+
+DuckDock shows the pictures a task makes or looks at (`png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`) through the
+`view:<extension>` slot, registered by the built-in `duckdock.pictures` the same way a plugin registers. A plugin adds
+a file type by registering a viewer for its extension; files of that type that a task changed then show beside the
+pictures, and the full-screen viewer pages through them with the rest (arrows, Home and End, Esc to close). The last
+viewer registered for an extension is the one used, so a plugin can also replace the built-in picture viewer.
+
+```js
+function ModelView({ src, name, fit }) {
+  if (fit === 'thumb') return h('span', { className: 'my-model-thumb', title: name }, '3D');
+  return h('model-viewer', { src, alt: name, 'camera-controls': true, style: { width: '100%', height: fit === 'full' ? '80vh' : '320px' } });
+}
+plugins.registerSlot('glb-viewer', 'view:glb', ModelView);
+```
+
+`src` is the address DuckDock serves the file from: the task's working copy, or the delivered commit once the copy is
+gone. Only files inside the copy are served, never a link out of it or git's own folder. `fit` says where the viewer
+is drawn: `thumb` (a small mark beside a step), `tile` (a preview under Made in this task), `large` (in the chat and the
+events) or `full` (the full-screen viewer).
 
 A slot that throws is hidden and the rest of the screen keeps working. A complete example that uses a page, a task
 tab, a rendered block, a status mark, a tool for agents and its own storage is in `docs/examples/plugins/math`.

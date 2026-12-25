@@ -1,3 +1,7 @@
+import { EpicChecklist } from './EpicChecklist';
+import { conversationEpics } from './epicSteps';
+import { useConversationPictures } from './taskPictures';
+import { PictureScope } from '../platform/pictureScope';
 import { waitingNow } from './waitingLines';
 import { MOD_KEY } from '../platform/modKey';
 import { tasksForMe } from '../../../server/src/notify/projectState.shared';
@@ -272,6 +276,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
       {feed.shown.map(entry)}
       {busy && current === null && live.parts.length > 0 && <LiveAnswer parts={live.parts} />}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
+      {conversationEpics(tasks, chat.conversation).map((epic) => <EpicChecklist key={epic.id} epic={epic} tasks={tasks} />)}
       {busy && !question && <WorkingLine live={live} lines={lines} />}
       {greeted && <div className="chat-empty"><FirstAsks projectId={project.id} onPost={onPost} /></div>}
       <QueuedMessages queued={chat.queued} held={chat.held} {...queue} />
@@ -306,6 +311,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const queue = useQueue({ chat, notify, drafted: { text: draft, images: images.length, send: () => send(draft, { now: true }), after: () => send(draft, { after: true }) }, onBack: putBack });
   const history = usePromptHistory(project.id, draft, setDraft);
   useAnsweredNotice(project, busy, chat.lines);
+  const pictures = useConversationPictures(chat.lines, tasks, project.repo_path, notify);
   const retry = () => { api(`${chat.path}/retry`, 'POST').catch((e: Error) => notify(e.message)); };
   const voice = useVoice({
     conversation: chat.conversation, busy, notify,
@@ -393,7 +399,9 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
           />
         }
       >
-        <Messages project={project} chat={chat} doing={branching} pages={context.listed} shown={shown} onPost={(text) => void post(text, [])} onRetry={retry} notify={notify} queue={queue.actions} tasks={tasks} me={me} />
+        <PictureScope value={pictures}>
+          <Messages project={project} chat={chat} doing={branching} pages={context.listed} shown={shown} onPost={(text) => void post(text, [])} onRetry={retry} notify={notify} queue={queue.actions} tasks={tasks} me={me} />
+        </PictureScope>
       </ChatLayout>
       <div className={`chat-under${talk ? ' talking' : ''}`} aria-live="polite">
         {talkState && <Text type="supporting" color="secondary" maxLines={1}>{talkState}</Text>}

@@ -11,7 +11,7 @@ export function TaskMadePart({ task, notify }: { task: Task; notify: (m: string)
   return (
     <section className="task-made" aria-label={t.task.made}>
       <Text type="supporting" weight="semibold" color="secondary">{t.task.made}</Text>
-      <MadeChips made={made} projectId={task.project_id} copy={task.worktree ? task.id : ''} />
+      <MadeChips made={made} task={task} previews />
     </section>
   );
 }

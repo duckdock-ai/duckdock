@@ -7,6 +7,18 @@ version is cut is in `RELEASING.md`.
 
 ### New
 
+- **Pictures show where the work is.** A picture an agent makes or looks at is shown large in the task's chat and in
+  its live events, a step that looked at pictures carries small thumbnails beside its row (in the lead chat, in the
+  live events and on the run's steps), and Made in this task shows previews of the pictures instead of file rows.
+  The lead agent can show a task's picture in its answer, and its own looks at pictures keep their thumbnails.
+- **One viewer for every picture.** A click on any picture opens a full-screen viewer that pages through every
+  picture of the open task, of an epic with its tasks, or of the conversation: arrows and keys, "3 of 12", the file
+  name, Esc to close. Pictures are read from the task's working copy, or from the delivered commit once the copy is
+  gone, and never from outside it.
+- **An epic's checklist in the chat.** While an epic the conversation asked for is under way, the chat shows its tasks
+  with their state (done, running, waiting for you, queued), updated as they move.
+- **Plugins can show a file type.** A plugin registers a viewer for a file extension (`view:glb`), and DuckDock shows
+  those files of a task beside its pictures and in the viewer; the built-in pictures use the same slot.
 - **Review against the project's decisions.** A new step, Project decisions, checks a task's change against what the
   project has decided: confirmed Knowledge pages, AGENTS.md and CLAUDE.md, and the decision records in `docs/adr`, read
   as they are on the base branch. Each finding names the decision, the file and lines, why the change breaks it and how

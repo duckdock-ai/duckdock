@@ -19,6 +19,15 @@ const RUNTIME_ABOUT_EN: Record<string, string> = {
 
 const en: Dict = {
   lang: 'en',
+  pictures: {
+    viewer: 'Pictures', count: (at, of) => `${at} of ${of}`, previous: 'Previous picture', next: 'Next picture', close: 'Close',
+    open: (name) => `Open ${name}`, more: (count) => `+${count}`,
+    noViewer: (name) => `No viewer for ${name}`, failed: 'The picture could not be shown',
+  },
+  epicList: {
+    label: (title) => `Epic: ${title}`, done: (done, of) => `${done} of ${of}`,
+    states: { done: 'Done', running: 'Running', waiting: 'Waiting for you', ready: 'Queued', later: 'Not started' },
+  },
   startForm: {
     about: 'What to ask the person or the lead agent when a task starts on this pipeline.', fieldTitle: 'Field name', kind: 'Type', hint: 'Hint', choices: 'Choices', choicesHint: 'Separated by commas', accept: 'Which files', acceptHint: 'For example image/*, .pdf, .glb', required: 'Required',
     up: 'Move up', down: 'Move down', remove: 'Remove the field', add: 'Add a field', newField: 'New field', empty: 'No fields yet: tasks start without a form.', preview: 'What the person sees', noPreview: 'Add a field to see the form.',

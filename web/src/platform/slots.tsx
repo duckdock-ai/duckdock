@@ -2,7 +2,7 @@ import { Component, Fragment, useSyncExternalStore, type ComponentType, type Rea
 
 export const SHELL_SLOTS = ['rail', 'header-right', 'status', 'overlay'] as const;
 export const PAGE_SLOTS = ['mine', 'board', 'pipelines', 'agents', 'memory', 'code', 'review', 'customize', 'settings', 'chat'].flatMap((page) => [`${page}:top`, `${page}:bottom`]);
-export const DATA_SLOTS = ['task:tab', 'render:<language>', 'step:<step type>'] as const;
+export const DATA_SLOTS = ['task:tab', 'render:<language>', 'step:<step type>', 'view:<extension>'] as const;
 
 export type SlotProps = Record<string, unknown>;
 export interface SlotOptions { label?: string }

@@ -11,6 +11,9 @@ import { App } from './shell/App';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lists } from './platform/lists';
 import { present } from '../../server/src/platform/present.shared';
+import { registerBuiltInViewers } from './platform/viewers';
+
+registerBuiltInViewers();
 
 createRoot(present(document.getElementById('root'), 'the #root element')).render(
   <QueryClientProvider client={lists}>

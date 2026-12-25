@@ -2,7 +2,9 @@ import { leftoversList, leftoversRemove } from '../projects/leftovers.js';
 import { spendOfAgent, spendOfProject, spendOfTask, spendOfPeople } from '../projects/budget.js';
 import type { Hono } from 'hono';
 import { stopProjectChats } from '../chat/chat.js';
-import { getProject } from '../db.js';
+import { getProject, getTask } from '../db.js';
+import { copyFile } from '../tasks/copyFiles.js';
+import { nameOfPath, pictureTypeOf } from '../tasks/pictures.shared.js';
 import { listSnapshots, trackedFiles } from '../platform/git.js';
 import { readFile } from 'node:fs/promises';
 import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platform/http.js';
@@ -35,7 +37,19 @@ async function sentFile(c: Ctx) {
   return c.body(await readFile(filePath(projectId, file.id)), HTTP.ok, storedContent(file.mime, file.name, KEPT_AN_HOUR));
 }
 
+const COPY_FILE_PREFIX = /^\/api\/tasks\/[^/]+\/files\//;
+const OTHER_FILE = 'application/octet-stream';
+async function copyFileSent(c: Ctx) {
+  const task = getTask(c.req.param('id') ?? '');
+  let path: string;
+  try { path = decodeURIComponent(c.req.path.replace(COPY_FILE_PREFIX, '')); } catch { return c.notFound(); }
+  const file = task ? await copyFile(task, path) : null;
+  if (!file) return c.notFound();
+  return c.body(file.bytes, HTTP.ok, storedContent(pictureTypeOf(path) || OTHER_FILE, nameOfPath(path), KEPT_AN_HOUR));
+}
+
 export function projectRoutes(app: Hono<Env>): void {
+  app.get('/api/tasks/:id/files/*', copyFileSent);
   app.post('/api/projects/:id/files', uploaded);
   app.get('/api/projects/:id/files/:file', sentFile);
   onProjectDelete(stopProjectChats);

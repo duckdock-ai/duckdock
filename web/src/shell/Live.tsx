@@ -13,6 +13,10 @@ import { api, elapsed, onTaskEvent, taskRoute, type State, type Task, type TaskE
 import { useT } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { StatusMark } from '../platform/StatusMark';
+import { usePicturesOf } from '../chat/taskPictures';
+import { picturesOfCall } from '../../../server/src/tasks/pictures.shared';
+import { PictureScope } from '../platform/pictureScope';
+import { PictureShots } from '../platform/PictureTiles';
 
 const text = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 const TICK_MS = 1000;
@@ -51,17 +55,20 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
   const t = useT();
   const d = detailOf(e);
   const pending = d !== null && d.ok === undefined && recent;
+  const pictures = picturesOfCall(d, e.text, e.task_id, e.ts);
   return (
+    <>
     <details className={`live-call${d?.ok === false ? ' failed' : ''}`}>
       <summary><span className="live-mark" aria-hidden="true">{d?.ok === false ? '✕' : pending ? '…' : '✓'}</span><code>{e.text.replace(/^mcp__[a-z0-9-]+__/i, '')}</code><span className="live-time">{d?.ms === undefined ? '' : `${tookText(t, d.ms)} · `}{time(e.ts)}</span></summary>
       {d ? (
         <div className="live-call-body">
           <CallInput detail={d} />
           {d.output ? <><Text type="supporting" color="secondary">{t.dispatch.liveOutput}</Text><pre className="live-pre out">{d.output}</pre></> : null}
-          {d.images?.map((src) => <a key={src} href={src} target="_blank" rel="noreferrer"><img className="live-img" src={src} alt="" loading="lazy" /></a>)}
         </div>
       ) : <div className="live-call-body"><Text type="supporting" color="secondary">{t.dispatch.liveNoDetail}</Text></div>}
     </details>
+    {pictures.length > 0 && <div className="live-pictures"><PictureShots files={pictures} /></div>}
+    </>
   );
 }
 
@@ -90,6 +97,7 @@ export function LiveSession({ task, state, onBack, onOpenTask, notify }: { task:
   useLayoutEffect(() => { const el = scroller.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [events]);
 
   const shot = useMemo(() => lastShot(events), [events]);
+  const pictures = usePicturesOf([task], notify);
   const send = (text: string) => {
     const message = text.trim();
     if (message) api(`/tasks/${task.id}/message`, 'POST', { text: message }).catch((e) => notify(e.message));
@@ -98,6 +106,7 @@ export function LiveSession({ task, state, onBack, onOpenTask, notify }: { task:
   const time = (ts: number) => new Date(ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   return (
+    <PictureScope value={pictures}>
     <aside className="live" aria-label={t.dispatch.feedAria}>
       <header className="live-head">
         <div className="live-bar">
@@ -127,6 +136,7 @@ export function LiveSession({ task, state, onBack, onOpenTask, notify }: { task:
       </div>
       <div className="live-send"><ChatComposer density="compact" onSubmit={send} isStopShown={running} onStop={stop} placeholder={t.dispatch.liveMessage} /></div>
     </aside>
+    </PictureScope>
   );
 }
 

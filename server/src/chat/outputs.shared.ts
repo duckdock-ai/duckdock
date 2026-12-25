@@ -1,5 +1,6 @@
 import { actionOf } from './action.shared.js';
 import { stepCallOf } from './steps.shared.js';
+import type { OutputPicture } from '../tasks/pictures.shared.js';
 
 export interface OutputLine { role: string; text: string; images: string }
 export interface ConversationOutputs { tasks: string[]; pages: string[]; files: string[]; images: string[] }
@@ -38,4 +39,4 @@ export function outputsOf(lines: readonly OutputLine[]): ConversationOutputs {
 }
 
 export interface OutputPage { id: string; title: string; kind: string }
-export interface TaskOutputs { pages: OutputPage[]; files: string[] }
+export interface TaskOutputs { pages: OutputPage[]; files: string[]; pictures: OutputPicture[] }

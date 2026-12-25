@@ -10,6 +10,8 @@ import { TaskSpend } from '../projects/Spend';
 import { TaskOutcome } from './TaskOutcome';
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
+import { PictureScope } from '../platform/pictureScope';
+import { scopeTasks, usePicturesOf } from '../chat/taskPictures';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
 import { TaskDecisions } from './TaskDecisions';
@@ -557,9 +559,11 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const shownStatus = shownStatusOf(t, project, task);
   const viewItems = useViewItems({ task, wide, onWide: widen, rail, onRail: showRail, onOpen, onClose: close, notify });
   const catchUp = catchUpItem(task, t, { busy, act, onAsked: () => setTab(THREAD_TAB) });
+  const pictures = usePicturesOf(scopeTasks(task, state.tasks), notify);
 
   return (
     <FileScopeProvider value={scope}>
+    <PictureScope value={pictures}>
     <aside onPointerDownCapture={followedLink} onKeyDownCapture={followedLink} className={`panel task-drawer${wide ? ' wide' : ''}${rail ? '' : ' no-rail'}${arriving ? ' arriving' : ''}${leaving ? ' leaving' : ''}`} data-tab={tab} aria-label={t.task.aria} onAnimationEnd={(e) => { if (e.target !== e.currentTarget) return; if (leaving) gone(); else onArrived(); }}>
       <Resizer name="task" edge="start" initial={DRAWER_WIDTH} min={420} max={1600} />
       <div className="task-head">
@@ -590,6 +594,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
         {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
       </div>
     </aside>
+    </PictureScope>
     </FileScopeProvider>
   );
 }

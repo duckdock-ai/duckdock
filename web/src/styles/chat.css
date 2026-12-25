@@ -389,3 +389,22 @@ a.chat-file:hover { border-color: var(--color-border-emphasized); }
 .chat-history-move { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; padding: 0 12px 8px; }
 .chat-history-move button { padding: 3px 8px; border-radius: 7px; background: var(--color-background-muted); color: var(--color-text-primary); font: inherit; font-size: 12px; }
 .chat-history-move button:hover { background: var(--color-overlay-pressed); }
+
+.epic-list { display: flex; flex-direction: column; gap: var(--spacing-1-5); padding: var(--spacing-3) var(--spacing-3) var(--spacing-2); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); font-size: 13px; }
+.epic-list-head { display: flex; align-items: baseline; gap: var(--spacing-2); }
+.epic-list-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.epic-list-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.epic-list-count { margin-inline-start: auto; color: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.epic-list-items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.epic-list-item > button { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; min-height: 28px; padding: 2px var(--spacing-1); margin-inline: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-element); background: none; color: var(--color-text-primary); font: inherit; text-align: start; cursor: pointer; }
+.epic-list-item > button:hover, .epic-list-item > button:focus-visible { background: var(--color-overlay-hover); }
+.epic-list-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: var(--border-width) solid var(--color-border-emphasized); color: var(--color-text-secondary); }
+.epic-list-item.later .epic-list-mark { border-style: dashed; }
+.epic-list-item.done .epic-list-mark { border-color: transparent; background: var(--color-background-muted); color: var(--color-icon-success); }
+.epic-list-item.done .epic-list-text { color: var(--color-text-secondary); }
+.epic-list-item.running .epic-list-mark { border: 0; }
+.epic-list-item.running .epic-list-text { font-weight: 500; }
+.epic-list-item.waiting .epic-list-mark { border-color: var(--color-text-warning); background: color-mix(in srgb, var(--color-text-warning) 18%, transparent); }
+.epic-list-item.later .epic-list-text, .epic-list-item.ready .epic-list-text { color: var(--color-text-secondary); }
+.epic-list-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epic-list-note { flex: none; margin-inline-start: auto; color: var(--color-text-warning); font-size: 12px; }

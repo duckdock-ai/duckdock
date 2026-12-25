@@ -6,8 +6,8 @@ import { askedTogether } from './askedTogether';
 
 type Stamped = Pick<Task, 'id' | 'updated'>;
 const OUTPUTS_KEY = 'task-outputs';
-export const NO_OUTPUTS: TaskOutputs = { pages: [], files: [] };
-export const madeAnything = (made: TaskOutputs) => made.pages.length > 0 || made.files.length > 0;
+export const NO_OUTPUTS: TaskOutputs = { pages: [], files: [], pictures: [] };
+export const madeAnything = (made: TaskOutputs) => made.pages.length > 0 || made.files.length > 0 || made.pictures.some((picture) => picture.how === 'made');
 
 const outputsOf = askedTogether((ids) => command<Record<string, TaskOutputs>>('task.outputs', { ids }), NO_OUTPUTS);
 

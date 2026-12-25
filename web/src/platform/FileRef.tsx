@@ -12,6 +12,7 @@ export interface FileScope { projectId: string; copy: string }
 export interface ShownFile { ref: string; copy: string }
 const Scope = createContext<FileScope | null>(null);
 export const FileScopeProvider = Scope.Provider;
+export const useFileScope = (): FileScope | null => useContext(Scope);
 
 export const showFile = (ref: string, copy = '') => window.dispatchEvent(new CustomEvent<ShownFile>(FILE_SHOWN, { detail: { ref, copy } }));
 export function onShowFile(open: (shown: ShownFile) => void): () => void {
