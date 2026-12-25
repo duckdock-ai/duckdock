@@ -14,6 +14,10 @@ import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
 import type { RunFacts } from '../../../server/src/shapes/score.shared';
 import { stepMoved, stepWord } from '../platform/stepWord';
+import { useTaskOutputs } from '../chat/taskOutputs';
+import { PictureThumbs } from '../platform/PictureTiles';
+import type { ViewedFile } from '../platform/viewers';
+import type { OutputPicture } from '../../../server/src/tasks/pictures.shared';
 
 const factsText = (t: Dict, facts: RunFacts, ms: string): string => [t.score.runSteps(facts.steps), facts.returns > 0 ? t.score.returns(facts.returns) : '', facts.failed > 0 ? t.score.runFailed(facts.failed) : '', facts.weighted > 0 ? weightedCount(t, facts.weighted) : '', ms].filter(Boolean).join(' · ');
 
@@ -85,10 +89,12 @@ const wordsOf = (t: Dict) => ({ stepStates: t.task.stepStates, stepResults: t.ta
 const agentsOf = (run: Run): string => [...new Set(run.steps.filter((step) => step.kind === 'work').map((step) => step.name))].join(', ');
 const lastFailed = (steps: RunStep[]): string | undefined => steps.findLast(fixable)?.id;
 const CLOCK_TICK_MS = 5000;
+const picturesDuring = (pictures: OutputPicture[], step: RunStep, now: number): ViewedFile[] => pictures.filter((picture) => picture.at >= step.started && picture.at <= (step.ended ?? now)).map(({ src, path }) => ({ src, path }));
 export function RunView({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const t = useT();
   const now = Math.max(useNow(CLOCK_TICK_MS), task.heartbeat ?? 0);
   const runs = useRuns(task);
+  const { pictures } = useTaskOutputs([task], notify)(task.id);
   if (!runs) return <div className="runs"><Text color="secondary">{t.common.loading}</Text></div>;
   if (!runs.length) return <div className="runs"><Text color="secondary">{t.task.runEmpty}</Text></div>;
   const when = (at: number) => new Date(at).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -113,6 +119,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
                   <span className="run-step-name" title={step.name}>{step.name}</span>
                   <Text type="supporting" color="secondary">{doneBy(t, step)}</Text>
                   <span className="spacer" />
+                  <PictureThumbs files={picturesDuring(pictures, step, now)} />
                   {tokensOf(step) > 0 && <span title={tokensDetail(t, step)}><Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, tokensOf(step))}</Text></span>}
                   <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(step.started, step.ended ?? now, t)}</Text>
                   <Badge variant={fixable(step) ? 'red' : stepMoved(step, laterThan(run, step)) ? 'neutral' : variantOf(step.status)} label={stepWord(wordsOf(t), step, laterThan(run, step))} />

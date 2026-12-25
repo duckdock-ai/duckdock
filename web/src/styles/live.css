@@ -22,7 +22,6 @@
 .live-call-body { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; }
 .live-pre { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--color-background-muted); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
 .live-pre .add { color: var(--color-text-green); } .live-pre .del { color: var(--color-text-red); } .live-pre .dim, .live-pre.out { color: var(--color-text-secondary); }
-.live-img { width: 100%; border-radius: 6px; border: var(--border-width) solid var(--color-border); }
 .live-line { font-size: 12px; color: var(--color-text-secondary); padding: 2px 4px; overflow-wrap: anywhere; }
 .live-line.error { color: var(--color-text-error); } .live-line.guardrail { color: var(--color-text-warning); }
 .feed { flex: 1; min-height: 0; overflow-y: auto; padding: var(--spacing-4) var(--spacing-5); display: flex; flex-direction: column; gap: var(--spacing-3); }

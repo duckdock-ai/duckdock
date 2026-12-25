@@ -8,6 +8,8 @@ import { useT } from '../platform/i18n';
 import { viewLabels } from '../platform/viewLabels';
 import { TaskRefChip } from './LiveRefs';
 import { stepSaid, type StepSaid } from '../../../server/src/chat/stepSaid.shared';
+import { PictureThumbs } from '../platform/PictureTiles';
+import type { ViewedFile } from '../platform/viewers';
 
 type Words = ReturnType<typeof useT>;
 type StepState = NonNullable<ChatToolCallItem['status']>;
@@ -73,9 +75,14 @@ export function StepSaidLine({ said }: { said: StepSaid }) {
   );
 }
 
+export const stepPictures = (steps: Step[]): ViewedFile[] => steps.flatMap((step) => (step.outcome?.images ?? []).map((src) => ({ src, path: step.target || step.name })));
+export const linePictures = (lines: ChatLine[], root = ''): ViewedFile[] => stepPictures(stepsOf(lines, false, root));
+
 export function StepLine({ step }: { step: Step }) {
   const t = useT();
   const said = step.state === 'error' ? null : stepSaid(step.line.text, step.outcome?.output ?? null);
+  const pictures = stepPictures([step]);
+  if (!said && pictures.length) return <div className="step-row"><ChatToolCalls className="step-calls" calls={[callOf(step, t)]} /><PictureThumbs files={pictures} /></div>;
   if (!said) return <ChatToolCalls className="step-calls" calls={[callOf(step, t)]} />;
   return (
     <div className="step-said-row">

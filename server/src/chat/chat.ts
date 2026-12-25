@@ -228,7 +228,7 @@ const onLeadEvent: AgentEventHandlers<Heard> = {
   thinking: (ev, { draft, say }) => { draft.settle('thinking'); say('thinking', ev.text); },
   draft: (ev, { draft }) => { draft.drafted(ev.draft); },
   tool_call: (ev, heard) => { if (ev.id && heard.steps.started({ id: ev.id, name: ev.name, input: ev.input })) heard.count += 1; },
-  tool_result: (ev, { steps, draft }) => { if (ev.id) steps.ended({ id: ev.id, ok: ev.ok, output: ev.output ?? ev.text, data: ev.data }); draft.toolEnded(); },
+  tool_result: (ev, { steps, draft }) => { if (ev.id) steps.ended({ id: ev.id, ok: ev.ok, output: ev.output ?? ev.text, data: ev.data, images: ev.images ?? [] }); draft.toolEnded(); },
   usage: () => {},
   limited: (_ev, { place }) => { void noteLimit(place.connection.id); },
   pulse: (ev, { draft, spend }) => { spend.pulsed(ev.pulse); draft.pulsed(ev.pulse); },

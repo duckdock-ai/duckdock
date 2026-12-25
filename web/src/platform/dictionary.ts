@@ -2,11 +2,28 @@ import type { ReactNode } from 'react';
 import type { SizeWords } from './units';
 import type { GateSays } from '../tasks/gateWords';
 import type { Starter } from '../../../server/src/projects/starters.shared';
+import type { EpicStep } from '../chat/epicSteps';
 
 export type Language = 'en';
 
 export interface Dict {
   lang: Language;
+  pictures: {
+    viewer: string;
+    count: (at: number, of: number) => string;
+    previous: string;
+    next: string;
+    close: string;
+    open: (name: string) => string;
+    more: (count: number) => string;
+    noViewer: (name: string) => string;
+    failed: string;
+  };
+  epicList: {
+    label: (title: string) => string;
+    done: (done: number, of: number) => string;
+    states: Record<EpicStep, string>;
+  };
   common: {
     search: string;
     sizes: SizeWords;

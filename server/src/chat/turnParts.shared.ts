@@ -25,7 +25,7 @@ export const withoutSettled = (parts: DraftPart[], kind: string): DraftPart[] =>
   return at < 0 ? parts : parts.filter((_, i) => i !== at);
 };
 
-export interface StepOutcome { ok: boolean; ms: number; output: string; cut: number }
+export interface StepOutcome { ok: boolean; ms: number; output: string; cut: number; images: string[] }
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function outcomeOf(text: string): StepOutcome | null {
@@ -33,5 +33,6 @@ export function outcomeOf(text: string): StepOutcome | null {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return null; }
   if (!isRecord(raw) || typeof raw.ok !== 'boolean' || typeof raw.ms !== 'number') return null;
-  return { ok: raw.ok, ms: raw.ms, output: typeof raw.output === 'string' ? raw.output : '', cut: typeof raw.cut === 'number' ? raw.cut : 0 };
+  const images = Array.isArray(raw.images) ? raw.images.filter((one): one is string => typeof one === 'string') : [];
+  return { ok: raw.ok, ms: raw.ms, output: typeof raw.output === 'string' ? raw.output : '', cut: typeof raw.cut === 'number' ? raw.cut : 0, images };
 }

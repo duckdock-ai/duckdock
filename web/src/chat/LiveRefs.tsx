@@ -8,6 +8,8 @@ import { showPage, showTask } from '../platform/route';
 import { showFile } from '../platform/FileRef';
 import { NavIcon } from '../platform/icons';
 import { madeAnything, useTaskOutputs } from './taskOutputs';
+import { madeViewed } from './taskPictures';
+import { PicturePreviews, PictureThumbs } from '../platform/PictureTiles';
 import type { OutputPage, TaskOutputs } from '../../../server/src/chat/outputs.shared';
 import { ServiceMark } from '../platform/ServiceIcon';
 import { StatusMark } from '../platform/StatusMark';
@@ -103,21 +105,30 @@ export function FileRefChip({ path, copy }: { path: string; copy: string }) {
   );
 }
 
-export function MadeChips({ made, projectId, copy }: { made: TaskOutputs; projectId: string; copy: string }) {
+type MadeTask = Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>;
+export function MadeChips({ made, task, previews = false }: { made: TaskOutputs; task: MadeTask; previews?: boolean }) {
   if (!madeAnything(made)) return null;
+  const pictures = madeViewed(task, made);
+  const files = made.files.filter((path) => !pictures.some((picture) => picture.path === path));
+  const copy = task.worktree ? task.id : '';
   return (
-    <span className="made-chips">
-      {made.pages.map((page) => <PageRefChip key={page.id} page={page} projectId={projectId} />)}
-      {made.files.map((path) => <FileRefChip key={path} path={path} copy={copy} />)}
-    </span>
+    <>
+      {previews ? <PicturePreviews files={pictures} /> : <PictureThumbs files={pictures} />}
+      {(made.pages.length > 0 || files.length > 0) && (
+        <span className="made-chips">
+          {made.pages.map((page) => <PageRefChip key={page.id} page={page} projectId={task.project_id} />)}
+          {files.map((path) => <FileRefChip key={path} path={path} copy={copy} />)}
+        </span>
+      )}
+    </>
   );
 }
 
-const notNamedIn = (made: TaskOutputs, said: string): TaskOutputs => ({ pages: made.pages.filter((page) => !said.includes(page.id)), files: made.files.filter((path) => !said.includes(path)) });
+const notNamedIn = (made: TaskOutputs, said: string): TaskOutputs => ({ pages: made.pages.filter((page) => !said.includes(page.id)), files: made.files.filter((path) => !said.includes(path)), pictures: made.pictures.filter((picture) => !said.includes(picture.path)) });
 
-export function TaskMade({ task, said = '', notify }: { task: Pick<Task, 'id' | 'updated' | 'project_id' | 'worktree'>; said?: string; notify: (m: string) => void }) {
+export function TaskMade({ task, said = '', notify }: { task: MadeTask; said?: string; notify: (m: string) => void }) {
   const made = useTaskOutputs([task], notify)(task.id);
-  return <MadeChips made={notNamedIn(made, said)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />;
+  return <MadeChips made={notNamedIn(made, said)} task={task} />;
 }
 
 function TaskRefWithMade({ id, said }: { id: string; said: string }) {

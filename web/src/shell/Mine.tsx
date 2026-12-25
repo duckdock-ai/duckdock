@@ -273,7 +273,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
                   {across && <ProjectBadge id={task.project_id} home="" />}
                 </button>
-                <MadeChips made={madeBy(task.id)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />
+                <MadeChips made={madeBy(task.id)} task={task} />
                 <WhereChip task={task} />
               </li>
             ))}

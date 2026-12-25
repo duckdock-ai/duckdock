@@ -11,6 +11,8 @@ import { useConversation } from '../chat/conversation';
 import { QuestionCard } from '../chat/QuestionCard';
 import { ThreadLine, threadItems, type ThreadItem } from '../chat/ThreadLines';
 import { WorkingLine } from '../chat/Working';
+import { picturesOfCall } from '../../../server/src/tasks/pictures.shared';
+import { PictureShots } from '../platform/PictureTiles';
 import { api, statusesOf, STATUS_EVENT, type Project, type ProjectStatus, type Task, type TaskEvent } from '../platform/api';
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { fieldMark } from '../platform/drafts';
@@ -31,8 +33,12 @@ import type { Act } from './taskActions';
 const NOTE = 'note';
 function ToolLine({ event }: { event: TaskEvent }) {
   const t = useT();
-  const ms = detailOf(event)?.ms;
-  return <div className="tool-line"><code>{event.text}</code>{ms === undefined ? null : <Text type="supporting" color="secondary" hasTabularNumbers>{tookText(t, ms)}</Text>}</div>;
+  const detail = detailOf(event);
+  const ms = detail?.ms;
+  const pictures = picturesOfCall(detail, event.text, event.task_id, event.ts);
+  const line = <div className="tool-line"><code>{event.text}</code>{ms === undefined ? null : <Text type="supporting" color="secondary" hasTabularNumbers>{tookText(t, ms)}</Text>}</div>;
+  if (!pictures.length) return line;
+  return <div className="tool-pictures">{line}<PictureShots files={pictures} /></div>;
 }
 const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
 function Message({ e, statuses, first }: { e: TaskEvent; statuses: ProjectStatus[]; first: boolean }) {

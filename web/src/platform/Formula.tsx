@@ -1,3 +1,4 @@
+import { MarkdownPicture } from './MarkdownPicture';
 import { useEffect, useRef, useState } from 'react';
 import { InlineCode, MarkdownLink } from './FileRef';
 import { pluginCode } from './PluginCode';
@@ -34,4 +35,4 @@ export function Formula({ value, display, onError }: { value: string; display: F
   return <span ref={drawn} className={`formula ${display}${problem ? ' bad' : ''}`} title={problem || undefined}>{value}</span>;
 }
 
-export const MARKDOWN_PARTS = { math: Formula, inlineCode: InlineCode, link: MarkdownLink, code: pluginCode() };
+export const MARKDOWN_PARTS = { math: Formula, inlineCode: InlineCode, link: MarkdownLink, image: MarkdownPicture, code: pluginCode() };

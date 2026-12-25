@@ -1,6 +1,8 @@
 import { currentConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { claudeCodeConnection } from './kit/connections.js';
@@ -59,6 +61,14 @@ function* tasked(model: string) {
   yield success;
 }
 
+const RENDER = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+function* looked(model: string) {
+  yield { type: 'system', subtype: 'init', session_id: 'look-session', model };
+  yield said(model, { type: 'tool_use', id: 'look-1', name: 'Read', input: { file_path: '/repo/renders/yard.png' } });
+  yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'look-1', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: RENDER } }] }] } };
+  yield success;
+}
+
 function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
   const turn = (async function* () {
     const first = await prompt[Symbol.asyncIterator]().next();
@@ -66,6 +76,7 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
     prompts.push(text);
     if (text.endsWith('Explore')) { yield* explored('claude-haiku-4-5'); return; }
     if (text.endsWith('Plan more')) { yield* tasked('claude-sonnet-4-5'); return; }
+    if (text.endsWith('Look at the render')) { yield* looked('claude-haiku-4-5'); return; }
     if (text.endsWith('Fail once') && prompts.filter((one) => one.endsWith('Fail once')).length === 1) {
       yield { type: 'system', subtype: 'init', session_id: 'failing-session', model: 'claude-haiku-4-5' };
       yield { type: 'assistant', parent_tool_use_id: null, error: 'model_not_found', message: { model: '<synthetic>', content: [{ type: 'text', text: 'There is an issue with the selected model.' }] } };
@@ -97,6 +108,7 @@ const { run } = await import('../src/platform/command.js');
 const { onAnnounced } = await import('../src/platform/bus.js');
 const { outcomeOf } = await import('../src/chat/turnParts.shared.js');
 const { planOf } = await import('../src/agents/plan.shared.js');
+const { filesDir } = await import('../src/platform/files.js');
 
 const { until, untilIdle } = await import('./kit/wait.js');
 const DRAFT_WITHIN_MS = 2000;
@@ -161,6 +173,16 @@ test('what the lead is writing can be read back after the event stream drops, an
   release();
   await idle(project.id);
   expect(liveTurnOf(currentConversation(project.id, signedBy()).id).parts).toEqual([]);
+});
+
+test('a picture the lead looks at is kept on its step and served as a picture', async () => {
+  const project = newProject('Look');
+  sendChat(project.id, 'Look at the render');
+  await idle(project.id);
+  const step = listChat(currentConversation(project.id, signedBy()).id).find((line) => line.role === 'tool');
+  const [kept] = outcomeOf(step?.outcome ?? '')?.images ?? [];
+  expect(kept).toMatch(/^\/api\/files\/[\w-]+\.png$/);
+  expect(readFileSync(join(filesDir(), (kept ?? '').split('/').at(-1) ?? '')).toString('base64')).toBe(RENDER);
 });
 
 test('a message sent for after this turn waits in the queue marked so', async () => {

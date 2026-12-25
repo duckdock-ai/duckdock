@@ -6,7 +6,8 @@ import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
 import { useT } from '../platform/i18n';
 import { AgentText } from './Feed';
-import { failedSteps, runningStep, StepLines, workedMs, workedTime } from './Steps';
+import { failedSteps, linePictures, runningStep, StepLines, workedMs, workedTime } from './Steps';
+import { PictureThumbs } from '../platform/PictureTiles';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { keyOf, shownOf, type PartOf, type WorkGroup } from './worked';
 import { PlanList } from '../platform/PlanList';
@@ -68,14 +69,18 @@ function WorkedHead({ parts, going, live }: { parts: AnswerPart[]; going: boolea
 
 function Worked({ group, going, ...shown }: PartsShown & { group: WorkGroup<ChatLine>; going: boolean }) {
   const [open, setOpen] = useState(false);
+  const pictures = linePictures(toolLinesOf(group.parts), shown.root);
   return (
     <>
       {group.parts.length > 0 && (
         <div className="steps worked">
-          <button type="button" className="steps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <WorkedHead parts={group.parts} going={going} live={shown.running} />
-            <span className={`steps-fold${open ? ' open' : ''}`} aria-hidden="true"><Icon icon="chevronRight" size="xsm" color="inherit" /></span>
-          </button>
+          <div className="steps-head-row">
+            <button type="button" className="steps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <WorkedHead parts={group.parts} going={going} live={shown.running} />
+              <span className={`steps-fold${open ? ' open' : ''}`} aria-hidden="true"><Icon icon="chevronRight" size="xsm" color="inherit" /></span>
+            </button>
+            {!open && <PictureThumbs files={pictures} />}
+          </div>
           {open && <div className="steps-list">{group.parts.map((part) => <Part key={keyOf(part)} part={part} {...shown} />)}</div>}
         </div>
       )}

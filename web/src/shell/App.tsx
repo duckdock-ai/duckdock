@@ -13,6 +13,7 @@ import { isPluginView, overriding, partOf, partView, tabOf, viewTitle } from '..
 import type { PageProps } from '../plugins/registry';
 import { PluginActionsProvider } from '../tasks/taskActions';
 import { exposePluginSdk } from '../plugins/sdk';
+import { PictureViewer } from '../platform/PictureViewer';
 import '../plugins/parts';
 import { usePluginUi } from '../plugins/usePluginUi';
 import { BootScreen } from './BootScreen';
@@ -425,6 +426,7 @@ export function App() {
         <Palette state={state} project={project} onPlace={withPanel} notify={notify} />
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
+        <PictureViewer />
         <UpdateNotice preferences={state.desktop_updates} />
         {placed.screen}
       </div>
