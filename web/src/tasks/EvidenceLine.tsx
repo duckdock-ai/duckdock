@@ -3,6 +3,7 @@ import type { EvidenceShown, Task } from '../platform/api';
 import { showReportSpot } from '../platform/taskTab';
 import { useT, type Dict } from '../platform/i18n';
 import { troubleFirst } from './evidenceOrder';
+import { EVIDENCE_KIND } from '../../../server/src/shapes/evidence.shared';
 
 const SHORT_HEAD = 7;
 const MARK = { passed: '✓', failed: '✗' } as const;
@@ -11,6 +12,7 @@ type TaskWords = Dict['task'];
 function valueOf(t: TaskWords, one: EvidenceShown): string {
   if (one.state === 'missing') return t.evidenceMissing;
   if (one.state === 'outdated') return t.evidenceOutdated;
+  if (one.kind === EVIDENCE_KIND.decisions) return t.evidenceDecisions(Number(one.shown));
   if (one.shown) return one.shown;
   const worded = t.evidenceGoals[one.state];
   if (one.kind === 'goals' && worded) return worded;
@@ -31,13 +33,13 @@ function tipOf(t: TaskWords, one: EvidenceShown): string {
 
 const sentenceOf = (t: TaskWords, one: EvidenceShown): string => t.evidenceSaid[one.kind]?.[one.state] ?? `${t.evidenceKinds[one.kind] ?? (one.name || one.kind)}: ${valueOf(t, one)}`;
 
-function Items({ task, items }: { task: Pick<Task, 'id' | 'project_id'>; items: string[] }) {
+function Items({ task, items, named }: { task: Pick<Task, 'id' | 'project_id'>; items: string[]; named: boolean }) {
   const t = useT();
   if (!items.length) return null;
   return (
     <span className="decision-evidence-items">
       {items.map((item) => (
-        <button key={item} type="button" className="link decision-evidence-spot" title={`${t.task.evidenceSpot}: ${item}`} onClick={() => showReportSpot(task.project_id, task.id, item)}><code>{item}</code></button>
+        <button key={item} type="button" className="link decision-evidence-spot" title={`${t.task.evidenceSpot}: ${item}`} onClick={() => showReportSpot(task.project_id, task.id, item)}>{named ? item : <code>{item}</code>}</button>
       ))}
     </span>
   );
@@ -53,7 +55,7 @@ export function EvidenceLine({ task, behind = 0 }: { task: Pick<Task, 'id' | 'pr
         <span key={one.kind} className={`decision-evidence-item is-${one.state}`} title={tipOf(t.task, one)}>
           <span className="decision-evidence-mark" aria-hidden="true">{one.state === 'passed' ? MARK.passed : '!'}</span>
           <Text type="supporting" color={one.state === 'passed' ? 'secondary' : undefined} hasTabularNumbers>{sentenceOf(t.task, one)}</Text>
-          <Items task={task} items={one.items} />
+          <Items task={task} items={one.items} named={one.kind === EVIDENCE_KIND.decisions} />
         </span>
       ))}
       {behind > 0 && <span className="decision-evidence-item is-base" title={t.task.evidenceBaseTip}><Text type="supporting" color="secondary">{t.task.evidenceBaseMoved(behind)}</Text></span>}

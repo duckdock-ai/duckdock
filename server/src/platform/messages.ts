@@ -839,6 +839,13 @@ export interface Messages {
   proposalMissing: string;
   proposalDecided: string;
   knowledgeHow: (base: string) => string;
+  decisionsHow: (base: string, decisions: string) => string;
+  decisionsAsk: string;
+  decisionPageRest: (id: string) => string;
+  decisionFileRest: (base: string, path: string) => string;
+  noDecisions: string;
+  decisionsLeftOut: (n: number) => string;
+  findingWithoutDecision: (ids: string[]) => string;
   knowledgeAsk: string;
   memoryReadOnly: string;
   memoryNeedsTitle: string;

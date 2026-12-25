@@ -2800,6 +2800,7 @@ export interface Dict {
     thenKeptPlain: (branch: string) => string;
     mergeClean: (b: string) => string;
     evidenceKinds: Record<string, string>;
+    evidenceDecisions: (n: number) => string;
     evidenceOpen: (n: number) => string;
     evidenceLinksMissing: (n: number) => string;
     evidenceLinksFound: string;
@@ -2821,6 +2822,12 @@ export interface Dict {
     decisionsTitle: string;
     decisionKinds: Record<string, string>;
     decisionPage: string;
+    breaksLabel: string;
+    breaks: (title: string) => string;
+    breakOpen: string;
+    breakSendBack: string;
+    breakAccept: string;
+    breakRemark: (title: string, place: string, text: string) => string;
     gateSays: GateSays;
     gateRaw: (text: string, value: string) => string;
     decideWhyLabel: string;
@@ -4631,6 +4638,14 @@ export interface Dict {
     review: string;
     reviewPassed: string;
     reviewChanges: string;
+    decisions: string;
+    decisionsHint: (n: number) => string;
+    decisionsNone: string;
+    decisionsClean: string;
+    decisionsBroken: (n: number) => string;
+    decisionsChecked: string;
+    decisionsOutdated: string;
+    findingStates: Record<string, string>;
     findings: (n: number) => string;
     severity: Record<string, string>;
     runs: string;

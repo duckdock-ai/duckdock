@@ -668,8 +668,8 @@ The version pull request may be merged only when its checks are green on a head 
     },
     three_reviewers: {
       name: 'Three reviewers',
-      purpose: 'The author writes the code, the project check runs, then three reviewers read it at the same time; if any of them sends the work back, the author gets all the remarks at once. Before you decide, the branch takes in what landed meanwhile and is checked again; a conflict goes back to the author.',
-      steps: { author: 'Author', check: 'Project check', review_1: 'Reviewer 1', review_2: 'Reviewer 2', review_3: 'Reviewer 3', remarks: 'Remarks', sync: 'Bring in the base', person: 'Your decision', merge: 'Merge' },
+      purpose: 'The author writes the code, the project check runs, then three reviewers read it at the same time; if any of them sends the work back, the author gets all the remarks at once. Before you decide, the branch takes in what landed meanwhile and is checked again; a conflict goes back to the author. Last, the change is checked against the project\'s documented decisions, and a broken one holds your decision until you send the work back or accept it with a reason.',
+      steps: { author: 'Author', check: 'Project check', review_1: 'Reviewer 1', review_2: 'Reviewer 2', review_3: 'Reviewer 3', remarks: 'Remarks', sync: 'Bring in the base', decisions: 'Project decisions', person: 'Your decision', merge: 'Merge' },
       asks: {},
     },
     code_pr_watch: {
@@ -681,7 +681,7 @@ The version pull request may be merged only when its checks are green on a head 
     work_with_prs: {
       name: 'Work with PRs',
       purpose: 'An agent writes the code, then the project check and a review, then a pull request. DuckDock watches it until the checks are green, merges the fresh base in and waits for CI again; code checks that CI is green on a head with the fresh base; a person decides (under autonomy the step passes itself), and DuckDock merges exactly the checked head. Conflicts and failed checks go to the integrator.',
-      steps: { work: 'Work', check: 'Project check', review: 'Review', pull: 'Pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration' },
+      steps: { work: 'Work', check: 'Project check', review: 'Review', pull: 'Pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', decisions: 'Project decisions', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration' },
       asks: {},
     },
     release: {
@@ -862,6 +862,13 @@ The version pull request may be merged only when its checks are green on a head 
   proposalMissing: 'No such proposal',
   proposalDecided: 'This proposal is already decided',
   knowledgeHow: (base) => `The task's changes: \`git diff --cached ${base}\` (everything is already staged). Do not change files. Your work is the project knowledge: find with memory_search the pages this task touches and compare them with what was done. Fix what went out of date (memory_edit_section); record a new decision, or a fact that is costly to rediscover (memory_save), and name the cause briefly in reason. Do not record progress or what the code already shows. If nothing needs changing, say so. Your changes are proposals: they become knowledge when the task is accepted.`,
+  decisionsHow: (base, decisions) => `The task's changes: \`git diff --cached ${base}\` (everything is already staged). Do not change files. Your work is only to check the change against the project's documented decisions below. A bug or a style point that breaks none of them is not yours to report. A decision is broken when the change does what it rules out, or leaves out what it requires; read the code around the change when the diff alone does not settle it. Each decision is given as of the base branch, so the change cannot rewrite one. For every decision the change breaks, give one finding: \`decision\` is its id in brackets, \`file\` and \`line\` (with \`end_line\` for a range) are where the change breaks it, in the file as it is now, \`text\` says what the decision requires and what the change does instead, and \`severity\` is blocker when the change undoes the decision, major when it bends it and minor when it only strains it. A decision the change does not touch is not a finding. If a decision itself looks out of date, say so in the summary: it still holds until a person changes it.\n\n# The project's decisions\n\n${decisions}`,
+  decisionsAsk: 'When you finish, call submit_review once: pass when the change breaks none of the decisions, changes with one finding for every decision it breaks.',
+  decisionPageRest: (id) => `… the rest of this page: memory_read ${id}`,
+  decisionFileRest: (base, path) => `… the rest of this file: git show ${base}:${path}`,
+  noDecisions: 'No decisions recorded: the project has no confirmed decision pages and no decision files, so there was nothing to check the change against.',
+  decisionsLeftOut: (n) => `${n} more decisions were left out of this check; it was given the newest ones.`,
+  findingWithoutDecision: (ids) => `In this decisions check every finding names the decision it breaks: give \`decision\` as one of the ids you were given (${ids.join(', ')}), and leave out what breaks none of them. Call submit_review again.`,
   knowledgeAsk: 'When you finish, call submit_review with the verdict pass, and list in summary what you proposed to change in the knowledge (or that nothing needs changing).',
   memoryReadOnly: 'Memory is read-only at this stage.',
   memoryNeedsTitle: 'A title and a kind are required',

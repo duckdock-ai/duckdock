@@ -8,14 +8,20 @@ import { api, type Environment, type TaskProcess } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { TitledPart } from '../platform/TitledPart';
 import { markSaid } from '../../../server/src/shapes/pipeline.shared';
+import type { CheckedDecision } from '../../../server/src/shapes/decisions.shared';
+import { showPage } from '../platform/route';
+import { breakPlace, DEFAULT_SEVERITY_COLOR, SEVERITY_COLOR } from './findingShown';
 
 type Confirmed = 'passed' | 'failed' | 'not_run';
 interface Ran { step: string; ts: number; command: string; passed: boolean; output: string; current: boolean }
 interface Finding { file: string; line: number | null; severity: string; text: string }
+interface DecisionFinding extends Finding { decision: string; title: string; end_line: number | null; state: string }
+interface DecisionsChecked { step: string; ts: number; passed: boolean; outdated: boolean; checked: CheckedDecision[]; findings: DecisionFinding[] }
 interface Report {
   changed: { path: string; added: number | null; removed: number | null }[] | null;
   checked: Ran[];
   review: { step: string; ts: number; verdict: string; passed: boolean; summary: string; findings: Finding[] } | null;
+  decisions: DecisionsChecked | null;
   claims: { step: string; ts: number; summary: string; unfinished: string; alsoChanged?: string; unverified?: string; checks: { command: string; passed: boolean; confirmed: Confirmed }[]; criteria: { text: string; met: boolean; evidence: string }[] } | null;
   unfound: Unfound | null;
   environments: Environment[]; processes: TaskProcess[]; shots: number;
@@ -35,8 +41,6 @@ function useReportSpot(taskId: string, ready: boolean) {
   return { box, spot };
 }
 
-const SEVERITY_COLOR: Record<string, string> = { blocker: 'red', major: 'orange', minor: 'gray' };
-const DEFAULT_SEVERITY_COLOR = 'orange';
 const CONFIRMED_COLOR: Record<Confirmed, string> = { passed: 'green', failed: 'red', not_run: 'gray' };
 const passColor = (passed: boolean) => (passed ? 'green' : 'red');
 
@@ -52,7 +56,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
     return () => { live = false; };
   }, [taskId, stamp, notify]);
   if (!report) return <div className="task-report"><Text color="secondary">{t.common.loading}</Text></div>;
-  const { changed, checked, review, claims, unfound, environments, processes, shots } = report;
+  const { changed, checked, review, decisions, claims, unfound, environments, processes, shots } = report;
   const time = (ts: number) => new Date(ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = (pick: 'added' | 'removed') => (changed ?? []).reduce((sum, f) => sum + (f[pick] ?? 0), 0);
   return (
@@ -96,6 +100,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
             {review.summary && <Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown>}
           </>
       </Part>}
+      {decisions && <Decisions decisions={decisions} projectId={projectId} spot={spot} hint={`${decisions.step} · ${time(decisions.ts)}`} />}
       {(environments.length > 0 || processes.length > 0 || shots > 0) && <Part title={t.report.runs} hint="">
         {environments.map((e) => (
           <div key={e.id} className="report-run">
@@ -163,6 +168,38 @@ function UnfoundList({ unfound, spot }: { unfound: Unfound | null; spot: string 
         </div>
       ))}
     </div>
+  );
+}
+
+const FINDING_COLOR: Record<string, string> = { open: 'red', fixed: 'green', declined: 'gray' };
+
+function DecisionName({ decision, projectId }: { decision: CheckedDecision; projectId: string }) {
+  if (decision.source === 'page') return <button type="button" className="link" onClick={() => showPage(projectId, decision.id)}>{decision.title}</button>;
+  return <span title={decision.id}>{decision.title}</span>;
+}
+
+function Decisions({ decisions, projectId, spot, hint }: { decisions: DecisionsChecked; projectId: string; spot: string | null; hint: string }) {
+  const t = useT();
+  const open = decisions.findings.filter((one) => one.state === 'open');
+  const verdict = decisions.checked.length ? (open.length ? t.report.decisionsBroken(open.length) : t.report.decisionsClean) : '';
+  return (
+    <Part title={t.report.decisions} hint={decisions.checked.length ? `${t.report.decisionsHint(decisions.checked.length)} · ${hint}` : hint}>
+      {!decisions.checked.length && <Text color="secondary">{t.report.decisionsNone}</Text>}
+      {verdict && <div className="report-verdict"><span className={`chip chip-${passColor(!open.length)}`}>{verdict}</span>{decisions.outdated && <span className="chip chip-orange">{t.report.decisionsOutdated}</span>}</div>}
+      {decisions.findings.map((one) => (
+        <div key={`${one.decision}:${one.file}:${one.line ?? ''}:${one.text}`} className={`report-finding${spot === one.title ? ' is-spot' : ''}`} data-spot={one.title}>
+          <span className={`chip chip-${FINDING_COLOR[one.state] ?? DEFAULT_SEVERITY_COLOR}`}>{t.report.findingStates[one.state] ?? one.state}</span>
+          <span className={`chip chip-${SEVERITY_COLOR[one.severity] ?? DEFAULT_SEVERITY_COLOR}`}>{t.report.severity[one.severity] ?? one.severity}</span>
+          <span className="report-text"><b>{one.title}</b>{breakPlace(one) && <> · <code>{breakPlace(one)}</code></>} — {one.text}</span>
+        </div>
+      ))}
+      {decisions.checked.length > 0 && (
+        <details className="report-ran">
+          <summary><Text type="supporting" color="secondary">{`${t.report.decisionsChecked} (${decisions.checked.length})`}</Text></summary>
+          <ul className="report-checked">{decisions.checked.map((one) => <li key={one.id}><DecisionName decision={one} projectId={projectId} /></li>)}</ul>
+        </details>
+      )}
+    </Part>
   );
 }
 

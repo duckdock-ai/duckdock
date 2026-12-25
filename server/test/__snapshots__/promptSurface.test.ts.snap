@@ -2326,6 +2326,12 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
           "findings": {
             "items": {
               "properties": {
+                "decision": {
+                  "type": "string",
+                },
+                "end_line": {
+                  "type": "number",
+                },
                 "file": {
                   "type": "string",
                 },
@@ -2380,7 +2386,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "input": {
         "properties": {
           "also_changed": {
-            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.",
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency). Leave out when nothing.",
             "type": "string",
           },
           "changed_files": {
@@ -2416,7 +2422,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "criteria": {
-            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
+            "description": "One entry for every acceptance criterion of the task: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
             "items": {
               "properties": {
                 "evidence": {
@@ -2451,7 +2457,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "string",
           },
           "unverified": {
-            "description": "What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.",
+            "description": "What you state but could not check yourself (no test, could not run it, guessed). Leave out when you checked it all.",
             "type": "string",
           },
         },
@@ -3634,6 +3640,12 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
           "findings": {
             "items": {
               "properties": {
+                "decision": {
+                  "type": "string",
+                },
+                "end_line": {
+                  "type": "number",
+                },
                 "file": {
                   "type": "string",
                 },
@@ -3688,7 +3700,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "input": {
         "properties": {
           "also_changed": {
-            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.",
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency). Leave out when nothing.",
             "type": "string",
           },
           "changed_files": {
@@ -3724,7 +3736,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "criteria": {
-            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
+            "description": "One entry for every acceptance criterion of the task: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
             "items": {
               "properties": {
                 "evidence": {
@@ -3759,7 +3771,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "string",
           },
           "unverified": {
-            "description": "What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.",
+            "description": "What you state but could not check yourself (no test, could not run it, guessed). Leave out when you checked it all.",
             "type": "string",
           },
         },

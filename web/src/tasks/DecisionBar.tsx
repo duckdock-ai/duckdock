@@ -17,6 +17,7 @@ import { EvidenceLine, explainOf } from './EvidenceLine';
 import { GateLine } from './GateLine';
 import { rawCheck } from './gateWords';
 import { gateWordsOf } from './gateWordsOf';
+import { DecisionBreaks } from './DecisionBreaks';
 
 const RETURN_ROWS = 2;
 
@@ -126,6 +127,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
             )}
         </div>
       </div>
+      <DecisionBreaks task={task} busy={busy} onSendBack={(remark) => { setText(remark); setReasoning(false); setReturning(true); }} onReason={() => { setReturning(false); setReasoning(true); }} />
       {returning && (
         <div className="decision-form decision-return">
           <TextArea label={back} isLabelHidden rows={RETURN_ROWS} value={text} onChange={setText} placeholder={t.task.placeholderReview} />

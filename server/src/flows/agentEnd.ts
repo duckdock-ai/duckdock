@@ -1,5 +1,5 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
-import { recordsEvidence, stepType, PASS } from './steps.js';
+import { stepType, PASS } from './steps.js';
 import { BLOCK, cutText, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
 import { addEvent, evidenceOfTask, getTask, inputAdded, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
@@ -17,7 +17,8 @@ import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { reportLinksChecked } from './reportLinks.js';
 import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
-import { earlierFindings, nextRound } from './reviewRounds.js';
+import { earlierFindings, nextRound, verdictKindOf } from './reviewRounds.js';
+import { decisionsData } from './decisions.js';
 
 export const reviewerRemarks = (stage: string, text: string) => `Review findings (step "${stage}"). Fix them:\n\n${text}`;
 
@@ -146,12 +147,14 @@ const lastFindings = (taskId: string, step: string): SettledFinding[] => {
 
 export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepResult, Waiting>> {
   const review = reviewOf(run);
-  if (review && recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review)) {
+  const kind = verdictKindOf(run.at.stage.kind);
+  if (review && kind) {
     const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
     if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
-    const findings = nextRound(earlierFindings(task.id, run.at.stage.name), review.earlier ?? [], review.findings, review.verdict === PASS);
+    const findings = nextRound(earlierFindings(task.id, run.at.stage.name, kind), review.earlier ?? [], review.findings, review.verdict === PASS);
     const open = findings.filter((one) => one.state === 'open');
-    await recordEvidence({ task: getTask(task.id) ?? task, project: run.at.project, kind: EVIDENCE_KIND.review, step: run.at.stage.name, source: EVIDENCE_SOURCE.review, status: review.verdict === PASS ? 'passed' : 'failed', data: { verdict: review.verdict, summary: review.summary.slice(0, REPORT_SUMMARY_CHARS), findings, [OPEN_FIELD]: open.length } });
+    const decided = run.decisions ? decisionsData(run.decisions.given, findings) : {};
+    await recordEvidence({ task: getTask(task.id) ?? task, project: run.at.project, kind, step: run.at.stage.name, source: EVIDENCE_SOURCE.review, status: review.verdict === PASS ? 'passed' : 'failed', data: { verdict: review.verdict, summary: review.summary.slice(0, REPORT_SUMMARY_CHARS), findings, [OPEN_FIELD]: open.length, ...decided } });
     return verdictOf(task, run, { ...review, findings: open });
   }
   return verdictOf(task, run, review);

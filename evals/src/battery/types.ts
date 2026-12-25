@@ -6,7 +6,7 @@ export type Entry = { kind: 'task'; title: string; description: string; pipeline
 
 export interface KnowledgeSeed { kind: 'decision' | 'note'; title: string; body: string }
 
-export interface PipelineStepSeed { name: string; type: string; agent?: string; settings?: Record<string, string> }
+export interface PipelineStepSeed { name: string; type: string; agent?: string; settings?: Record<string, string>; next?: Record<string, string> }
 
 export interface PipelineSeed { name: string; purpose: string; steps: PipelineStepSeed[] }
 

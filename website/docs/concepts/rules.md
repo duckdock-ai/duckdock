@@ -51,7 +51,8 @@ on, signed with your name; rules copied from the same set before are replaced. A
 ## Evidence
 
 DuckDock keeps **evidence** about a task: results of a known kind, each passed or failed, with its data. The
-kinds it ships are review findings, the project check, the goals of the task and the risk of the change; a team
+kinds it ships are review findings, the project check, the goals of the task, the risk of the change and the
+decisions a change breaks; a team
 can add its own (`evidence.kind_save`), and a task agent or a plugin records results with `evidence.record`.
 Every result is bound to the state of the task's working copy, so a later change to the code makes it
 outdated. `evidence.of` shows a task's evidence.
