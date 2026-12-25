@@ -1,10 +1,10 @@
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import { depthOf, liesIn, type Diagram, type DiagramItem, type DiagramLink, type DiagramOp, type ItemKind, type Shape } from '../../../server/src/knowledge/diagram.shared';
-import { sidesAround, sizeOf, type Frame, type Places, type Point } from './diagramLayout';
+import { groupHeads, sidesAround, sizeOf, type Frame, type Places, type Point } from './diagramLayout';
 import type { Drawn } from './useDiagram';
 
 export type DiagramNode = Node<{ item: DiagramItem; marks: number[] }, 'item' | 'frame' | 'entry'>;
-export type LinkEdge = Edge<{ link: DiagramLink; met: boolean }, 'link'>;
+export type LinkEdge = Edge<{ link: DiagramLink; met: boolean; around: Frame[] }, 'link'>;
 
 const NEW_ID_CHARS = 6;
 const RADIX = 36;
@@ -48,11 +48,15 @@ function handlesOf(drawn: Drawn, link: DiagramLink) {
   const sides = from && to ? sidesAround(from, to, others) : { out: 'right', into: 'left' };
   return { sourceHandle: sides.out, targetHandle: sides.into };
 }
-export const edgesOf = (drawn: Drawn, editable: boolean): LinkEdge[] => drawn.diagram.links.map((link) => ({
-  id: edgeId(link), type: 'link', source: link.from, target: link.to, ...handlesOf(drawn, link), reconnectable: editable,
-  data: { link, met: drawn.diagram.links.some((l) => sameEnd(drawn.diagram, l.from, link.to) && sameEnd(drawn.diagram, l.to, link.from)) },
-  markerEnd: { type: MarkerType.ArrowClosed }, className: link.tone ? `dg-link tone-${link.tone}` : 'dg-link', zIndex: 1,
-}));
+const boxesOf = (drawn: Drawn): Frame[] => [...drawn.diagram.items.filter((i) => i.kind !== 'group').flatMap((i) => boxOf(drawn, i.id) ?? []), ...groupHeads(drawn.frames.values())];
+export function edgesOf(drawn: Drawn, editable: boolean): LinkEdge[] {
+  const around = boxesOf(drawn);
+  return drawn.diagram.links.map((link) => ({
+    id: edgeId(link), type: 'link', source: link.from, target: link.to, ...handlesOf(drawn, link), reconnectable: editable,
+    data: { link, met: drawn.diagram.links.some((l) => sameEnd(drawn.diagram, l.from, link.to) && sameEnd(drawn.diagram, l.to, link.from)), around },
+    markerEnd: { type: MarkerType.ArrowClosed }, className: link.tone ? `dg-link tone-${link.tone}` : 'dg-link', zIndex: 1,
+  }));
+}
 
 const within = (p: Point, f: Frame) => p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h;
 const inside = (diagram: Diagram, group: string): DiagramItem[] => diagram.items.filter((i) => i.group === group).flatMap((i) => [i, ...inside(diagram, i.id)]);

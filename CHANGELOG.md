@@ -32,6 +32,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Link labels stay off the boxes.** On a dense diagram, such as the areas page of a large project, the labels a
+  selected box shows on its links were put at the middle of each line and often covered another box's name. A label
+  now moves along its own line to the nearest place clear of every box and group title, and stays at the middle when
+  nothing is in the way.
 - **Install for the model checker is where you wait.** A task whose model check lacks the checker TLC shows Install TLC
   on its decision bar and its stopped bar too, not only when it asks or is held, and under a statechart that could not
   be checked.

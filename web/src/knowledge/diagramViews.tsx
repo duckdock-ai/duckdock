@@ -5,6 +5,7 @@ import { TONES, type Tone } from '../../../server/src/knowledge/diagram.shared';
 import { useT } from '../platform/i18n';
 import type { DiagramNode, LinkEdge } from './diagramDrawn';
 import type { Side } from './diagramLayout';
+import { curveOf, labelSize, labelSpot } from './linkLabels';
 import { ShapeBack } from './diagramShapes';
 import type { Edit } from './useDiagram';
 
@@ -20,7 +21,8 @@ export interface Acts {
 }
 export const DiagramActs = createContext<Acts>({ editable: false, naming: null, name: () => undefined, rename: () => undefined, relabel: () => undefined, chooseLink: () => undefined, resize: () => undefined, edit: () => Promise.resolve() });
 
-const HALF = 2;
+const ONE_WAY_LABEL = 0.5;
+const TWO_WAY_LABEL = 0.25;
 const TOOLS_RISE = 46;
 const MIN_ITEM = { w: 60, h: 32 };
 const MIN_FRAME = { w: 160, h: 90 };
@@ -102,8 +104,9 @@ function LinkView({ id, source, target, sourceX, sourceY, targetX, targetY, sour
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
   const link = data?.link;
   if (!link) return <BaseEdge path={path} />;
-  const x = data.met ? (sourceX + labelX) / HALF : labelX;
-  const y = data.met ? (sourceY + labelY) / HALF : labelY;
+  const curve = curveOf(path);
+  const spot = curve ? labelSpot(curve, labelSize(link.label), data.around, data.met ? TWO_WAY_LABEL : ONE_WAY_LABEL) : { x: labelX, y: labelY };
+  const { x, y } = spot;
   const naming = acts.naming === id;
   const at = { transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` };
   const shown = !link.weight || !!selected || endChosen;
