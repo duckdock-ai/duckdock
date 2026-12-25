@@ -399,3 +399,7 @@ main[tabindex='-1']:focus { outline: none; }
 .pv-name { min-width: 0; font-size: 13px; opacity: 0.86; }
 .pv-pager { display: inline-flex; align-items: center; gap: var(--spacing-2); }
 .pv-count { min-width: 64px; text-align: center; font-size: 13px; }
+.app-view { display: flex; flex-direction: column; gap: var(--spacing-1); max-width: min(100%, 720px); margin: 0; }
+.app-view > iframe { display: block; width: 100%; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); }
+.app-view.loading, .app-view.failed { display: grid; place-items: center; min-height: 80px; border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-container); }
+.app-view > figcaption { padding-inline: 2px; }

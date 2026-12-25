@@ -17,6 +17,9 @@ version is cut is in `RELEASING.md`.
   gone, and never from outside it.
 - **An epic's checklist in the chat.** While an epic the conversation asked for is under way, the chat shows its tasks
   with their state (done, running, waiting for you, queued), updated as they move.
+- **A tool server's own view shows with its result.** A tool that ships a view (an MCP App, a `ui://` resource) shows
+  it under the call in the task's chat and live events, in a sandboxed frame that reaches only the domains the view
+  declares. This works for tools used through DuckDock's own runtime.
 - **Plugins can show a file type.** A plugin registers a viewer for a file extension (`view:glb`), and DuckDock shows
   those files of a task beside its pictures and in the viewer; the built-in pictures use the same slot.
 - **Review against the project's decisions.** A new step, Project decisions, checks a task's change against what the

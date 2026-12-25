@@ -11,6 +11,7 @@ import { chatImagesDir } from '../chat/chatTurn.js';
 import { getTask, listMemoryVersions } from '../db.js';
 import { shownSource, sourcedPages } from '../knowledge/pageSource.js';
 import { fileType, filesDir, isFileName } from '../platform/files.js';
+import { appViewsDir, isAppViewName } from '../platform/appViews.js';
 import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platform/http.js';
 import { MemoryConflict } from '../knowledge/memory.js';
 import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagramCommands.js';
@@ -18,6 +19,7 @@ import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryDiscard, mem
 import { isAttachedName, isPictureName, shownName } from '../chat/attached.shared.js';
 
 const ATTACHED_TEXT_TYPE = 'text/plain; charset=utf-8';
+const APP_VIEW_TYPE = 'text/html; charset=utf-8';
 import { areaPropertiesSet, pagePropsSet } from '../knowledge/pageProperties.js';
 
 const KEPT_A_DAY = 'private, max-age=86400';
@@ -67,6 +69,11 @@ export function knowledgeRoutes(app: Hono<Env>): void {
   app.post('/api/files', async (c) => command(c, fileSave, await body(c)));
   app.get('/api/files/:name', (c) => picture(c, filesDir, c.req.param('name')));
   app.get('/api/chat-images/:name', (c) => picture(c, chatImagesDir, c.req.param('name'), isAttachedName));
+  app.get('/api/app-views/:name', async (c) => {
+    const name = c.req.param('name');
+    if (!isAppViewName(name)) return c.notFound();
+    try { return c.body(await readFile(join(appViewsDir(), name)), HTTP.ok, storedContent(APP_VIEW_TYPE, name, KEPT_A_DAY)); } catch { return c.notFound(); }
+  });
 
   app.post('/api/assist/rewrite', async (c) => command(c, assistRewrite, await body(c)));
 

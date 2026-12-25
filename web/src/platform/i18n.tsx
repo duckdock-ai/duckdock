@@ -24,6 +24,7 @@ const en: Dict = {
     open: (name) => `Open ${name}`, more: (count) => `+${count}`,
     noViewer: (name) => `No viewer for ${name}`, failed: 'The picture could not be shown',
   },
+  appView: { title: (name) => `View of ${name}`, from: (uri) => `View from the tool server · ${uri}`, failed: 'The view of this tool could not be loaded' },
   epicList: {
     label: (title) => `Epic: ${title}`, done: (done, of) => `${done} of ${of}`,
     states: { done: 'Done', running: 'Running', waiting: 'Waiting for you', ready: 'Queued', later: 'Not started' },

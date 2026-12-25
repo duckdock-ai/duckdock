@@ -19,6 +19,11 @@ export interface Dict {
     noViewer: (name: string) => string;
     failed: string;
   };
+  appView: {
+    title: (name: string) => string;
+    from: (uri: string) => string;
+    failed: string;
+  };
   epicList: {
     label: (title: string) => string;
     done: (done: number, of: number) => string;

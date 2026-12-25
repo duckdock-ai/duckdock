@@ -17,6 +17,8 @@ import { usePicturesOf } from '../chat/taskPictures';
 import { picturesOfCall } from '../../../server/src/tasks/pictures.shared';
 import { PictureScope } from '../platform/pictureScope';
 import { PictureShots } from '../platform/PictureTiles';
+import { McpAppView } from '../platform/McpAppView';
+import { shownAppOf } from '../../../server/src/agents/mcpApps.shared';
 
 const text = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 const TICK_MS = 1000;
@@ -56,6 +58,7 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
   const d = detailOf(e);
   const pending = d !== null && d.ok === undefined && recent;
   const pictures = picturesOfCall(d, e.text, e.task_id, e.ts);
+  const app = shownAppOf(d?.app);
   return (
     <>
     <details className={`live-call${d?.ok === false ? ' failed' : ''}`}>
@@ -68,6 +71,7 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
       ) : <div className="live-call-body"><Text type="supporting" color="secondary">{t.dispatch.liveNoDetail}</Text></div>}
     </details>
     {pictures.length > 0 && <div className="live-pictures"><PictureShots files={pictures} /></div>}
+    {app && <div className="live-pictures"><McpAppView app={app} name={d?.tool ?? e.text} /></div>}
     </>
   );
 }

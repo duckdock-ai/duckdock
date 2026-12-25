@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ToolSpec } from '../types.js';
 import type { LoopTool, ToolAnswer } from './loop.js';
 import type { JsonObjectSchema, Picture } from './transcript.js';
+import { APP_MIME, cspOf, uiResourceOf, type ToolApp } from '../../mcpApps.shared.js';
 
 export const MCP_CONNECT_MS = 30_000;
 export const MCP_CALL_MS = 120_000;
@@ -15,6 +16,10 @@ const record = z.record(z.string(), z.unknown());
 const names = z.array(z.string());
 const UNSAFE = /[^a-zA-Z0-9_-]/g;
 const REBUILT = new Set(['not', 'type', 'properties', 'required']);
+const KIB = 1024;
+const MAX_APP_KIB = 512;
+export const MAX_APP_BYTES = MAX_APP_KIB * KIB;
+const appContent = z.object({ mimeType: z.string().optional(), text: z.string().optional(), blob: z.string().optional(), _meta: z.unknown().optional() });
 
 export interface McpLink { tools: LoopTool[]; failed: string[]; close(): Promise<void> }
 
@@ -51,6 +56,17 @@ function answerOf(content: Shown[], isError: boolean): ToolAnswer {
   return { text: text || (pictures.length ? '(picture)' : '(no output)'), isError, pictures };
 }
 
+const htmlOf = (content: z.infer<typeof appContent>): string => content.text ?? (content.blob ? Buffer.from(content.blob, 'base64').toString('utf8') : '');
+const viewMissing = (): null => null;
+
+async function appOf(client: Client, uri: string, input: unknown, result: unknown, link: Linked): Promise<ToolApp | null> {
+  const read = await client.readResource({ uri }, { timeout: link.callMs });
+  const found = read.contents.map((one) => appContent.safeParse(one).data).find((one) => one?.mimeType?.startsWith(APP_MIME));
+  const html = found ? htmlOf(found) : '';
+  if (!found || !html || Buffer.byteLength(html) > MAX_APP_BYTES) return null;
+  return { uri, html, csp: cspOf(found._meta), input, result };
+}
+
 async function serverTools(server: string, client: Client, link: Linked): Promise<LoopTool[]> {
   const found: LoopTool[] = [];
   let cursor: string | undefined;
@@ -58,12 +74,15 @@ async function serverTools(server: string, client: Client, link: Linked): Promis
     const page = await client.listTools(cursor ? { cursor } : undefined);
     for (const tool of page.tools) {
       const real = mcpName(server, tool.name);
+      const view = uiResourceOf(tool._meta);
       found.push({
         name: callableName(real, link.taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: false, deferred: true,
         inputSchema: objectSchema(tool.inputSchema),
         run: async (input, signal) => {
           const result = await client.callTool({ name: tool.name, arguments: input }, { signal, timeout: link.callMs });
-          return answerOf(result.content, result.isError === true);
+          const answer = answerOf(result.content, result.isError === true);
+          const app = view && !answer.isError ? await appOf(client, view, input, { content: result.content, structuredContent: result.structuredContent }, link).catch(viewMissing) : null;
+          return app ? { ...answer, app } : answer;
         },
       });
     }

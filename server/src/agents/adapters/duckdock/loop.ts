@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ToolApp } from '../../mcpApps.shared.js';
 import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
 import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type NearKnowledge, type Steered, type ToolOutcome } from '../types.js';
@@ -24,7 +25,7 @@ export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
 export const PREFIX_MISMATCH = 'prefix_binding_mismatch';
 export const WITHDRAWN_TOOL = 'This tool is not available in this run. Go on without it.';
 
-export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[]; spent?: Usage }
+export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[]; spent?: Usage; app?: ToolApp }
 export interface LoopTool {
   name: string;
   guardName?: string;
@@ -96,6 +97,7 @@ interface Run {
   ended: string | null;
   emptied: boolean;
   took: Map<string, number>;
+  apps: Map<string, ToolApp>;
   held: boolean;
 }
 
@@ -148,6 +150,7 @@ async function ranTool(run: Run, tool: LoopTool, parsed: Record<string, unknown>
   try {
     const answer = await tool.run(parsed, run.spec.signal);
     if (answer.spent) run.meter.spentByTool(answer.spent);
+    if (answer.app) run.apps.set(id, answer.app);
     return { type: 'tool_result', id, text: answer.text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
   } catch (error) {
     return failure(id, error instanceof Error ? error.message : String(error));
@@ -169,8 +172,10 @@ function timed(run: Run, id: string, outcome: ToolOutcome): AfterVerdict {
 
 function resultEvent(run: Run, r: ToolResult): AgentEvent {
   const ms = run.took.get(r.id);
+  const app = run.apps.get(r.id);
   run.took.delete(r.id);
-  return { type: 'tool_result', ok: !r.isError, text: r.text.slice(0, RESULT_TEXT_CHARS), id: r.id, output: r.text.slice(0, RESULT_OUTPUT_CHARS), images: r.pictures, ...(ms === undefined ? {} : { ms }) };
+  run.apps.delete(r.id);
+  return { type: 'tool_result', ok: !r.isError, text: r.text.slice(0, RESULT_TEXT_CHARS), id: r.id, output: r.text.slice(0, RESULT_OUTPUT_CHARS), images: r.pictures, ...(ms === undefined ? {} : { ms }), ...(app ? { app } : {}) };
 }
 
 async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEvent, ToolResult[]> {
@@ -449,7 +454,7 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
     spec, id: opened.id, system: opened.system, context: opened.context,
     tools: new Map(offer.shown.map((t) => [t.name, t])), hidden: offer.hidden, decls,
     withdrawn: new Set(decls.flatMap((d) => (offered.has(d.name) || offer.hidden.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
-    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, prunedAt: -1, ended: null, emptied: false, took: new Map(), held: false,
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, prunedAt: -1, ended: null, emptied: false, took: new Map(), apps: new Map(), held: false,
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
   let end: Finished | null = null;
