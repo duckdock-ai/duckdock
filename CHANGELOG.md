@@ -32,6 +32,10 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Link labels stay off the boxes.** On a dense diagram, such as the areas page of a large project, the labels a
+  selected box shows on its links were put at the middle of each line and often covered another box's name. A label
+  now moves along its own line to the nearest place clear of every box and group title, and stays at the middle when
+  nothing is in the way.
 - **Pictures an agent makes stay in its work.** On a run with a browser, DuckDock moved every new PNG or JPEG out
   of the working copy into the task's screenshots, so renders and other pictures the agent made on purpose were never
   merged. Now only the screenshots the browser itself saved are moved; every other picture stays where the agent put it.

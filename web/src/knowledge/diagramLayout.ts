@@ -170,6 +170,8 @@ function crosses(a: Point, b: Point, box: Frame): boolean {
   return false;
 }
 
+export const groupHeads = (frames: Iterable<Frame>): Frame[] => [...frames].map((f) => ({ x: f.x, y: f.y, w: f.w, h: GROUP_HEAD }));
+
 export function sidesAround(from: Frame, to: Frame, others: Frame[]): { out: Side; into: Side } {
   const straight = sidesBetween(from, to);
   const a = middleOf(from);
