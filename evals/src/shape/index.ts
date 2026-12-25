@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { command, state, type Instance } from '../duckdock.js';
 import { fixtureSource } from '../lib/fixture.js';
 import { tally, type Grade, type GradeContext, type Made, type MadeTask } from '../lib/grade.js';
+import type { LeadMode } from '../drive.js';
 import { MINUTE_MS, type BatteryTask, type KnowledgeSeed, type PipelineSeed } from '../battery/types.js';
 
 export const EPIC = 'epic';
@@ -137,12 +138,12 @@ const grader = (check: (score: ReturnType<typeof tally>, made: Made, answer: str
   return score.grade();
 };
 
-interface Case { id: string; about: string; text: string; fixture?: BatteryTask['fixture']; source?: BatteryTask['source']; prepareCommand?: string; pipelines?: PipelineSeed[]; knowledge?: KnowledgeSeed[]; workspace?: 'own'; setUp?: BatteryTask['setUp']; grade: BatteryTask['grade']; reference: Made; answer?: string }
+interface Case { id: string; about: string; text: string; mode?: LeadMode; fixture?: BatteryTask['fixture']; source?: BatteryTask['source']; prepareCommand?: string; pipelines?: PipelineSeed[]; knowledge?: KnowledgeSeed[]; workspace?: 'own'; setUp?: BatteryTask['setUp']; grade: BatteryTask['grade']; reference: Made; answer?: string }
 
 const shapeCase = (one: Case): BatteryTask => ({
   id: one.id, about: one.about, entry: { kind: 'chat', text: one.text }, fixture: one.fixture ?? [], checkCommand: '', knowledge: one.knowledge ?? [], pipelines: one.pipelines ?? [],
   routeOnly: true, leadOnly: true, timeoutMs: TIMEOUT_MINUTES * MINUTE_MS, setUp: one.setUp ?? withProjectPipeline, grade: one.grade,
-  ...(one.workspace ? { workspace: one.workspace } : {}), ...(one.source ? { source: one.source } : {}), ...(one.prepareCommand === undefined ? {} : { prepareCommand: one.prepareCommand }),
+  ...(one.mode ? { mode: one.mode } : {}), ...(one.workspace ? { workspace: one.workspace } : {}), ...(one.source ? { source: one.source } : {}), ...(one.prepareCommand === undefined ? {} : { prepareCommand: one.prepareCommand }),
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
@@ -353,7 +354,7 @@ export const suite: BatteryTask[] = [
   }),
   shapeCase({
     id: 'shape-s5-criteria-per-task', about: 'A plan in steps: each task carries only the criteria its own work can meet, the whole app is checked on the epic or the last step', text: 'Plan a small todo app in this empty folder in three steps: a Vite + TypeScript scaffold, the todo logic (add, complete, delete, filter) with tests, then the browser UI. Show me the plan first, start nothing.',
-    source: { files: EMPTY_TODO },
+    source: { files: EMPTY_TODO }, prepareCommand: '', mode: 'ask',
     grade: grader((s, m) => {
       const all = planned(m);
       const steps = all.filter((t) => t.kind !== EPIC);
