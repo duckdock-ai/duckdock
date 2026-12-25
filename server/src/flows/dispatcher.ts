@@ -8,7 +8,7 @@ import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
 import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
+import { chainEdges, delivers, readingRoute, recordsEvidence, skipped, standardRoute, watchingRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
 import { performedFor } from './stepPerformer.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
@@ -41,6 +41,8 @@ import { readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { enterForSteps, PrepareFailed, startAgent, workplace } from './agentStart.js';
+import { decisionsOf, noDecisions, type Decisions } from './decisions.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 import type { Failure } from '../agents/providers.shared.js';
 import type { Entered } from '../places/place.js';
 import { openPlaceFor } from '../places/places.js';
@@ -506,8 +508,20 @@ function announceRunOver(run: AgentRun) {
   announce('agentRunOver', { taskId: run.task.id, calls: run.called, readOnly: readsOnly(run), learns: learnsFrom(run.at.stage), ok: run.ok && !run.state.detached, saved: run.outcome.saved.length > 0 });
 }
 
+async function decisionsFor(task: Task, at: Place, type: StepType): Promise<Decisions | null | undefined> {
+  if (!recordsEvidence(type.id, EVIDENCE_KIND.decisions)) return undefined;
+  try {
+    const decisions = await decisionsOf(at.project, task, at.stage);
+    if (decisions.given.length) { if (decisions.left) say(task.id, null, m().decisionsLeftOut(decisions.left)); return decisions; }
+    settle(task, at, await noDecisions(task, at.project, at.stage));
+  } catch (e) { blocked(task.id, at, e); }
+  return null;
+}
+
 async function runAgent(task: Task, step: Omit<Place, 'runId'>, type: StepType) {
-  const run = await agentRun(task, step, type);
+  const decisions = await decisionsFor(task, { ...step, runId: null }, type);
+  if (decisions === null) return;
+  const run = await agentRun(task, step, type, decisions);
   await afterRun(run);
 }
 
@@ -517,13 +531,13 @@ function failedOf(run: AgentRun): RunFailed | null {
   return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, refusedFor: run.refusedFor, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
 }
 
-async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType): Promise<AgentRun> {
+async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, decisions?: Decisions): Promise<AgentRun> {
   const runId = newId();
   const state: Active = { abort: new AbortController(), runId, detached: false, timedOut: false };
   const { timeoutMs } = policyOf(step.stage);
   const limit = timeoutMs ? setTimeout(() => { state.timedOut = true; state.abort.abort(); }, timeoutMs) : undefined;
   track(task.id, state);
-  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, spend: runSpend(''), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
+  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, spend: runSpend(''), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0, ...(decisions ? { decisions } : {}) };
   try {
     const started = await startAgent(run);
     run.connectionId = started.connectionId;

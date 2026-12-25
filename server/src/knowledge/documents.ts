@@ -17,7 +17,7 @@ import { pageSection, registerSource } from './sources.js';
 
 export const DOCUMENTS = 'documents';
 export const DEFAULT_DOCUMENT_GLOBS = ['README*', 'docs/**'];
-const RULE_FILES = ['AGENTS.md', 'CLAUDE.md'];
+export const RULE_FILES: readonly string[] = ['AGENTS.md', 'CLAUDE.md'];
 const MAX_DOCUMENT_BYTES = 20_971_520;
 const SHORT_COMMIT = 7;
 const BLOB_LINE = /^\d+ blob ([0-9a-f]+)\t(.+)$/;

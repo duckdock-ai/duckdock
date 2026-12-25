@@ -6,7 +6,9 @@ import { environmentsOf, shownEnvironment } from '../projects/environments.js';
 import { taskRuns } from '../flows/flow.js';
 import { taskChanges } from '../platform/git.js';
 import { shownProcess } from '../processes/processes.js';
-import { PASS, type Performer } from '../flows/steps.js';
+import { PASS, recordsEvidence, type Performer } from '../flows/steps.js';
+import { decisionsReport } from '../flows/decisions.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 import { readJson } from '../platform/stored.js';
 import { reach } from './reach.js';
 import { runRecords } from '../projects/runRecords.js';
@@ -28,14 +30,14 @@ type Confirmed = 'passed' | 'failed' | 'not_run';
 export const taskReport = define({
   name: 'task.report',
   effect: 'read',
-  description: 'What is known about a task\'s work and from whom: the files changed, the commands DuckDock ran itself with their output, the review findings, where the project runs, the record of each agent run (model, tokens by kind, time and failures of each tool, the cost of each sub-agent; the same as in spend.task), and separately what the agent said without DuckDock having checked it, with the files, checks and tasks its report names that DuckDock did not find (unfound).',
+  description: 'What is known about a task\'s work and from whom: the files changed, the commands DuckDock ran itself with their output, the review findings, the decisions a decisions check was given and the ones the change breaks, where the project runs, the record of each agent run (model, tokens by kind, time and failures of each tool, the cost of each sub-agent; the same as in spend.task), and separately what the agent said without DuckDock having checked it, with the files, checks and tasks its report names that DuckDock did not find (unfound).',
   input: z.object({ id: z.string() }),
   run: async ({ id }, actor) => {
     const task = reach(id, actor);
     const project = getProject(task.project_id);
     const steps = taskRuns(task.id).flatMap((r) => r.steps).filter((s) => s.ended).sort((a, b) => (a.ended ?? 0) - (b.ended ?? 0));
     const work = steps.flatMap((s) => { const said = readJson(s.output, workOutput); return said ? [{ step: s.name, ts: s.ended ?? s.started, ...said }] : []; }).at(-1);
-    const review = steps.flatMap((s) => { const given = s.performer === DOCK ? undefined : readJson(s.output, reviewOutput); return given ? [{ step: s.name, ts: s.ended ?? s.started, ...given }] : []; }).at(-1);
+    const review = steps.flatMap((s) => { const given = s.performer === DOCK || recordsEvidence(s.kind, EVIDENCE_KIND.decisions) ? undefined : readJson(s.output, reviewOutput); return given ? [{ step: s.name, ts: s.ended ?? s.started, ...given }] : []; }).at(-1);
     const lastChange = work?.ts ?? 0;
     const latest = new Map<string, { step: string; ts: number; command: string; passed: boolean; output: string; current: boolean }>();
     for (const s of steps) {
@@ -48,6 +50,7 @@ export const taskReport = define({
       changed: project ? await taskChanges(project, task) : null,
       checked,
       review: review ? { ...review, passed: review.verdict === PASS } : null,
+      decisions: decisionsReport(task.id),
       claims: work ? { ...work, checks: work.checks.map((c) => ({ ...c, confirmed: confirmed(c.command) })) } : null,
       unfound: unfoundLinks(task.id),
       environments: environmentsOf(task.project_id).map(shownEnvironment),

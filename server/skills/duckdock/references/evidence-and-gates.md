@@ -34,6 +34,21 @@ The task's report comes first:
 
 Then the diff of the task's branch against the base branch, when the task has one.
 
+### Decisions the change breaks
+
+A `decisions` step checks the change against what the project has decided.
+That means confirmed Knowledge pages, `AGENTS.md` and `CLAUDE.md`, and the decision records in `docs/adr`. When
+the change breaks one, the decision bar says "Breaks:" with the decision's title. Each broken decision gets a
+row with its severity, the file and lines, and why. A row has two actions:
+
+- *Send back with this* opens the return form, filled with the finding.
+- *Accept with a reason…* asks why you accept. When the person step holds on the decisions, this
+  is accepting anyway, and your reason becomes a confirmed decision page in Knowledge. The exception is then
+  documented for the next check.
+
+The report has a *Project decisions* part. It lists every decision that was checked and every
+finding with its state.
+
 ### Your decision
 
 | Decision | Command | What happens |
@@ -131,7 +146,8 @@ before you pick, and DuckDock then refuses it.
 ## Evidence
 
 DuckDock keeps **evidence** about a task: results of a known kind, each passed or failed, with its data. The
-kinds it ships are review findings, the project check, the goals of the task and the risk of the change; a team
+kinds it ships are review findings, the project check, the goals of the task, the risk of the change and the
+decisions a change breaks; a team
 can add its own (`evidence.kind_save`), and a task agent or a plugin records results with `evidence.record`.
 Every result is bound to the state of the task's working copy, so a later change to the code makes it
 outdated. `evidence.of` shows a task's evidence.
@@ -153,7 +169,7 @@ decision is made.
 ## Words used below
 
 - **Proves** means the step counts as proof of the work. A pipeline cannot be published when a step that
-  **needs proof** (`review`, `human`, `merge`) can be reached from code changes without a proving step in
+  **needs proof** (`review`, `decisions`, `human`, `merge`) can be reached from code changes without a proving step in
   between.
 - **Timed** means the step's policy can set a time limit per try.
 

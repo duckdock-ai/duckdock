@@ -5,6 +5,16 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### New
+
+- **Review against the project's decisions.** A new step, Project decisions, checks a task's change against what the
+  project has decided: confirmed Knowledge pages, AGENTS.md and CLAUDE.md, and the decision records in `docs/adr`, read
+  as they are on the base branch. Each finding names the decision, the file and lines, why the change breaks it and how
+  badly. The decision bar says "Breaks: <decision>", and from each finding you send the task back with it or accept
+  with a reason. The report lists the decisions that were checked. A project with no decisions passes with "none
+  recorded" and spends no model run. Three reviewers and Work with PRs run the step before your decision and hold the
+  decision while a decision is broken, and any pipeline can gate on `{{evidence.decisions.open}}`.
+
 ### Fixed
 
 - **On Windows, programs DuckDock started end when it is killed.** A server ended with `taskkill /F`, or by force

@@ -159,6 +159,7 @@ Work with PRs:
 - Watch until green (`watch`), by DuckDock
 - Refresh branch (`refresh`), by DuckDock
 - Green on fresh base (`fresh`), by DuckDock
+- Project decisions (`decisions`), by agent
 - Your decision (`human`), by person
 - Merge the PR (`merge`), by DuckDock
 
@@ -167,6 +168,8 @@ Work with PRs:
   for CI on that head. Checks that went green on an older base do not count.
 - Green on fresh base checks it once more by code right before you decide.
   Your decision requires the evidence `fresh` too.
+- Project decisions checks the change against the project's documented
+  decisions last. Your decision holds while one is broken: send the work back, or accept with a reason.
 - Under autonomy the decision passes by itself.
 - The merge goes through the service at exactly the head that was checked (`merge_through: pull`).
 - Failed checks, conflicts and remarks go to an *Integrate* step. Give it the built-in **Integrator** agent: it

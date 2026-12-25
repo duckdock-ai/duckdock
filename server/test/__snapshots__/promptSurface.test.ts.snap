@@ -2326,6 +2326,14 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
           "findings": {
             "items": {
               "properties": {
+                "decision": {
+                  "description": "In a decisions check: the id in brackets of the decision this finding breaks",
+                  "type": "string",
+                },
+                "end_line": {
+                  "description": "The last line, when the finding covers a range",
+                  "type": "number",
+                },
                 "file": {
                   "type": "string",
                 },
@@ -3634,6 +3642,14 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
           "findings": {
             "items": {
               "properties": {
+                "decision": {
+                  "description": "In a decisions check: the id in brackets of the decision this finding breaks",
+                  "type": "string",
+                },
+                "end_line": {
+                  "description": "The last line, when the finding covers a range",
+                  "type": "number",
+                },
                 "file": {
                   "type": "string",
                 },

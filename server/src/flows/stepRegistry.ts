@@ -27,7 +27,7 @@ export interface StepType {
   records?: string[];
   delivers?: boolean;
   how?: 'knowledgeHow';
-  ask?: 'knowledgeAsk';
+  ask?: 'knowledgeAsk' | 'decisionsAsk';
   tools?: string[];
   timed?: boolean;
   idles?: boolean;

@@ -5,7 +5,7 @@ import { projectProperties, readableProps } from '../fields/properties.js';
 import { taskValues } from '../fields/taskExtensions.js';
 import { type StepContract } from '../knowledge/memory.js';
 import { BRIEF_FIELDS, getAgent, getTask, listEvents, taskBrief, taskCriteria, taskSpentWeighted, type BriefField, type Pipeline, type Project, type Stage, type Task } from '../db.js';
-import { PASS, recordsEvidence, skipped } from './steps.js';
+import { PASS, skipped } from './steps.js';
 import { policyOf } from './stepPolicy.js';
 import { MINUTE_MS } from '../platform/units.js';
 import { stageAll } from '../platform/git.js';
@@ -16,8 +16,8 @@ import { fieldsOf } from '../platform/fields.shared.js';
 import { AgentRun } from './agentRun.js';
 import { neededBrief } from './handoff.js';
 import { pastAttempts } from './pastAttempts.js';
-import { earlierBrief, earlierFindings } from './reviewRounds.js';
-import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
+import { earlierBrief, earlierFindings, verdictKindOf } from './reviewRounds.js';
+import { decisionsBrief } from './decisions.js';
 import { claimsBrief } from './reportLinks.js';
 
 function accepted(task: Task): string {
@@ -85,7 +85,9 @@ export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | 
   const base = await stageAll(project, run.worktree);
   const said = listEvents(task.id).filter((e) => e.kind === 'user').map((e) => `- ${e.text}`).join('\n');
   const ask = m()[type.ask ?? 'verdictAsk'];
-  const earlier = recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review) ? earlierBrief(earlierFindings(task.id, run.at.stage.name)) : '';
-  const how = [m()[type.how ?? 'reviewHow'](base), said ? `${m().operatorSaid}\n${said}` : '', claimsBrief(task.id), earlier].filter(Boolean).join('\n\n');
+  const kind = verdictKindOf(run.at.stage.kind);
+  const earlier = kind ? earlierBrief(earlierFindings(task.id, run.at.stage.name, kind)) : '';
+  const subject = run.decisions ? m().decisionsHow(base, decisionsBrief(run.decisions)) : m()[type.how ?? 'reviewHow'](base);
+  const how = [subject, said ? `${m().operatorSaid}\n${said}` : '', claimsBrief(task.id), earlier].filter(Boolean).join('\n\n');
   return sessionId ? m().reviewAgain(how, input, ask) : m().reviewFirst(fresh.title, described, how, input, ask);
 }

@@ -1,4 +1,5 @@
 import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
+import type { DecisionBreak } from '../../../server/src/shapes/decisions.shared';
 import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import { MAX_REQUEST_MIB, TOO_LARGE_STATUS } from '../../../server/src/fields/uploads.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
@@ -160,6 +161,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   decides?: boolean;
   evidence?: EvidenceShown[];
   gate?: TaskGate;
+  breaks?: DecisionBreak[];
   skips_delivery?: boolean;
   accepting?: number | null;
   origin?: string;

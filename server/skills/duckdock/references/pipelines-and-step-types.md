@@ -12,6 +12,10 @@ work: An agent changes code in the task's working copy; it is the author that re
   - marks (on | off; default off): on: the report must say what is not done, what changed on the way and what is not checked.
   - lessons (on | off; default on): After long work a separate review moves what it taught into the project skills; off for small edits.
 review: An agent reads the change and gives a verdict: pass, or changes back to the author. performed by agent (read-only); outcomes: pass → next, changes → author (counts as a rework round); records evidence: review; needs proof before it
+decisions: An agent checks the change against the project's documented decisions (confirmed Knowledge pages and the decision files of the repository) and names each one it breaks, with the file, the lines and why; it passes when it breaks none. A project without decisions passes with no decisions recorded and no model run. performed by agent (read-only); outcomes: pass → next, changes → author (counts as a rework round); records evidence: decisions; needs proof before it
+  settings:
+  - decision_pages (default decision, standard, gotcha, note): The kinds of confirmed Knowledge pages that count as decisions, one per line. A page an agent wrote counts only once a person confirmed it.
+  - decision_files (default AGENTS.md, CLAUDE.md, docs/adr/*.md, doc/adr/*.md): The files of the repository that hold decisions, as path patterns, one per line, read as of the base branch so a change cannot rewrite the decision it is checked against.
 knowledge: An agent compares the project knowledge with what was done and proposes updates that land when the task is accepted. performed by agent (read-only); outcomes: pass → next
 check: DuckDock runs the project's check command in the working copy; a failure goes back to the author. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); records evidence: check; proves the work
 human: The task waits for a person to accept it or return it with a remark. performed by human; outcomes: pass → next, changes → start; needs proof before it
@@ -277,7 +281,8 @@ without passing the join, and one join that collects two forks.
 Two templates are built this way. **Council of models** forks the start to three agents that answer at
 the same time and gathers their answers blind. Three judges vote on the labels, a second join gathers the
 votes by field, and the last duck writes the answer. **Three reviewers** forks after the project check to
-three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
+three reviewers whose verdicts meet at a join that sends the work back. Before your decision it checks the
+change against the project's documented decisions (`decisions`). Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
 
 Templates that need distinct roles name their agents: the proposers and judges of the council, the three
@@ -365,6 +370,7 @@ here; a plugin can add more through the same registry.
 |---|---|---|---|
 | `work` | agent | Changes code in the task's working copy. | `pass` |
 | `review` | agent, read only | Reads the change and gives a verdict. | `pass`, `changes` |
+| `decisions` | agent, read only | Checks the change against the project's documented decisions. | `pass`, `changes` |
 | `knowledge` | agent, read only | Compares the project knowledge with what was done. | `pass` |
 | `check` | DuckDock | Runs the project's check command. | `pass`, `fail` |
 | `command` | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
@@ -398,7 +404,7 @@ line anywhere.
 | Outcome | Default direction | Counts as |
 |---|---|---|
 | `pass` | The next step. | |
-| `changes` from `review` or `join` | The author: the last step before it where an agent changed files. | A rework round. |
+| `changes` from `review`, `decisions` or `join` | The author: the last step before it where an agent changed files. | A rework round. |
 | `changes` from `human` | The first step of the pipeline. | |
 | `fail` | The author. | A rework round and a failure. |
 | `conflict` | The author. | A rework round. |
@@ -407,7 +413,7 @@ line anywhere.
 #### Words used below
 
 - **Proves** means the step counts as proof of the work. A pipeline cannot be published when a step that
-  **needs proof** (`review`, `human`, `merge`) can be reached from code changes without a proving step in
+  **needs proof** (`review`, `decisions`, `human`, `merge`) can be reached from code changes without a proving step in
   between.
 - **Timed** means the step's policy can set a time limit per try.
 
@@ -440,6 +446,29 @@ The agent only reads and gives a verdict: done, or remarks. The write tool is re
 from the shell is closed by isolation.
 
 - **Outcomes:** `pass`; `changes` returns the work to the author as a rework round.
+- **Timed. Needs proof.**
+
+#### `decisions`
+
+The agent only reads, and judges the change against what the project has decided, not how well it is written.
+The decisions are the confirmed Knowledge pages and the decision files of the repository. A page an agent
+wrote counts only after a person confirms it. DuckDock reads the files as they are on the base branch, so a
+change cannot rewrite the decision it is checked against. For each decision the change breaks, the agent
+names it, the file and lines, why, and a severity: blocker, major or minor. DuckDock refuses a finding that
+names no decision the agent was given.
+
+The result is evidence of the kind `decisions`. A clean result lists the decisions that were checked. A project
+without decisions passes with "none recorded" and spends no model run. To hold your decision while one is
+broken, give the person step the criterion `{{evidence.decisions.open}}` equals `0` and turn holding on. See
+Decisions the change breaks.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `decision_pages` | `decision`, `standard`, `gotcha`, `note` | The kinds of confirmed Knowledge pages that count as decisions, one per line. |
+| `decision_files` | `AGENTS.md`, `CLAUDE.md`, `docs/adr/*.md`, `doc/adr/*.md` | Path patterns of the repository that hold decisions, one per line. |
+
+- **Outcomes:** `pass`; `changes` returns the work to the author as a rework round, or goes wherever you draw it.
+  The shipped templates draw both outcomes to the person.
 - **Timed. Needs proof.**
 
 #### `knowledge`

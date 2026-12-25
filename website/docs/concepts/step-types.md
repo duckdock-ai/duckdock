@@ -14,6 +14,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 |---|---|---|---|
 | [`work`](#work) | agent | Changes code in the task's working copy. | `pass` |
 | [`review`](#review) | agent, read only | Reads the change and gives a verdict. | `pass`, `changes` |
+| [`decisions`](#decisions) | agent, read only | Checks the change against the project's documented decisions. | `pass`, `changes` |
 | [`knowledge`](#knowledge) | agent, read only | Compares the project knowledge with what was done. | `pass` |
 | [`check`](#check) | DuckDock | Runs the project's check command. | `pass`, `fail` |
 | [`command`](#command) | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
@@ -47,7 +48,7 @@ line anywhere.
 | Outcome | Default direction | Counts as |
 |---|---|---|
 | `pass` | The next step. | |
-| `changes` from `review` or `join` | The author: the last step before it where an agent changed files. | A rework round. |
+| `changes` from `review`, `decisions` or `join` | The author: the last step before it where an agent changed files. | A rework round. |
 | `changes` from `human` | The first step of the pipeline. | |
 | `fail` | The author. | A rework round and a failure. |
 | `conflict` | The author. | A rework round. |
@@ -56,7 +57,7 @@ line anywhere.
 ### Words used below
 
 - **Proves** means the step counts as proof of the work. A pipeline cannot be published when a step that
-  **needs proof** (`review`, `human`, `merge`) can be reached from code changes without a proving step in
+  **needs proof** (`review`, `decisions`, `human`, `merge`) can be reached from code changes without a proving step in
   between.
 - **Timed** means the step's policy can set a time limit per try.
 
@@ -89,6 +90,29 @@ The agent only reads and gives a verdict: done, or remarks. The write tool is re
 from the shell is closed by isolation.
 
 - **Outcomes:** `pass`; `changes` returns the work to the author as a rework round.
+- **Timed. Needs proof.**
+
+### `decisions` {#decisions}
+
+The agent only reads, and judges the change against what the project has decided, not how well it is written.
+The decisions are the confirmed Knowledge pages and the decision files of the repository. A page an agent
+wrote counts only after a person confirms it. DuckDock reads the files as they are on the base branch, so a
+change cannot rewrite the decision it is checked against. For each decision the change breaks, the agent
+names it, the file and lines, why, and a severity: blocker, major or minor. DuckDock refuses a finding that
+names no decision the agent was given.
+
+The result is evidence of the kind `decisions`. A clean result lists the decisions that were checked. A project
+without decisions passes with "none recorded" and spends no model run. To hold your decision while one is
+broken, give the person step the criterion `{{evidence.decisions.open}}` equals `0` and turn holding on. See
+[Decisions the change breaks](./review-and-acceptance.md#decisions-the-change-breaks).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `decision_pages` | `decision`, `standard`, `gotcha`, `note` | The kinds of confirmed Knowledge pages that count as decisions, one per line. |
+| `decision_files` | `AGENTS.md`, `CLAUDE.md`, `docs/adr/*.md`, `doc/adr/*.md` | Path patterns of the repository that hold decisions, one per line. |
+
+- **Outcomes:** `pass`; `changes` returns the work to the author as a rework round, or goes wherever you draw it.
+  The shipped templates draw both outcomes to the person.
 - **Timed. Needs proof.**
 
 ### `knowledge` {#knowledge}

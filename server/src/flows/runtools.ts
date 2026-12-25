@@ -19,7 +19,7 @@ export const VERDICTS = ['pass', 'changes'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
 export type Severity = 'blocker' | 'major' | 'minor';
-export interface Finding { file: string; line: number | null; severity: Severity; text: string }
+export interface Finding { file: string; line: number | null; severity: Severity; text: string; decision?: string; end_line?: number | null }
 export interface RunOutcome {
   review: { verdict: Verdict; summary: string; findings: Finding[]; earlier?: EarlierAnswer[] } | null;
   result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown>; unreported?: boolean } | null;
@@ -62,6 +62,7 @@ function capped(value: unknown): unknown {
 export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const unknownDecision = (given: string[], findings: Finding[]): boolean => findings.some((one) => !one.decision || !given.includes(one.decision));
 const earlierAnswer = z.object({ number: z.number().int().min(1), state: z.enum(FINDING_STATES) });
 const earlierAnswers = (given: unknown): EarlierAnswer[] => Object.entries(given !== null && typeof given === 'object' && !Array.isArray(given) ? given : {}).flatMap(([number, state]) => { const read = earlierAnswer.safeParse({ number: Number(number), state }); return read.success ? [read.data] : []; });
 
@@ -78,7 +79,7 @@ const submitReview: DockTool = {
         type: 'array',
         items: {
           type: 'object',
-          properties: { file: { type: 'string' }, line: { type: 'number' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, text: { type: 'string' } },
+          properties: { file: { type: 'string' }, line: { type: 'number' }, end_line: { type: 'number', description: 'The last line, when the finding covers a range' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, text: { type: 'string' }, decision: { type: 'string', description: 'In a decisions check: the id in brackets of the decision this finding breaks' } },
           required: ['file', 'severity', 'text'],
         },
       },
@@ -94,9 +95,11 @@ const submitReview: DockTool = {
       const item = (f ?? {}) as Record<string, unknown>;
       if (!str(item.text)) return [];
       const severity: Severity = item.severity === 'blocker' || item.severity === 'minor' ? item.severity : 'major';
-      return [{ file: str(item.file), line: typeof item.line === 'number' ? item.line : null, severity, text: str(item.text) }];
+      const decision = str(item.decision);
+      return [{ file: str(item.file), line: typeof item.line === 'number' ? item.line : null, severity, text: str(item.text), ...(typeof item.end_line === 'number' ? { end_line: item.end_line } : {}), ...(decision ? { decision } : {}) }];
     });
     if (verdict === 'changes' && !findings.length) return 'A "changes" verdict needs at least one finding that says what to fix.';
+    if (ctx.decisions && unknownDecision(ctx.decisions, findings)) return m().findingWithoutDecision(ctx.decisions);
     ctx.outcome.review = { verdict, summary: str(args.summary), findings, earlier: earlierAnswers(args.earlier) };
     return verdict === 'pass' ? 'Recorded: pass. Finish your answer.' : `Recorded: changes, ${findings.length} finding(s). Finish your answer.`;
   },
