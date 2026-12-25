@@ -45,6 +45,10 @@ version is cut is in `RELEASING.md`.
   them as they are where the task branched from the base branch. It still sees its own edits to them as changes.
   When a task changes AGENTS.md or CLAUDE.md, Claude Code and Codex no longer read those files themselves for that
   task: DuckDock gives them the base version, and the task feed says so.
+- **Permission checks stay fast as rules pile up.** Every call an agent made read every permission rule of every
+  project and task, so checks got slower the longer DuckDock was used: with ten thousand rules elsewhere a check took
+  about 24 ms instead of under half a millisecond. A check now reads only the rules of its own task, step, agent,
+  project, person and the workspace, and takes the same time however many other rules there are.
 
 ## 0.1.8 — 2026-12-22
 

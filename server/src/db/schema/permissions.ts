@@ -73,7 +73,7 @@ export const permissionRules = sqliteTable('permission_rules', {
     revoked_at: integer(),
     revoked_by: text().notNull().default(''),
 }, (table) => [
-  index('permission_rules_scope').on(table.scope, table.scope_id),
+  index('permission_rules_scope_kind').on(table.scope, table.scope_id, table.kind),
 ]);
 
 export type Ask = typeof asks.$inferSelect;
