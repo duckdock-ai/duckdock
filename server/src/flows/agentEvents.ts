@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { isAbsolute, relative } from 'node:path';
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
+import { keptApp } from '../platform/appViews.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
 import { addEvent, noteTouched, taskTouched, countRunDetail, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
 import { markFailed, markLimited, runFailure } from '../agents/connections.js';
@@ -165,7 +166,8 @@ function toolAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result
   const call = ev.id ? run.calls.get(ev.id) : run.lastCall;
   if (call) {
     const images = (ev.images ?? []).slice(0, 2).flatMap((p) => { try { return [saveFile(p.type, p.data)]; } catch { return []; } });
-    setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, ...(ev.ms === undefined ? {} : { ms: ev.ms }), output: ev.output ?? ev.text, images }));
+    const app = ev.app ? keptApp(ev.app) : null;
+    setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, ...(ev.ms === undefined ? {} : { ms: ev.ms }), output: ev.output ?? ev.text, images, ...(app ? { app } : {}) }));
     if (ev.id) run.calls.delete(ev.id);
   }
   const refusedForSpend = run.parked ? ev.text.includes(run.parked) : false;
