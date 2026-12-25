@@ -27,6 +27,11 @@ const council: PipelineTemplate = {
   lines: [...fan(START, PROPOSERS), ...into(PROPOSERS, 'proposals'), ...fan('proposals', JUDGES), ...into(JUDGES, 'votes'), line('votes', 'answer'), line('answer', END)],
 };
 
+const DECISIONS_CRITERION = { left: '{{evidence.decisions.open}}', operator: 'equals', right: '0' };
+const gateOn = (criteria: object[]): Record<string, string> => ({ criteria: JSON.stringify(criteria), criteria_block: 'on' });
+const DECISIONS_GATE = gateOn([DECISIONS_CRITERION]);
+const DECISIONS_STEP: TemplateStep = { id: 'decisions', kind: STEP.decisions, reads: true };
+const decisionsBefore = (person: string): TemplateLine[] => [line(DECISIONS_STEP.id, person), line(DECISIONS_STEP.id, person, 'changes')];
 const REVIEWERS = ['review_1', 'review_2', 'review_3'];
 const reviewers: PipelineTemplate = {
   key: 'three_reviewers',
@@ -36,14 +41,15 @@ const reviewers: PipelineTemplate = {
     ...REVIEWERS.map((id) => ({ id, kind: STEP.review, reads: true })),
     { id: 'remarks', kind: STEP.join, settings: { returns: 'on' } },
     { id: 'sync', kind: STEP.sync },
-    { id: 'person', kind: STEP.human },
+    DECISIONS_STEP,
+    { id: 'person', kind: STEP.human, settings: DECISIONS_GATE },
     { id: 'merge', kind: STEP.merge },
   ],
   lines: [
     line(START, 'author'), line('author', 'check'), ...fan('check', REVIEWERS), line('check', 'author', 'fail'),
     ...into(REVIEWERS, 'remarks'), ...into(REVIEWERS, 'remarks', 'changes'),
     line('remarks', 'sync'), line('remarks', 'author', 'changes'),
-    line('sync', 'person'), line('sync', 'author', 'conflict'), line('sync', 'author', 'fail'),
+    line('sync', DECISIONS_STEP.id), ...decisionsBefore('person'), line('sync', 'author', 'conflict'), line('sync', 'author', 'fail'),
     line('person', 'merge'), line('person', 'author', 'changes'),
     line('merge', END), line('merge', 'author', 'conflict'), line('merge', 'author', 'fail'),
   ],
@@ -88,27 +94,29 @@ const spike: PipelineTemplate = {
   lines: [line(START, 'prototype'), line('prototype', 'check'), line('check', 'person'), line('check', 'prototype', 'fail'), line('person', END), line('person', 'prototype', 'changes')],
 };
 
-const FRESH_GATE: Record<string, string> = { criteria: JSON.stringify([{ left: '{{evidence.fresh.status}}', operator: 'equals', right: 'passed' }]), criteria_block: 'on' };
+const FRESH_CRITERION = { left: '{{evidence.fresh.status}}', operator: 'equals', right: 'passed' };
+const FRESH_GATE = gateOn([FRESH_CRITERION]);
 const untilGreen: Record<string, string> = { ...watchSettings, [WATCH_SETTINGS.until]: 'green' };
 const SQUASH_PULL: Record<string, string> = { merge_through: 'pull', merge_method: 'squash' };
 const integrateSteps: TemplateStep[] = [
   { id: 'integrate', kind: STEP.work, role: 'integrator' },
   { id: 'integrate_check', kind: STEP.check },
 ];
-const throughRequest = (from: string, rework: string): TemplateLine[] => [
+const throughRequest = (from: string, rework: string, beforePerson: TemplateLine[] = [line('fresh', 'person')]): TemplateLine[] => [
   line(from, 'watch'), line('watch', 'refresh'), line('watch', 'integrate', 'fix'),
   line('refresh', 'fresh'), line('refresh', 'integrate', 'conflict'), line('refresh', 'integrate', 'fail'),
-  line('fresh', 'person'), line('fresh', 'refresh', 'stale'),
+  ...beforePerson, line('fresh', 'refresh', 'stale'),
   line('person', 'merge'), line('person', rework, 'changes'),
   line('merge', 'integrate', 'conflict'), line('merge', 'integrate', 'fail'),
   line('integrate', 'integrate_check'), line('integrate_check', from), line('integrate_check', 'integrate', 'fail'),
 ];
-const requestSteps = (pull: Record<string, string> = {}): TemplateStep[] => [
+const requestSteps = (pull: Record<string, string> = {}, beforePerson: TemplateStep[] = [], gate = FRESH_GATE): TemplateStep[] => [
   { id: 'pull', kind: STEP.pull, settings: pull },
   { id: 'watch', kind: STEP.watch, settings: untilGreen },
   { id: 'refresh', kind: STEP.refresh },
   { id: 'fresh', kind: STEP.fresh },
-  { id: 'person', kind: STEP.human, settings: FRESH_GATE },
+  ...beforePerson,
+  { id: 'person', kind: STEP.human, settings: gate },
   { id: 'merge', kind: STEP.merge, settings: SQUASH_PULL },
 ];
 const workWithPrs: PipelineTemplate = {
@@ -117,13 +125,13 @@ const workWithPrs: PipelineTemplate = {
     { id: 'work', kind: STEP.work, byTask: true },
     { id: 'check', kind: STEP.check },
     { id: 'review', kind: STEP.review, reads: true },
-    ...requestSteps(),
+    ...requestSteps({}, [DECISIONS_STEP], gateOn([FRESH_CRITERION, DECISIONS_CRITERION])),
     ...integrateSteps,
   ],
   lines: [
     line(START, 'work'), line('work', 'check'), line('check', 'review'), line('check', 'work', 'fail'),
     line('review', 'pull'), line('review', 'work', 'changes'),
-    ...throughRequest('pull', 'work'), line('merge', END),
+    ...throughRequest('pull', 'work', [line('fresh', DECISIONS_STEP.id), ...decisionsBefore('person')]), line('merge', END),
   ],
 };
 

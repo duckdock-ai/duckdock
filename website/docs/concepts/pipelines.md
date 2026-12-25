@@ -163,7 +163,8 @@ without passing the join, and one join that collects two forks.
 Two templates are built this way. **Council of models** forks the start to three agents that answer at
 the same time and gathers their answers blind. Three judges vote on the labels, a second join gathers the
 votes by field, and the last duck writes the answer. **Three reviewers** forks after the project check to
-three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
+three reviewers whose verdicts meet at a join that sends the work back. Before your decision it checks the
+change against the project's documented decisions ([`decisions`](./step-types.md#decisions)). Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
 
 Templates that need distinct roles name their agents: the proposers and judges of the council, the three

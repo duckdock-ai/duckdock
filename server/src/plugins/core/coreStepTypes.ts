@@ -7,6 +7,7 @@ import { PERFORMER } from '../../shapes/performers.shared.js';
 import { PASS } from '../../shapes/pipeline.shared.js';
 import { JOIN_GATHERS, JOIN_CONFLICT, JOIN_FILES, JOIN_RETURN, JOIN_SWITCH, JOIN_WAITS } from '../../shapes/join.shared.js';
 import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
+import { DECISION_DEFAULTS, DECISION_SETTINGS } from '../../shapes/decisions.shared.js';
 import { WATCH_DEFAULTS, WATCH_SETTINGS, WATCH_UNTIL } from '../../shapes/pullWatch.shared.js';
 import { MERGE_THROUGH } from '../../hosting/pullMerge.js';
 import type { StepOutcome, StepSetting, StepType } from '../../flows/stepRegistry.js';
@@ -30,6 +31,10 @@ const JOIN_SETTINGS: StepSetting[] = [
   { id: 'returns', choices: JOIN_SWITCH, fallback: 'off', does: 'on: when a branch arrives by a returning outcome (a reviewer asked for changes), send the work back to the author with all the remarks.' },
   { id: 'files', choices: JOIN_FILES, fallback: 'apart', does: 'apart: changes stay in the branches\' git branches for a later take step; together: merge them all into the task, with the outcome conflict when they clash.' },
   { id: 'ask', long: true, values: true, does: 'A text for the next steps, placed before the joined results.' },
+];
+const DECISION_SOURCES: StepSetting[] = [
+  { id: DECISION_SETTINGS.pages, long: true, fallback: DECISION_DEFAULTS.pages, does: 'The kinds of confirmed Knowledge pages that count as decisions, one per line. A page an agent wrote counts only once a person confirmed it.' },
+  { id: DECISION_SETTINGS.records, long: true, fallback: DECISION_DEFAULTS.records, does: 'The files of the repository that hold decisions, as path patterns, one per line, read as of the base branch so a change cannot rewrite the decision it is checked against.' },
 ];
 const KNOWLEDGE_TOOLS = ['memory_outline', 'memory_edit_section', 'memory_save'];
 const FAILED: StepOutcome = { id: 'fail', to: 'author', rework: true, failure: true };
@@ -78,6 +83,7 @@ export const CORE_STEP_TYPES: StepType[] = [
     { id: 'lessons', choices: SWITCH, fallback: 'on', does: 'After long work a separate review moves what it taught into the project skills; off for small edits.' },
   ], outcomes: [NEXT] },
   { id: STEP.review, does: 'An agent reads the change and gives a verdict: pass, or changes back to the author.', performer: PERFORMER.agent, section: 'agents', records: [EVIDENCE_KIND.review], readOnly: true, timed: true, needsProof: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
+  { id: STEP.decisions, does: 'An agent checks the change against the project\'s documented decisions (confirmed Knowledge pages and the decision files of the repository) and names each one it breaks, with the file, the lines and why; it passes when it breaks none. A project without decisions passes with no decisions recorded and no model run.', performer: PERFORMER.agent, section: 'agents', records: [EVIDENCE_KIND.decisions], readOnly: true, timed: true, needsProof: true, ask: 'decisionsAsk', settings: DECISION_SOURCES, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
   { id: STEP.knowledge, does: 'An agent compares the project knowledge with what was done and proposes updates that land when the task is accepted.', performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, how: 'knowledgeHow', ask: 'knowledgeAsk', tools: KNOWLEDGE_TOOLS, outcomes: [NEXT] },
   { id: STEP.check, does: 'DuckDock runs the project\'s check command in the working copy; a failure goes back to the author.', idles: true, performer: PERFORMER.dock, runsChecks: true, section: 'checks', records: [EVIDENCE_KIND.check], standard: 'after-work', timed: true, proves: true, outcomes: [NEXT, FAILED] },
   { id: STEP.human, does: 'The task waits for a person to accept it or return it with a remark.', performer: PERFORMER.human, section: 'people', standard: 'last', needsProof: true, settings: DECISION_NAMES, outcomes: [NEXT, { id: 'changes', to: 'start' }] },

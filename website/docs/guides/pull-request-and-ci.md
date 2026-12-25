@@ -165,6 +165,7 @@ does the parts that need judgement, and fixed gates that code checks guard it. Y
   <Step by="DuckDock" name="Watch until green" kind="watch" />
   <Step by="DuckDock" name="Refresh branch" kind="refresh" />
   <Step by="DuckDock" name="Green on fresh base" kind="fresh" />
+  <Step by="agent" name="Project decisions" kind="decisions" />
   <Step by="person" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge the PR" kind="merge" />
 </Route>
@@ -174,6 +175,8 @@ does the parts that need judgement, and fixed gates that code checks guard it. Y
   for CI on that head. Checks that went green on an older base do not count.
 - [Green on fresh base](../concepts/step-types.md#fresh) checks it once more by code right before you decide.
   Your decision requires the evidence `fresh` too.
+- [Project decisions](../concepts/step-types.md#decisions) checks the change against the project's documented
+  decisions last. Your decision holds while one is broken: send the work back, or accept with a reason.
 - Under autonomy the decision passes by itself.
 - The merge goes through the service at exactly the head that was checked (`merge_through: pull`).
 - Failed checks, conflicts and remarks go to an *Integrate* step. Give it the built-in **Integrator** agent: it

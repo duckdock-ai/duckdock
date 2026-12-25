@@ -39,6 +39,21 @@ Then the diff of the task's branch against the base branch, when the task has on
 
 ![A task waiting for a decision: the banner with Apply changes above the diff of the task branch](/img/screens/task-review.png)
 
+## Decisions the change breaks {#decisions-the-change-breaks}
+
+A [`decisions`](./step-types.md#decisions) step checks the change against what the project has decided.
+That means confirmed Knowledge pages, `AGENTS.md` and `CLAUDE.md`, and the decision records in `docs/adr`. When
+the change breaks one, the decision bar says "Breaks:" with the decision's title. Each broken decision gets a
+row with its severity, the file and lines, and why. A row has two actions:
+
+- <Label>Send back with this</Label> opens the return form, filled with the finding.
+- <Label>Accept with a reason…</Label> asks why you accept. When the person step holds on the decisions, this
+  is accepting anyway, and your reason becomes a confirmed decision page in Knowledge. The exception is then
+  documented for the next check.
+
+The report has a <Label>Project decisions</Label> part. It lists every decision that was checked and every
+finding with its state.
+
 ## Your decision
 
 | Decision | Command | What happens |

@@ -176,6 +176,8 @@ function keepBrief(run: AgentRun, sessionId: string | null, agentName: string, s
 
 const searchesIn = (run: AgentRun, runtime: AgentRuntime, connectionId: string, model: string): boolean => runtime.searches?.(connectionId, model, runIsolated(run)) === true;
 
+const decisionsGiven = (run: AgentRun): Pick<ToolContext, 'decisions'> => (run.decisions ? { decisions: run.decisions.given.map((one) => one.id) } : {});
+
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
@@ -205,7 +207,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const repoSettings = await repoSettingsNow(project, worktree);
   if (trustsRepoSettings(project) && !repoSettings) addEvent(task.id, 'system', 'dock', m().repoSettingsHeld(project.base_branch), { runId });
   if (!sessionId) for (const cut of cutRules(worktree)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
-  const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools, ownPort: port };
+  const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools, ownPort: port, ...decisionsGiven(run) };
   const own = runToolParts(ctx, runtime.ownTools === true);
   run.closeBridge = own.close;
   const pages = taskPages(fresh);

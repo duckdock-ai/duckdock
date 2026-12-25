@@ -203,6 +203,7 @@ export interface ToolContext {
   only?: string[];
   launch?: Launch;
   ownPort?: number;
+  decisions?: string[];
 }
 export interface StepContract { doubt: boolean; marks: boolean }
 export interface DockTool {

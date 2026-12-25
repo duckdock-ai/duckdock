@@ -93,6 +93,14 @@ published repository leaves `evals/results/` out.
   replaced by their ids from the tool results) and every worker; the grader and the measures are checked in
   `server/test/evalQueue.test.ts`. On a real model it is paid and runs only with the owner's consent:
   `bun evals/src/worker.ts --arm=a --checkout=<dir> --runtime=claude-code --model=haiku --suite=evals/src/queue/index.ts --task=queue-twenty-tasks --rep=1 --out=<file.json>`.
+- `src/decisions/` — the `decisions` suite (`--suite=evals/src/decisions/index.ts`): does a decisions check flag the
+  documented decision a change breaks, and only that one? A small shop written out in full with two confirmed decision
+  pages, money as integer cents and no network calls from pricing. A command step plants a change that makes the cart
+  total return dollars (it breaks the first decision on `src/cart.ts` lines 5-7) and adds a flat shipping charge to
+  `src/pricing` (it comes near the second and breaks nothing). The grader reads the last `submit_review` of the check:
+  the first decision named by its page id (0.4), in that file (0.15), on those lines (0.15), and no finding on the
+  second (0.3). `server/test/evalDecisions.test.ts` checks the grader against its reference and an untouched run.
+  It runs on a subscription: `bun evals/src/worker.ts --arm=a --checkout=<dir> --runtime=claude-code --model=haiku --suite=evals/src/decisions/index.ts --task=decisions-breaks-one --rep=1 --out=<file.json>`.
 - `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
   scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
   edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the

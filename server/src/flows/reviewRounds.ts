@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { evidenceOfTask } from '../db.js';
 import { readJson } from '../platform/stored.js';
-import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
+import { EVIDENCE_KIND, VERDICT_KINDS } from '../shapes/evidence.shared.js';
+import { recordsEvidence } from './steps.js';
 import type { Finding } from './runtools.js';
 
 export const FINDING_STATES = ['open', 'fixed', 'declined'] as const;
@@ -10,10 +11,12 @@ export interface RoundFinding extends Finding { state: FindingState }
 export interface EarlierAnswer { number: number; state: FindingState }
 
 const SEVERITIES = ['blocker', 'major', 'minor'] as const;
-const stored = z.object({ findings: z.array(z.object({ file: z.string(), line: z.number().nullable(), severity: z.enum(SEVERITIES).catch('major'), text: z.string(), state: z.enum(FINDING_STATES).catch('open') })).catch([]) });
+const stored = z.object({ findings: z.array(z.object({ file: z.string(), line: z.number().nullable(), end_line: z.number().nullable().optional(), severity: z.enum(SEVERITIES).catch('major'), text: z.string(), decision: z.string().optional(), state: z.enum(FINDING_STATES).catch('open') })).catch([]) });
 
-export function earlierFindings(taskId: string, step: string): RoundFinding[] {
-  const last = evidenceOfTask(taskId).find((row) => row.kind === EVIDENCE_KIND.review && row.step === step);
+export const verdictKindOf = (kind: string): string | undefined => VERDICT_KINDS.find((one) => recordsEvidence(kind, one));
+
+export function earlierFindings(taskId: string, step: string, kind: string = EVIDENCE_KIND.review): RoundFinding[] {
+  const last = evidenceOfTask(taskId).find((row) => row.kind === kind && row.step === step);
   return last ? readJson(last.data, stored, { findings: [] }).findings : [];
 }
 
@@ -23,7 +26,8 @@ export function nextRound(earlier: RoundFinding[], answers: EarlierAnswer[], fre
   return [...kept, ...fresh.map((one): RoundFinding => ({ ...one, state: 'open' }))];
 }
 
-const placeOf = (one: Finding) => (one.file ? ` \`${one.file}${one.line ? `:${one.line}` : ''}\`` : '');
+const linesOf = (one: Finding) => (one.line ? `:${one.line}${one.end_line && one.end_line > one.line ? `-${one.end_line}` : ''}` : '');
+const placeOf = (one: Finding) => `${one.decision ? ` breaks [${one.decision}]` : ''}${one.file ? ` \`${one.file}${linesOf(one)}\`` : ''}`;
 
 export function earlierBrief(findings: RoundFinding[]): string {
   if (!findings.length) return '';

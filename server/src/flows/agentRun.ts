@@ -12,6 +12,7 @@ import { getTask, inputLeft, releaseRun, setTask, stillHeld, type Agent, type Ru
 import type { Pulse } from '../agents/pulse.shared.js';
 import type { RunSpend } from '../agents/runSpend.js';
 import type { PlanItem } from '../agents/plan.shared.js';
+import type { Decisions } from './decisions.js';
 
 export const agentSessions = z.record(z.string(), z.object({ id: z.string() }));
 type AgentSession = z.infer<typeof agentSessions>[string];
@@ -98,6 +99,7 @@ export interface AgentRun {
   refused?: string;
   refusedFor?: string;
   heldAtStart?: Held;
+  decisions?: Decisions;
   failure?: string;
   connectionId?: string | null;
   failed?: RunFailed | null;

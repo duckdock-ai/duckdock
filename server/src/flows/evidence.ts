@@ -6,6 +6,7 @@ import { readJson } from '../platform/stored.js';
 import { checksOf, passes, type Check } from '../shapes/condition.shared.js';
 import { announce } from '../platform/lifecycle.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
+import { COUNT_FIELD } from '../shapes/decisions.shared.js';
 
 export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person', risk: 'risk' } as const;
 export const OPEN_FIELD = 'open';
@@ -18,6 +19,7 @@ const SHIPPED: { key: string; applies: Check[]; counts: string; shows: string }[
   { key: EVIDENCE_KIND.goals, applies: [hasStep('work'), { left: '{{task.criteria}}', operator: 'greater', right: '0' }], counts: OPEN_FIELD, shows: '' },
   { key: EVIDENCE_KIND.risk, applies: [{ left: '{{evidence.risk.status}}', operator: 'not_equals', right: 'missing' }], counts: '', shows: 'places' },
   { key: EVIDENCE_KIND.fresh, applies: [hasStep(EVIDENCE_KIND.fresh)], counts: '', shows: '' },
+  { key: EVIDENCE_KIND.decisions, applies: [hasStep(EVIDENCE_KIND.decisions)], counts: OPEN_FIELD, shows: COUNT_FIELD },
   { key: EVIDENCE_KIND.links, applies: [{ left: '{{evidence.links.status}}', operator: 'not_equals', right: 'missing' }], counts: OPEN_FIELD, shows: '' },
 ];
 
