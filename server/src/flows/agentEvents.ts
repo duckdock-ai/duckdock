@@ -13,6 +13,7 @@ import { AgentRun, Started, agentSessions, type RunPlan } from './agentRun.js';
 import { PLAN_CHANGES, plannedBy } from '../agents/plan.js';
 import { PLAN_EVENT, planDone, planNow, planText } from '../agents/plan.shared.js';
 import { WEB_TOOLS } from './researchModel.js';
+import { browserWrote } from './browser.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { announce } from '../platform/lifecycle.js';
 
@@ -49,6 +50,8 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     if (planCalled(run, ev)) return;
     toolCalled(run, started.agent, ev);
     touched(run, ev);
+    const shot = browserWrote(ev.name, ev.input, run.worktree);
+    if (shot) run.browserWrote = [...(run.browserWrote ?? []), shot];
     setTask(run.task.id, { ...beat(), activity: doing(toolActivity(ev.name, inWorktree(ev.summary, worktreeRoots(run.worktree)))) }, false);
   },
   tool_result: (ev, { run, started }) => {
