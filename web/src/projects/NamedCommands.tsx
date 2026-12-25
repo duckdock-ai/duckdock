@@ -5,7 +5,7 @@ import { api, type Project, type TaskProcess } from '../platform/api';
 import { ChangedMeanwhile, useFollowedDraft } from '../platform/FollowedDraft';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
-import { filledCommands, sameCommands, type NamedCommand } from './commandList';
+import { filledCommands, sameCommands, savedCommandOf, type NamedCommand } from './commandList';
 
 
 export function namedCommands(project: Pick<Project, 'commands'>): NamedCommand[] {
@@ -25,25 +25,24 @@ function RunCommand({ project, command, live, notify }: RunProps) {
   return <Button size="sm" variant="secondary" label={t.commands.start} onClick={() => { api(`/projects/${project.id}/commands/run`, 'POST', { name: command.name }).catch(failed); }} />;
 }
 
-export function NamedCommandSettings({ project, processes, notify }: { project: Project; processes: TaskProcess[]; notify: (m: string) => void }) {
+export function NamedCommandSettings({ project, processes, startsApp, notify }: { project: Project; processes: TaskProcess[]; startsApp: string; notify: (m: string) => void }) {
   const t = useT();
   const stored = namedCommands(project);
   const { draft: list, dirty, incoming, edit, take } = useFollowedDraft(stored, sameCommands);
   const change = (i: number, patch: Partial<NamedCommand>) => edit(list.map((c, at) => (at === i ? { ...c, ...patch } : c)));
   const save = () => api(`/projects/${project.id}`, 'PATCH', { commands: filledCommands(list) }).then(() => notify(t.commands.saved)).catch((e: Error) => notify(e.message));
-  const savedAs = (c: NamedCommand) => stored.find((one) => one.name === c.name.trim() && one.command === c.command.trim());
   const liveOf = (name: string) => processes.find((p) => p.project_id === project.id && !p.task_id && p.name === name && p.state !== 'ended');
   return (
     <SettingGroup title={t.commands.title} hint={t.commands.hint}>
       <div className="set-free set-stack">
         {incoming && <ChangedMeanwhile now={filledCommands(incoming).map((c) => c.name).join(', ')} onTake={take} onKeep={() => { void save(); }} />}
         {list.map((c, i) => {
-          const saved = savedAs(c);
+          const saved = savedCommandOf(list, stored, i);
           const live = saved ? liveOf(saved.name) : undefined;
           return (
             <div key={i} className="named-command">
               <TextInput label={t.commands.name} isLabelHidden value={c.name} onChange={(name) => change(i, { name })} placeholder="dev" />
-              <TextInput label={t.commands.line} isLabelHidden value={c.command} onChange={(command) => change(i, { command })} placeholder="bun run dev" />
+              <TextInput label={t.commands.line} isLabelHidden value={c.command} onChange={(command) => change(i, { command })} placeholder={startsApp || t.commands.linePlaceholder} />
               <span className="named-command-run">{saved && <RunCommand project={project} command={saved} live={live} notify={notify} />}</span>
               <button type="button" className="icon-btn" aria-label={t.commands.remove(c.name)} title={t.commands.remove(c.name)} onClick={() => edit(list.filter((_, at) => at !== i))}><NavIcon name="trash" /></button>
               {live?.url && <a className="named-command-url" href={live.url} target="_blank" rel="noreferrer">{t.commands.runningAt(live.url)}</a>}
