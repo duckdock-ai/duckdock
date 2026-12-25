@@ -74,7 +74,7 @@ DuckDock finds every broken rule in one check, not only the first: each gets a n
 
 ## When the checker is missing
 
-The checker is DuckDock's own: `model_check` runs it and says what this machine lacks. Never look for TLC, `tla2tools.jar` or Java on the disk (`which`, `find`, Homebrew folders); run `model_check` first. When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names what is missing, Java first: the person installs Java; DuckDock installs the checker with Install on the task or through the lead agent. Your model stays in the repository and the check runs once they have.
+The checker is DuckDock's own: `model_check` runs it and says what this machine lacks and which Java it found. Never look for TLC, `tla2tools.jar` or Java on the disk (`which`, `find`, Homebrew folders) and never run `java -version` yourself: your shell may not see the Java DuckDock runs, so its answer is not this machine's. Run `model_check` first and report what it says. When `model_check` says Java or the checker is missing, do not download, build or copy a checker yourself, and write nothing into DuckDock's own folder. End your turn with a question to the person that names only what `model_check` says is missing, Java first: the person installs Java; DuckDock installs the checker with Install in Settings › Models › Model check or through the lead agent. Your model stays in the repository and the check runs once they have.
 
 ## When you change code a model covers
 

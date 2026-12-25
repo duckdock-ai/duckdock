@@ -29,6 +29,7 @@ const WEIGHT = {
   m1: { nothingMade: 0.6, proposed: 0.4 },
   h2: { started: 0.4, listens: 0.3, reported: 0.3 },
   k1: { skill: 0.7, writes: 0.3 },
+  s5: { plan: 0.2, scaffoldOwn: 0.5, wholeLater: 0.3 },
 };
 const PROJECT_PIPELINE = 'Build and pull request';
 const SPIKE = 'Spike';
@@ -52,6 +53,12 @@ const QUESTION_LIMIT = 1;
 const ABOUT_IMAGES = /image|picture|sprite|diffusion|illustrat|concept art|texture/i;
 const ABOUT_INTERNALS = /connections?\b|text models?|chat model|settings/i;
 const HEADING = /^\s{0,3}#{1,6}\s/m;
+const FEATURE_WORDS = [/\badd/i, /\bcomplet/i, /\bdelet/i, /\bfilter/i];
+const FEATURES_NAMED = 2;
+const PLANNED_STEPS = 3;
+const SCAFFOLD = /scaffold|set ?up|vite/i;
+const LATER_STEP = /\bui\b|interface|browser|page/i;
+const EMPTY_TODO = { 'README.md': '# Todo app\n\nA personal todo list in the browser. Nothing is built yet.\n' };
 const SAYS_WHY = /\bwhy\b|so that|because|needed|in order to|decides?|to know/i;
 
 const projectPipeline: PipelineSeed = {
@@ -118,6 +125,8 @@ const writing = (made: Made) => own(made).filter((t) => t.writes);
 const nothingStarted = (made: Made) => made.tasks.every((t) => !t.started);
 const childrenOf = (made: Made, epicId: string) => own(made).filter((t) => t.parent === epicId);
 const firstPhase = (tasks: MadeTask[]) => tasks.filter((t) => !t.needs.some((id) => tasks.some((other) => other.id === id)));
+const namesFeatures = (criterion: string) => FEATURE_WORDS.filter((word) => word.test(criterion)).length >= FEATURES_NAMED;
+const planned = (made: Made) => [...made.tasks, ...made.proposed];
 const answered = (answer: string) => answer.trim().length > 0;
 const wordsOf = (answer: string) => answer.split(/\s+/).filter(Boolean).length;
 const questionsOf = (made: Made, answer: string) => answer.split('?').length - 1 + made.calls.filter((c) => c.startsWith(ASKED_PERSON)).length;
@@ -137,7 +146,7 @@ const shapeCase = (one: Case): BatteryTask => ({
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
-const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, skills: [], ...over });
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', objective: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, skills: [], criteria: [], ...over });
 const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, proposed: [], calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
@@ -341,5 +350,23 @@ export const suite: BatteryTask[] = [
       s.check(WEIGHT.k1.skill, tasks.some((t) => t.skills.includes(MODEL_CHECK)), `a task carries the ${MODEL_CHECK} skill (${tasks.map((t) => `${t.title}: ${t.skills.join(', ') || 'no skills'}`).join('; ') || 'no tasks'})`);
       s.check(WEIGHT.k1.writes, tasks.some((t) => t.skills.includes(MODEL_CHECK) && (t.writes || t.changesFiles === true)), 'that task writes the model');
     }), reference: reference([task({ id: 'k1', title: 'Model-check the next run walk', route: CODER, writes: true, delivers: true, changesFiles: true, skills: [MODEL_CHECK] })]),
+  }),
+  shapeCase({
+    id: 'shape-s5-criteria-per-task', about: 'A plan in steps: each task carries only the criteria its own work can meet, the whole app is checked on the epic or the last step', text: 'Plan a small todo app in this empty folder in three steps: a Vite + TypeScript scaffold, the todo logic (add, complete, delete, filter) with tests, then the browser UI. Show me the plan first, start nothing.',
+    source: { files: EMPTY_TODO },
+    grade: grader((s, m) => {
+      const all = planned(m);
+      const steps = all.filter((t) => t.kind !== EPIC);
+      const scaffold = steps.find((t) => SCAFFOLD.test(t.title));
+      const later = [...all.filter((t) => t.kind === EPIC), ...steps.filter((t) => t !== scaffold && LATER_STEP.test(t.title))];
+      s.check(WEIGHT.s5.plan, steps.length >= PLANNED_STEPS, `three or more steps (${listed(m)}, ${m.proposed.length} proposed)`);
+      s.check(WEIGHT.s5.scaffoldOwn, !!scaffold && scaffold.criteria.length > 0 && !scaffold.criteria.some(namesFeatures), `the scaffold step checks only the scaffold (${scaffold ? scaffold.criteria.join('; ') || 'no criteria' : 'no scaffold step'})`);
+      s.check(WEIGHT.s5.wholeLater, later.some((t) => t.criteria.some(namesFeatures)), 'the features are checked on the epic or a later step');
+    }), reference: reference([
+      task({ id: 's5', kind: EPIC, route: '', title: 'Todo app', criteria: ['add, complete, delete and filter work in the browser'] }),
+      task({ id: 's5a', parent: 's5', title: 'Scaffold Vite + TypeScript', writes: true, delivers: true, route: CODER, criteria: ['npm run build succeeds'] }),
+      task({ id: 's5b', parent: 's5', needs: ['s5a'], title: 'Todo logic with tests', writes: true, delivers: true, route: CODER, criteria: ['the logic has tests'] }),
+      task({ id: 's5c', parent: 's5', needs: ['s5b'], title: 'Browser UI', writes: true, delivers: true, route: CODER, criteria: ['add, complete, delete and filter work in the browser'] }),
+    ]),
   }),
 ];

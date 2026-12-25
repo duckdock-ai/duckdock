@@ -20,11 +20,15 @@ import { earlierBrief, earlierFindings, verdictKindOf } from './reviewRounds.js'
 import { decisionsBrief } from './decisions.js';
 import { claimsBrief } from './reportLinks.js';
 
+const criteriaList = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
+function epicPart(epic: Task | undefined): string {
+  if (!epic) return '';
+  const goals = criteriaList(epic);
+  return goals ? `## ${m().epicCriteriaTitle(epic.title)}\n${goals}\n\n${m().epicCriteriaNote}` : m().epicBrief(epic.title);
+}
 function accepted(task: Task): string {
-  const list = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
-  const epic = task.parent_id ? getTask(task.parent_id) : undefined;
-  const own = list(task);
-  const parts = [own ? `## ${m().criteriaTitle}\n${own}` : '', epic ? `${m().epicBrief(epic.title)}${list(epic) ? `\n${list(epic)}` : ''}` : ''];
+  const own = criteriaList(task);
+  const parts = [own ? `## ${m().criteriaTitle}\n${own}` : '', epicPart(task.parent_id ? getTask(task.parent_id) : undefined)];
   return parts.filter(Boolean).join('\n\n');
 }
 const BRIEF_TITLES: Record<BriefField, string> = { objective: 'Objective', deliver: 'Deliver', scope: 'Where you may change things (change nothing outside it; if the work needs more, say so in your report)', check: 'How the result is checked' };
