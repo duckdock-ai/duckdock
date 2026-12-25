@@ -79,7 +79,7 @@ const submitReview: DockTool = {
         type: 'array',
         items: {
           type: 'object',
-          properties: { file: { type: 'string' }, line: { type: 'number' }, end_line: { type: 'number', description: 'The last line, when the finding covers a range' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, text: { type: 'string' }, decision: { type: 'string', description: 'In a decisions check: the id in brackets of the decision this finding breaks' } },
+          properties: { file: { type: 'string' }, line: { type: 'number' }, end_line: { type: 'number' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, text: { type: 'string' }, decision: { type: 'string' } },
           required: ['file', 'severity', 'text'],
         },
       },
@@ -127,10 +127,10 @@ const reportResult: DockTool = {
     properties: {
       summary: { type: 'string', description: `What changed and why, briefly (≤${REPORT_SUMMARY_CHARS} chars)` },
       checks: { type: 'array', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
-      criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
+      criteria: { type: 'array', description: 'One entry for every acceptance criterion of the task: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
       unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is done and what is needed to go on.' },
-      also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.' },
-      unverified: { type: 'string', description: 'What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.' },
+      also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency). Leave out when nothing.' },
+      unverified: { type: 'string', description: 'What you state but could not check yourself (no test, could not run it, guessed). Leave out when you checked it all.' },
       data: { type: 'object', description: 'Results for a task that waits for yours. When your brief asks for data: exactly its fields; a file field takes the attach_file id.' },
       created_tasks: { type: 'array', items: { type: 'string' }, description: 'Ids of tasks you proposed' },
       changed_files: { type: 'array', items: { type: 'string' }, description: 'Paths you changed' },
