@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { addEvent, setTask } from '../src/db.js';
@@ -9,9 +9,11 @@ import { commitAll, git, repository } from './kit/git.js';
 import { scratch } from './kit/temp.js';
 
 const TEST_WITHIN_MS = 20_000;
+const HOUR_MS = 3_600_000;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const SECRET = Buffer.from('a picture of the machine key');
 const RENDER = 'renders/yard.png';
+const RENDERED_AT = new Date(Date.now() - HOUR_MS);
 const READ_SHOT = '/api/files/0b0c4e3a-0000-4000-8000-000000000001.png';
 
 const idShape = z.object({ id: z.string() });
@@ -36,6 +38,7 @@ beforeAll(async () => {
   git(repo, 'worktree', 'add', '-q', '-b', 'duckdock/yard', copy);
   mkdirSync(join(copy, 'renders'), { recursive: true });
   writeFileSync(join(copy, RENDER), PNG);
+  utimesSync(join(copy, RENDER), RENDERED_AT, RENDERED_AT);
   writeFileSync(join(copy, 'notes.md'), 'yard notes\n');
   symlinkSync(join(outside, 'key.png'), join(copy, 'renders', 'key.png'));
   setTask(taskId, { worktree: copy, branch: 'duckdock/yard' });

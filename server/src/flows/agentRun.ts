@@ -92,6 +92,7 @@ export interface AgentRun {
   closeBridge: () => void;
   calls: Map<string, ToolCall>;
   called: number;
+  browserWrote?: string[];
   lastCall?: ToolCall;
   plan?: RunPlan;
   limited?: boolean;

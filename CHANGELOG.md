@@ -32,6 +32,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Pictures an agent makes stay in its work.** On a run with a browser, DuckDock moved every new PNG or JPEG out
+  of the working copy into the task's screenshots, so renders and other pictures the agent made on purpose were never
+  merged. Now only the screenshots the browser itself saved are moved; every other picture stays where the agent put it.
 - **On Windows, programs DuckDock started end when it is killed.** A server ended with `taskkill /F`, or by force
   through the desktop app, left the programs it had started running, such as `docker` from the start-up check or a
   dev server, and they kept the data folder busy. They now end with the server however it ends, and the start-up
