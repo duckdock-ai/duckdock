@@ -543,7 +543,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
     run.connectionId = started.connectionId;
     for await (const ev of started.stream) handleAgentEvent(onAgentEvent, ev, { run, started });
     remember(run, started);
-    if (started.port && !run.inPlace) await collectScreenshots(task.id, run.worktree).catch(() => {});
+    if (started.port && !run.inPlace) collectScreenshots(task.id, run.worktree, run.browserWrote ?? []);
   } catch (e) {
     run.error = e instanceof Error ? e.message : String(e);
     if (e instanceof ConnectionLimited) run.limited = true;

@@ -26,7 +26,7 @@ import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
 import { BRIEF_EVENT, briefDetail } from './stepBrief.shared.js';
 import { addEvent, getAgent, getTask, inputLeft, setRunPrompt, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
-import { browserFor } from './browser.js';
+import { BROWSER_TOOLS, browserFor } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, placeAgent } from '../agents/connections.js';
 import { refuseShutPlace } from './policy.js';
@@ -240,7 +240,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     sessionId,
     abort: run.state.abort,
     env,
-    tools: { ...toolsFor(stage), ...own.tools, ...(browser ? { playwright: browser } : {}) },
+    tools: { ...toolsFor(stage), ...own.tools, ...(browser ? { [BROWSER_TOOLS]: browser } : {}) },
     guard,
     localPorts: runPorts(run, port),
     clock: { started: startedAt, limitMs: policyOf(stage).timeoutMs },
