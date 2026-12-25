@@ -1,5 +1,4 @@
-import { expect, spyOn, test } from 'bun:test';
-import { openConnection } from '../src/db/connection.js';
+import { expect, test } from 'bun:test';
 import { createProject, createTask, listChat, openConversation, saveMemory, setTask } from '../src/db.js';
 import { actionCards } from '../src/chat/actionCards.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -7,6 +6,7 @@ import { onAnnounced } from '../src/platform/bus.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { reportState } from '../src/notify/projectState.js';
 import { workOf, type WorkTask } from '../src/notify/projectState.shared.js';
+import { statementsDuring } from './kit/statements.js';
 
 const HOUR_MS = 3_600_000;
 const at = (hoursAgo: number) => Date.now() - hoursAgo * HOUR_MS;
@@ -86,16 +86,6 @@ test('opening the state beside the chat is pointing, not a change, so it leaves 
   run(reportState, { project_id: project.id }, lead);
   expect(listChat(conversation.id).filter((line) => line.role === 'action')).toEqual([]);
 });
-
-function statementsDuring(work: () => unknown): string[] {
-  const client = openConnection();
-  const prepared = spyOn(client, 'prepare');
-  const queried = spyOn(client, 'query');
-  try {
-    work();
-    return [...prepared.mock.calls, ...queried.mock.calls].map(([sql]) => sql);
-  } finally { prepared.mockRestore(); queried.mockRestore(); }
-}
 
 test('the state of a project reads the tasks of that project only, and the screen asking only for knowledge and changes gets no work part', () => {
   const other = createProject({ name: 'Someone else', repo_path: '/nowhere', base_branch: 'main', slots: 1 });

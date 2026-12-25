@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { newId } from './core.js';
 import { orm } from './connection.js';
 import { asks, permissionRules, type Ask, type AskStatus, type PermissionRule, type RuleScope } from './schema/index.js';
@@ -24,13 +24,17 @@ export const openAsksOfConversation = (conversationId: string): Ask[] => orm.sel
 export type PermissionRuleFields = Omit<PermissionRule, 'id' | 'at' | 'last_used' | 'revoked_at' | 'revoked_by'>;
 export const createPermissionRule = (fields: PermissionRuleFields): PermissionRule => orm.insert(permissionRules).values({ ...fields, id: newId(), at: Date.now() }).returning().get();
 export const getPermissionRule = (id: string): PermissionRule | undefined => orm.select().from(permissionRules).where(eq(permissionRules.id, id)).get();
-export const livePermissionRules = (): PermissionRule[] => orm.select().from(permissionRules).where(isNull(permissionRules.revoked_at)).orderBy(permissionRules.at).all();
-export const livePermissionRulesOf = (kind: string, scopes: { scope: RuleScope; id: string }[]): PermissionRule[] =>
-  livePermissionRules().filter((rule) => rule.kind === kind && scopes.some((one) => one.scope === rule.scope && one.id === rule.scope_id));
+interface RuleOwner { scope: RuleScope; id: string }
+const IN_ORDER = [asc(permissionRules.at), asc(sql`rowid`)];
+const ownedBy = (owners: RuleOwner[]) => or(...owners.map((one) => and(eq(permissionRules.scope, one.scope), eq(permissionRules.scope_id, one.id))));
+const liveOf = (owners: RuleOwner[], narrower: SQL): PermissionRule[] =>
+  owners.length ? orm.select().from(permissionRules).where(and(isNull(permissionRules.revoked_at), narrower, ownedBy(owners))).orderBy(...IN_ORDER).all() : [];
+export const livePermissionRules = (): PermissionRule[] => orm.select().from(permissionRules).where(isNull(permissionRules.revoked_at)).orderBy(...IN_ORDER).all();
+export const livePermissionRulesOf = (kind: string, owners: RuleOwner[]): PermissionRule[] => liveOf(owners, eq(permissionRules.kind, kind));
+export const liveTemplateRulesOf = (owners: RuleOwner[]): PermissionRule[] => liveOf(owners, eq(permissionRules.origin, 'template'));
 export function setPermissionRule(id: string, fields: Partial<Omit<PermissionRule, 'id'>>): void {
   if (Object.keys(fields).length) orm.update(permissionRules).set(fields).where(eq(permissionRules.id, id)).run();
 }
 export const revokePermissionRule = (id: string, by: string): void => setPermissionRule(id, { revoked_at: Date.now(), revoked_by: by });
 export const permissionRuleUsed = (id: string): void => setPermissionRule(id, { last_used: Date.now() });
-export const templateRulesOf = (scope: RuleScope, scopeId: string): PermissionRule[] =>
-  livePermissionRules().filter((rule) => rule.scope === scope && rule.scope_id === scopeId && rule.origin === 'template');
+export const templateRulesOf = (scope: RuleScope, scopeId: string): PermissionRule[] => liveTemplateRulesOf([{ scope, id: scopeId }]);
