@@ -35,7 +35,7 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, services, noticeRules, type DesktopUpdatePreferences, type KeptSetting, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
+import { api, services, noticeRules, type DesktopUpdatePreferences, type KeptSetting, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus, type TaskProcess } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
@@ -49,7 +49,7 @@ import type { Section } from '../platform/route';
 import { AboutYou } from './AboutYou';
 import { ApiTokens } from './ApiTokens';
 import { NotificationSettings } from './Notifications';
-import { ProjectCommands } from './RepositoryFacts';
+import { ProjectCommands, useRepositoryFacts } from './RepositoryFacts';
 import { CarriedFiles } from '../projects/CarriedFiles';
 import { ProcessFile } from '../projects/ProcessFile';
 import { SpendSettings } from '../projects/Spend';
@@ -281,7 +281,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
             <ProjectCommands project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} />
           </SettingGroup>
           {settingsParts('code').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}
-          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} processes={state.processes ?? []} notify={notify} /></div>
+          <div {...pointMark('setting', 'commands')}><ProjectNamedCommands project={project} processes={state.processes ?? []} notify={notify} /></div>
           <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),
@@ -328,6 +328,11 @@ const projectHero = (t: Dict, project: Project, state: State, others: ReactNode)
   badge: <ProjectBadge project={project} state={state} />,
   aside: <span className="agent-actions">{others}<Button variant="primary" size="sm" label={t.settings.openBoard} onClick={() => showView('board')} /></span>,
 });
+
+function ProjectNamedCommands({ project, processes, notify }: { project: Project; processes: TaskProcess[]; notify: (m: string) => void }) {
+  const startsApp = useRepositoryFacts(project)?.suggested?.dev ?? '';
+  return <NamedCommandSettings project={project} processes={processes} startsApp={startsApp} notify={notify} />;
+}
 
 function ProjectBadge({ project, state }: { project: Project; state: State }) {
   const t = useT();

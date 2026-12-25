@@ -13,7 +13,7 @@ import { EvidenceLine } from './EvidenceLine';
 import type { Act } from './taskActions';
 import { ModelTool } from '../platform/ModelTool';
 
-const lacksModelTool = (task: Task) => (reportOf(task).model_tool?.lacks.length ?? 0) > 0;
+export const lacksModelTool = (task: Task) => (reportOf(task).model_tool?.lacks.length ?? 0) > 0;
 
 const ANSWER_ROWS = 2;
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, '')}.`;
@@ -104,6 +104,7 @@ export function StoppedBar({ task, events, busy, act }: BarProps & { events: Tas
       <div className="review-bar-text">
         <Text weight="medium">{title}</Text>
         <FoldedLine text={why ? `${sentence(why)} ${how}` : how} />
+        {lacksModelTool(task) && <ModelTool />}
       </div>
       <div className="decision-actions">
         <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />

@@ -58,6 +58,7 @@ import { isIconName, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { KeysHelp } from './KeysHelp';
 import { Palette } from './Palette';
+import { useClearOfBars } from './useClearOfBars';
 import { useUndoKeys, type ToastAction } from './Undo';
 import { unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
@@ -144,18 +145,24 @@ function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
 }
+interface ToastNow { text: string; act?: (() => void) | undefined; action?: ToastAction | undefined; at: number }
+interface Stay { onMouseEnter: () => void; onMouseLeave: () => void; onFocus: () => void; onBlur: () => void }
+function ToastShown({ toast, stay, close }: { toast: ToastNow; stay: Stay; close: () => void }) {
+  const box = useClearOfBars<HTMLDivElement>();
+  const button = useClearOfBars<HTMLButtonElement>();
+  const { action } = toast;
+  return action
+    ? <div ref={box} className="toast toast-action" role="status" {...stay}><span>{toast.text}</span><Button size="sm" variant="ghost" label={action.label} onClick={() => { action.run(); close(); }} /></div>
+    : <button ref={button} className="toast" {...stay} onClick={() => { toast.act?.(); close(); }}>{toast.text}</button>;
+}
 function useToast() {
-  const [toast, setToast] = useState<{ text: string; act?: () => void; action?: ToastAction } | null>(null);
+  const [toast, setToast] = useState<ToastNow | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const goLater = useCallback(() => { clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), TOAST_MS); }, []);
-  const notify: Notify = useCallback((text, act, action) => { setToast({ text, act, action }); goLater(); }, [goLater]);
+  const notify: Notify = useCallback((text, act, action) => { setToast({ text, act, action, at: Date.now() }); goLater(); }, [goLater]);
   if (!toast) return { notify, notes: <MissedNote /> };
-  const { action } = toast;
   const stay = { onMouseEnter: () => clearTimeout(timer.current), onMouseLeave: goLater, onFocus: () => clearTimeout(timer.current), onBlur: goLater };
-  const notes = action
-    ? <div className="toast toast-action" role="status" {...stay}><span>{toast.text}</span><Button size="sm" variant="ghost" label={action.label} onClick={() => { action.run(); setToast(null); }} /></div>
-    : <button className="toast" {...stay} onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button>;
-  return { notify, notes };
+  return { notify, notes: <ToastShown key={toast.at} toast={toast} stay={stay} close={() => setToast(null)} /> };
 }
 function placeNotes(notes: ReactNode, chatOnly: boolean, intro: boolean): { panel: ReactNode; screen: ReactNode } {
   if (!intro && !chatOnly) return { panel: notes, screen: null };

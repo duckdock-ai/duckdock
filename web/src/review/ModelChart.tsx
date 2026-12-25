@@ -1,6 +1,7 @@
 import { Badge } from '@astryxdesign/core/Badge';
 import { Text } from '@astryxdesign/core/Text';
 import { useT, type Dict } from '../platform/i18n';
+import { ModelTool } from '../platform/ModelTool';
 import { StatechartView } from './Statechart';
 import type { StoredChart } from './charts';
 
@@ -33,6 +34,7 @@ export function ModelChart({ chart, onOpenTask }: { chart: StoredChart; onOpenTa
         {chart.stale && <Text type="supporting" color="secondary">{t.review.staleHint}</Text>}
       </header>
       {chart.chart ? <StatechartView chart={chart.chart} /> : <Text color="secondary">{notDrawn(t, chart)}</Text>}
+      {chart.outcome === 'tool' && <ModelTool />}
       <details className="model-chart-output"><summary>{outputLabel(t, chart)}</summary><pre>{chart.output}</pre></details>
     </section>
   );

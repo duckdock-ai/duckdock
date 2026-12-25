@@ -6,7 +6,7 @@ import { readJson } from '../platform/stored.js';
 import type { StarterAsk } from './starters.shared.js';
 import { workspaceKind } from './sources.js';
 
-export interface Suggested { prepare: string; check: string; from: string }
+export interface Suggested { prepare: string; check: string; from: string; dev: string }
 export interface RepositoryFacts {
   remote: { url: string; host: string } | null;
   default_branch: string;
@@ -57,6 +57,7 @@ const NODE_MANAGERS = [
 ];
 const WHOLE_CHECK = 'check';
 const CHECK_SCRIPTS = ['typecheck', 'lint', 'test'];
+const APP_SCRIPTS = ['dev', 'start'];
 const manifest = z.object({ scripts: z.record(z.string(), z.string()).catch({}) });
 
 function ofNode(repo: string): Suggested | null {
@@ -65,7 +66,8 @@ function ofNode(repo: string): Suggested | null {
   const scripts = readJson(text(repo, 'package.json'), manifest, { scripts: {} }).scripts;
   const run = manager?.run ?? 'npm run';
   const named = scripts[WHOLE_CHECK] ? [WHOLE_CHECK] : CHECK_SCRIPTS.filter((name) => scripts[name]);
-  return { prepare: manager?.prepare ?? '', check: named.map((name) => `${run} ${name}`).join(' && '), from: manager?.lock ?? 'package.json' };
+  const app = APP_SCRIPTS.find((name) => scripts[name]);
+  return { prepare: manager?.prepare ?? '', check: named.map((name) => `${run} ${name}`).join(' && '), from: manager?.lock ?? 'package.json', dev: app ? `${run} ${app}` : '' };
 }
 
 const PYTHON_MANAGERS = [
@@ -74,22 +76,22 @@ const PYTHON_MANAGERS = [
 ];
 function ofPython(repo: string): Suggested | null {
   const manager = PYTHON_MANAGERS.find((x) => has(repo, x.lock));
-  if (manager) return { prepare: manager.prepare, check: manager.check, from: manager.lock };
+  if (manager) return { prepare: manager.prepare, check: manager.check, from: manager.lock, dev: '' };
   const tested = has(repo, 'pytest.ini') || text(repo, 'pyproject.toml').includes('[tool.pytest');
-  return tested ? { prepare: '', check: 'python -m pytest', from: has(repo, 'pytest.ini') ? 'pytest.ini' : 'pyproject.toml' } : null;
+  return tested ? { prepare: '', check: 'python -m pytest', from: has(repo, 'pytest.ini') ? 'pytest.ini' : 'pyproject.toml', dev: '' } : null;
 }
 
 const MAKE_TARGETS = ['check', 'test'];
 function ofMake(repo: string): Suggested | null {
   const rules = text(repo, 'Makefile');
   const target = MAKE_TARGETS.find((name) => new RegExp(`^${name}:`, 'm').test(rules));
-  return target ? { prepare: '', check: `make ${target}`, from: 'Makefile' } : null;
+  return target ? { prepare: '', check: `make ${target}`, from: 'Makefile', dev: '' } : null;
 }
 
 const KINDS: ((repo: string) => Suggested | null)[] = [
   ofNode,
-  (repo) => (has(repo, 'Cargo.toml') ? { prepare: 'cargo fetch', check: 'cargo test', from: 'Cargo.toml' } : null),
-  (repo) => (has(repo, 'go.mod') ? { prepare: 'go mod download', check: 'go vet ./... && go test ./...', from: 'go.mod' } : null),
+  (repo) => (has(repo, 'Cargo.toml') ? { prepare: 'cargo fetch', check: 'cargo test', from: 'Cargo.toml', dev: 'cargo run' } : null),
+  (repo) => (has(repo, 'go.mod') ? { prepare: 'go mod download', check: 'go vet ./... && go test ./...', from: 'go.mod', dev: 'go run .' } : null),
   ofPython,
   ofMake,
 ];

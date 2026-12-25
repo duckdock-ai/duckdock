@@ -32,6 +32,20 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Install for the model checker is where you wait.** A task whose model check lacks the checker TLC shows Install TLC
+  on its decision bar and its stopped bar too, not only when it asks or is held, and under a statechart that could not
+  be checked.
+- **A commands draft shows rows.** The lead agent's draft of the project commands showed its Commands field as JSON;
+  it now shows a row per command with its name and its command line.
+- **A command row keeps Start and Stop while you edit it.** Editing the name or the line of a saved command no longer
+  hides its button; it still starts and stops the saved command.
+- **The command line hint follows the project.** The empty command row suggested `bun run dev` in every project; it
+  now suggests the project's own (`npm run dev` in an npm project), or a plain hint when DuckDock knows none.
+- **Draft playback stays in view.** A draft taller than the panel could not be scrolled, so in the stacked layout the
+  pointer drew its ring over the chat for fields below the fold; the draft now scrolls inside its own card and the
+  pointer brings each field into view. At 1024 px the draft's buttons wrap instead of cutting off "Do not save".
+- **Toasts keep clear of action bars.** A toast such as the mode change Undo now rises above a draft's Save bar
+  instead of covering it.
 - **A model-check worker reports the Java DuckDock found.** When only the checker TLC was missing, a worker ran
   `java -version` in its own shell, which cannot see the Java DuckDock uses, and reported "needs Java 11" on a machine
   with Java 21. The answer of `model_check` now says which Java DuckDock found and runs the checker with, and tells the

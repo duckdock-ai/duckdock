@@ -59,7 +59,8 @@ import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/Dropdo
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
-import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
+import { HeldBar, lacksModelTool, QuestionBar, StoppedBar } from './WaitBars';
+import { ModelTool } from '../platform/ModelTool';
 import { agentLine, api, BRIEF_FIELDS, type BriefField, tellTask, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
@@ -362,6 +363,7 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const approve = (reason?: string) => act(api(`/tasks/${task.id}/approve`, 'POST', { undoable: true, ...(form ? { values: answers } : {}), ...(reason ? reasonOf(task.gate, reason) : {}) }));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={sending} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
+      {lacksModelTool(task) && <div className="decision-form"><ModelTool /></div>}
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
     </DecisionBar>
   );
