@@ -5,6 +5,7 @@ import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
 import type { ModelErrorKind } from './duckdock/transcript.js';
 import type { SubagentSpend } from '../runSpend.js';
+import type { ToolApp } from '../mcpApps.shared.js';
 export const SUMMARY_CHARS = 160;
 export const RESULT_TEXT_CHARS = 500;
 export const RESULT_OUTPUT_CHARS = 6000;
@@ -112,7 +113,7 @@ export type AgentEvent =
   | { type: 'thinking'; text: string }
   | { type: 'draft'; draft: Drafted }
   | { type: 'tool_call'; name: string; summary: string; id?: string; input?: unknown }
-  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: Picture[]; data?: unknown; ms?: number }
+  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: Picture[]; data?: unknown; ms?: number; app?: ToolApp }
   | { type: 'subagent'; spend: SubagentSpend }
   | { type: 'usage'; turns: number }
   | { type: 'limited'; until: number | null }
