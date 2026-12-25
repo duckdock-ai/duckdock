@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "14f61fba-a4e4-49b4-9dda-72a60f3e85cf",
+  "id": "71950093-a182-4428-af48-95e9d1c9dcec",
   "prevIds": [
-    "c21b90e7-f949-4e75-8db2-65a1670b3742"
+    "14f61fba-a4e4-49b4-9dda-72a60f3e85cf"
   ],
   "ddl": [
     {
@@ -11046,7 +11046,7 @@
     },
     {
       "table": "permission_rules",
-      "name": "permission_rules_scope",
+      "name": "permission_rules_scope_kind",
       "columns": [
         {
           "value": "scope",
@@ -11054,6 +11054,10 @@
         },
         {
           "value": "scope_id",
+          "isExpression": false
+        },
+        {
+          "value": "kind",
           "isExpression": false
         }
       ],
