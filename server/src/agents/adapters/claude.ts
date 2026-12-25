@@ -84,14 +84,15 @@ export const addedContext = (added: string) => (added ? { hookSpecificOutput: { 
 
 export function optionsFor(spec: RunSpec, turns: Turns): Options {
   const guard = failsClosed(spec.guard);
-  const near = spec.rulesGiven ?? nearRulesOnce(spec.cwd, claudeReads(spec.repoSettings === true));
+  const ownSettings = spec.repoSettings === true && spec.rulesHeld !== true;
+  const near = spec.rulesGiven ?? nearRulesOnce(spec.cwd, claudeReads(ownSettings), spec.rulesFiles);
   const known = spec.knowledgeGiven ?? knowledgeOnce(spec.nearKnowledge);
   const options: Options = {
     cwd: spec.cwd,
     abortController: spec.abort,
     permissionMode: 'acceptEdits',
-    settingSources: claudeSettingSources(spec.repoSettings === true),
-    systemPrompt: spec.base === 'none' ? spec.systemPrompt : { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(spec.repoSettings === true))].filter(Boolean).join('\n\n') },
+    settingSources: claudeSettingSources(ownSettings),
+    systemPrompt: spec.base === 'none' ? spec.systemPrompt : { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(ownSettings), spec.rulesFiles)].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...(spec.maxOutput ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(spec.maxOutput) } : {}), ...quietAt(spec.at) }),
