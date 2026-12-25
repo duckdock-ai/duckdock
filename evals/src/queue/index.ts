@@ -120,7 +120,7 @@ async function grade(context: GradeContext) {
   return score.grade();
 }
 
-const referenceMade = (): MadeTask[] => PIECES.map((one) => ({ id: one.key, project: 'text-kit', title: titleOf(one), description: '', objective: '', kind: 'task', parent: null, needs: one.needs, writes: true, delivers: true, route: ROUTE, started: true, followUp: false, changesFiles: true, pages: 0, skills: [] }));
+const referenceMade = (): MadeTask[] => PIECES.map((one) => ({ id: one.key, project: 'text-kit', title: titleOf(one), description: '', objective: '', kind: 'task', parent: null, needs: one.needs, writes: true, delivers: true, route: ROUTE, started: true, followUp: false, changesFiles: true, pages: 0, skills: [], criteria: [] }));
 const referenceQueue = (): QueueFacts => ({ tasks: PIECES.length, done: PIECES.length, dependent: PIECES.filter((one) => one.needs.length).length, deps_checked: PIECES.flatMap((one) => one.needs).length, deps_broken: [], conflicts: 0, conflicts_by_agent: 0, conflicts_left: 0, asks: 0, for_me: PIECES.length, attention: 0, waits: { accept: PIECES.length } });
 
 export const twentyTasks: BatteryTask = {

@@ -831,6 +831,7 @@ export interface Dict {
     silent: string;
     edit: string;
     runningAt: (url: string) => string;
+    linePlaceholder: string;
   };
   followed: {
     title: string;

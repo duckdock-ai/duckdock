@@ -622,7 +622,7 @@ const en: Dict = {
   commands: {
     title: 'Project commands',
     hint: 'Commands you start with one press: a dev server, tests in watch mode, a build. Start and stop a saved command here, or from Activity at the bottom of the sidebar. Each runs in the project folder, gets a free port in the PORT variable and keeps running until it is stopped. The lead agent can add and start a command when you ask.',
-    name: 'Name', line: 'Command', add: 'Add a command', remove: (name) => `Remove the command ${name}`, saved: 'Commands saved',
+    name: 'Name', line: 'Command', linePlaceholder: 'The shell line to run', add: 'Add a command', remove: (name) => `Remove the command ${name}`, saved: 'Commands saved',
     mark: (n) => (n ? `Commands ${n}` : 'Commands'), none: 'The project has no commands yet. Add them in the settings, or ask the agent: "add a dev command".',
     start: 'Start', output: 'Output', hideOutput: 'Hide the output', silent: 'Nothing printed yet',  edit: 'Edit the commands', runningAt: (url) => `Running at ${url}`,
   },

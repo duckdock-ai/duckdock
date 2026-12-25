@@ -11,9 +11,10 @@ import { diffLines } from './diffLines';
 import { isMarked, pointAt, pointClear, pointMark } from './AgentPointer';
 import { DRAFT_PACES, FASTER, fieldPlay, fieldsPlayed, paceFrom, type DraftPace } from './pace';
 import { api } from './api';
+import { actionBarMark } from './actionBar';
 import { draftWalk } from './draftWalk';
 import { useT, type Dict } from './i18n';
-import { linesOf, listOf, namesOf, sentenceOf, shapeOf, type FieldSpec, type Namer } from './draftFields';
+import { linesOf, listOf, namesOf, rowKeysOf, sentenceOf, shapeOf, type FieldSpec, type Namer } from './draftFields';
 import type { State } from './api';
 import { ProjectBadge, projectInput } from './projectBadge';
 
@@ -274,7 +275,7 @@ export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (
   const play = usePlaying();
   const moving = play.draftId === draft.id && play.open > 0;
   return (
-    <div className="draft-note" role="status">
+    <div className="draft-note" role="status" {...actionBarMark()}>
       <span className="agent-dot" />
       <Text type="supporting">{draft.done ? t.drafts.replayed(t.chat.agent) : t.drafts.note(t.chat.agent)}</Text>
       <span className="draft-note-acts">
@@ -324,6 +325,24 @@ function NamesField({ label, names }: { label: string; names: string[] }) {
 function GroupField({ t, value, onChange }: { t: Dict; value: Record<string, string>; onChange: (value: unknown) => void }) {
   return <div className="draft-group">{Object.entries(value).map(([key, text]) => <TextField key={key} label={labelOf(t, key)} value={text} onChange={(next) => onChange({ ...value, [key]: next })} />)}</div>;
 }
+type Row = Record<string, string>;
+const rowsOf = (value: unknown): Row[] => (Array.isArray(value) ? value.map((row: unknown) => (row && typeof row === 'object' ? Object.fromEntries(Object.entries(row).map(([key, one]) => [key, String(one)])) : {})) : []);
+function RowsField({ t, label, value, onChange }: { t: Dict; label: string; value: unknown; onChange: (value: unknown) => void }) {
+  const keys = rowKeysOf(value) ?? [];
+  const rows = rowsOf(value);
+  const write = (at: number, key: string, text: string) => onChange(rows.map((row, i) => (i === at ? { ...row, [key]: text } : row)));
+  return (
+    <div className="draft-rows">
+      <Text type="label">{label}</Text>
+      <div className="draft-row draft-row-head">{keys.map((key) => <Text key={key} type="supporting" color="secondary">{labelOf(t, key)}</Text>)}</div>
+      {rows.map((row, i) => (
+        <div key={i} className="draft-row">
+          {keys.map((key) => <TextInput key={key} label={`${labelOf(t, key)} ${i + 1}`} isLabelHidden value={row[key] ?? ''} onChange={(text) => write(i, key, text)} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
 function DraftField({ name, spec, value, namer, onChange }: FieldProps) {
   const t = useT();
   const label = labelOf(t, name);
@@ -334,6 +353,7 @@ function DraftField({ name, spec, value, namer, onChange }: FieldProps) {
   if (shape === 'number') return <NumberInput label={label} value={typeof value === 'number' ? value : 0} onChange={onChange} />;
   if (shape === 'text') return <TextField label={label} value={value} onChange={onChange} />;
   if (shape === 'list') return <ListField label={label} hint={t.drafts.listHint} value={listOf(value) ?? []} onChange={onChange} />;
+  if (shape === 'rows') return <RowsField t={t} label={label} value={value} onChange={onChange} />;
   if (shape === 'group' && value && typeof value === 'object' && !Array.isArray(value)) return <GroupField t={t} value={Object.fromEntries(Object.entries(value).map(([key, one]) => [key, String(one)]))} onChange={onChange} />;
   return <JsonField label={label} value={value} onChange={onChange} />;
 }

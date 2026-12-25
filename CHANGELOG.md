@@ -36,6 +36,36 @@ version is cut is in `RELEASING.md`.
   selected box shows on its links were put at the middle of each line and often covered another box's name. A label
   now moves along its own line to the nearest place clear of every box and group title, and stays at the middle when
   nothing is in the way.
+- **Install for the model checker is where you wait.** A task whose model check lacks the checker TLC shows Install TLC
+  on its decision bar and its stopped bar too, not only when it asks or is held, and under a statechart that could not
+  be checked.
+- **A commands draft shows rows.** The lead agent's draft of the project commands showed its Commands field as JSON;
+  it now shows a row per command with its name and its command line.
+- **A command row keeps Start and Stop while you edit it.** Editing the name or the line of a saved command no longer
+  hides its button; it still starts and stops the saved command.
+- **The command line hint follows the project.** The empty command row suggested `bun run dev` in every project; it
+  now suggests the project's own (`npm run dev` in an npm project), or a plain hint when DuckDock knows none.
+- **Draft playback stays in view.** A draft taller than the panel could not be scrolled, so in the stacked layout the
+  pointer drew its ring over the chat for fields below the fold; the draft now scrolls inside its own card and the
+  pointer brings each field into view. At 1024 px the draft's buttons wrap instead of cutting off "Do not save".
+- **Toasts keep clear of action bars.** A toast such as the mode change Undo now rises above a draft's Save bar
+  instead of covering it.
+- **A model-check worker reports the Java DuckDock found.** When only the checker TLC was missing, a worker ran
+  `java -version` in its own shell, which cannot see the Java DuckDock uses, and reported "needs Java 11" on a machine
+  with Java 21. The answer of `model_check` now says which Java DuckDock found and runs the checker with, and tells the
+  worker not to check it again on its own.
+- **The model check points to an Install that is there.** "What to do" and the waiting message said "press Install on
+  the task", where there was no such button; they now point to Settings › Models › Model check.
+- **Statechart states read as words.** A state named by its variables showed TLA+ values such as
+  `done: (a :> FALSE @@ b :> FALS…`; functions and records now read as their keys and values ("done: a no, b no"), or
+  as a count when they are long ("3 of 5 yes").
+- **A step of an epic is checked by its own criteria.** The criteria of the epic were listed under the step's own,
+  so a scaffold step was sent back for features later steps build. A task of an epic now reads the epic's criteria
+  apart, as the goal the tasks meet together, and the lead agent gives each task only the criteria its own work can
+  meet and puts what only the whole can show on the epic.
+- **The lead's dev command starts the app and nothing else.** The lead agent saved `npm ci && npm run dev`, which
+  reinstalled the dependencies on every start; it now proposes installing as a separate named command.
+
 - **Pictures an agent makes stay in its work.** On a run with a browser, DuckDock moved every new PNG or JPEG out
   of the working copy into the task's screenshots, so renders and other pictures the agent made on purpose were never
   merged. Now only the screenshots the browser itself saved are moved; every other picture stays where the agent put it.

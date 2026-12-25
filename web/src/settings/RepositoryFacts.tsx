@@ -6,7 +6,7 @@ import { SettingRow } from '../platform/SettingRows';
 import { api, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 
-interface Suggested { prepare: string; check: string; from: string }
+interface Suggested { prepare: string; check: string; from: string; dev: string }
 interface Facts {
   remote: { url: string; host: string } | null;
   default_branch: string;
@@ -24,10 +24,15 @@ function Fact({ name, children, action }: { name: string; children: ReactNode; a
 
 interface FactsProps { project: Project; draft: RepositoryDraft; branches: string[]; onTake: (patch: Partial<RepositoryDraft>) => void }
 
-export function ProjectCommands({ project, draft, branches, onTake }: FactsProps) {
-  const t = useT();
+export function useRepositoryFacts(project: Pick<Project, 'id' | 'base_branch'>): Facts | null {
   const [facts, setFacts] = useState<Facts | null>(null);
   useEffect(() => { api<Facts>(`/projects/${project.id}/repository`).then(setFacts).catch(() => setFacts(null)); }, [project.id, project.base_branch]);
+  return facts;
+}
+
+export function ProjectCommands({ project, draft, branches, onTake }: FactsProps) {
+  const t = useT();
+  const facts = useRepositoryFacts(project);
   const suggested = facts?.suggested;
   return (
     <>

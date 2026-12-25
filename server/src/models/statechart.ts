@@ -12,33 +12,53 @@ const OPENERS: Record<string, string> = { '{': '}', '<': '>', '[': ']', '(': ')'
 const SEQUENCE = /^<<([\s\S]*)>>$/;
 const SET = /^\{([\s\S]*)\}$/;
 const RECORD = /^\[([\s\S]*)\]$/;
+const FUNCTION = /^\(([\s\S]*:>[\s\S]*)\)$/;
+const COMMA = ',';
+const FUNCTION_JOIN = '@@';
+const MAPS_TO = /^([\s\S]*?)\s*(?:\|->|:>)\s*([\s\S]*)$/;
+const MAX_LISTED = 4;
 const ARROWS = /\|->|:>/g;
+const TRUE = 'TRUE';
+const FALSE = 'FALSE';
 
 const bare = (value: string) => value.replace(/^"(.*)"$/, '$1');
 const fits = (vars: Vars, when: Record<string, string>) => Object.entries(when).every(([name, value]) => bare(vars[name] ?? '') === value);
 
-function topLevel(inner: string): number {
-  if (!inner.trim()) return 0;
+function topParts(inner: string, separator: string): string[] {
+  if (!inner.trim()) return [];
+  const scanned = inner.replace(ARROWS, (arrow) => ' '.repeat(arrow.length));
+  const parts: string[] = [];
   let depth = 0;
   let quoted = false;
-  let parts = 1;
-  for (const char of inner.replace(ARROWS, ' ')) {
+  let from = 0;
+  for (let at = 0; at < scanned.length; at += 1) {
+    const char = scanned.charAt(at);
     if (char === '"') quoted = !quoted;
     else if (quoted) continue;
     else if (char in OPENERS) depth += 1;
     else if (Object.values(OPENERS).includes(char)) depth -= 1;
-    else if (char === ',' && depth === 0) parts += 1;
+    else if (depth === 0 && scanned.startsWith(separator, at)) { parts.push(inner.slice(from, at)); from = at + separator.length; }
   }
-  return parts;
+  return [...parts, inner.slice(from)].map((part) => part.trim());
 }
+
+function mapSummary(entries: string[], counted: (n: number) => string): string {
+  const pairs = entries.map((entry) => MAPS_TO.exec(entry)).map((found) => ({ key: bare(found?.[1] ?? ''), value: (found?.[2] ?? '').trim() }));
+  if (pairs.length <= MAX_LISTED) return pairs.map(({ key, value }) => `${key} ${valueSummary(value)}`).join(', ');
+  if (pairs.every(({ value }) => value === TRUE || value === FALSE)) return m().chartValue.yesOf(pairs.filter(({ value }) => value === TRUE).length, pairs.length);
+  return counted(pairs.length);
+}
+
 export function valueSummary(raw: string): string {
   const value = raw.trim();
   const many = SEQUENCE.exec(value)?.[1] ?? SET.exec(value)?.[1];
-  if (many !== undefined) { const n = topLevel(many); return n ? m().chartValue.items(n) : m().chartValue.none; }
+  if (many !== undefined) { const n = topParts(many, COMMA).length; return n ? m().chartValue.items(n) : m().chartValue.none; }
   const record = RECORD.exec(value)?.[1];
-  if (record !== undefined) return m().chartValue.fields(topLevel(record));
-  if (value === 'TRUE') return m().chartValue.yes;
-  if (value === 'FALSE') return m().chartValue.no;
+  if (record !== undefined) return mapSummary(topParts(record, COMMA), m().chartValue.fields);
+  const mapped = FUNCTION.exec(value)?.[1];
+  if (mapped !== undefined) return mapSummary(topParts(mapped, FUNCTION_JOIN), m().chartValue.entries);
+  if (value === TRUE) return m().chartValue.yes;
+  if (value === FALSE) return m().chartValue.no;
   const text = bare(value);
   return text.length > SHORT_VALUE ? `${text.slice(0, SHORT_VALUE)}…` : text;
 }
