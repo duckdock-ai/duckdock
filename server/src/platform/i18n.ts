@@ -1210,6 +1210,7 @@ A server started in your own shell is seen by nobody, is not cleaned up and, in 
   rulesTruncated: (kb: number, readKb: number) => `[File truncated at ${readKb} KB: it is ${kb} KB and only the first ${readKb} KB are above. Read the rest yourself if the task needs it.]`,
   rulesCut: (file: string, kb: number, readKb: number) => `${file} is ${kb} KB; agents read the first ${readKb} KB`,
   repoSettingsHeld: (base: string) => `The repository settings (.claude/, .mcp.json) in the working copy differ from ${base}, so this run goes without them: their hooks and servers run outside the sandbox only as they are in ${base}.`,
+  rulesFromBase: (base: string) => `This task changes AGENTS.md or CLAUDE.md, so the agent reads the project rules as they are where the task branched from ${base}; it sees its own changes to them only as changes.`,
   alsoChangedTitle: 'Also changed',
   unverifiedTitle: 'Not checked',
   outputAsked: (fields: string) => `This step must return data: pass it to report_result as data with these fields (a file is the id attach_file answered):\n${fields}`,

@@ -441,6 +441,13 @@ is read the first time the agent touches a file in it (reads it, changes it, or 
 and its rules come to the agent as a note beside the tool result, so the start of every request stays the
 same. A runtime that reads some of these files by itself is not given them twice.
 
+A task agent reads these files, the guides under `docs/agents` and the glossary as they are where its task
+branched from the base branch, never as the task changed them. A change that rewrites `AGENTS.md` does not
+change the rules its own coder and reviewer follow; the coder sees its edits to the file only as changes, and
+they become rules once the change is merged. When a task changes `AGENTS.md` or `CLAUDE.md`, Claude Code and
+Codex do not read those files themselves for that task: DuckDock gives them the base version, and the task feed
+says so.
+
 A file larger than 40 KB is cut there, and the task feed says which file was cut and how much the agents read;
 `project.repository` lists such files at the root too.
 

@@ -45,7 +45,7 @@ export function nativeTool(tool: NativeTool): LoopTool {
   };
 }
 
-export const systemOf = (spec: RunSpec, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string => [(spec.base ?? 'coding') === 'coding' ? BASE_PROMPT : '', spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.nothing), skillsText(skills)].filter(Boolean).join('\n\n');
+export const systemOf = (spec: RunSpec, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string => [(spec.base ?? 'coding') === 'coding' ? BASE_PROMPT : '', spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.nothing, spec.rulesFiles), skillsText(skills)].filter(Boolean).join('\n\n');
 
 const placeOf = (spec: RunSpec): string[] => (spec.sessionId ? [] : [`Working copy: ${spec.cwd}`]);
 export const promptOf = (spec: RunSpec, notes: string[] = []): Part[] => [...(spec.images ?? []).map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: [...placeOf(spec), ...notes, spec.prompt].join('\n\n') }];
@@ -153,7 +153,7 @@ async function* session(spec: RunSpec, port: ModelPort, bench: Workbench): Async
     const prompt = promptOf({ ...spec, prompt: withCalledSkill(spec.prompt, spec.pluginParts, plugins.place) }, [...bench.notes, ...started.context, ...submitted.context]);
     for await (const ev of runLoop({
       port, model: spec.model, effort: spec.effort, system: systemOf(spec, plugins.skills), tools, prompt, hooks: plugins.loop,
-      maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.halt ? AbortSignal.any([spec.abort.signal, spec.halt]) : spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, streams: spec.streams, compactOnly: spec.compact, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing), nearKnowledge: spec.nearKnowledge,
+      maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.halt ? AbortSignal.any([spec.abort.signal, spec.halt]) : spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, streams: spec.streams, compactOnly: spec.compact, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing, spec.rulesFiles), nearKnowledge: spec.nearKnowledge,
     })) {
       if (ev.type === 'started') { bench.shells.bind(ev.sessionId); plugins.hooks.boundTo(ev.sessionId); }
       yield ev;

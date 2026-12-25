@@ -1,5 +1,5 @@
 import type { Measured } from './contextUsage.js';
-import type { RulesGiven } from './projectRules.js';
+import type { RulesFiles, RulesGiven } from './projectRules.js';
 import type { PluginParts } from './pluginParts.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
@@ -79,6 +79,8 @@ export interface RunSpec {
   tools: Record<string, ToolSpec>;
   withoutTools?: string[];
   repoSettings?: boolean;
+  rulesFiles?: RulesFiles;
+  rulesHeld?: boolean;
   rulesGiven?: RulesGiven;
   nearKnowledge?: NearKnowledge;
   knowledgeGiven?: KnowledgeGiven;
