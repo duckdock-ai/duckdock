@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileInside } from '../../platform/fileInside.js';
 import { m } from '../../platform/i18n.js';
 import { real } from './duckdock/scope.js';
 import { shellPieces } from '../../platform/shellWords.js';
-import { git } from '../../platform/gitRun.js';
+import { git, gitBytes } from '../../platform/gitRun.js';
 import type { KnowledgeGiven, NearKnowledge } from './types.js';
 
 export const MAX_RULES_BYTES = 40_000;
@@ -16,46 +16,112 @@ export const CLAUDE_FOLDER_AGENT_RULES = join('.claude', AGENT_RULES);
 const REPOSITORY_MARK = '.git';
 
 export const kbOf = (bytes: number): number => Math.round(bytes / BYTES_PER_KB);
-const isFile = (root: string, path: string) => fileInside(root, path) !== null;
 const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory();
+
+const cutText = (head: Buffer, size: number): string => `${head.toString('utf8').replace(BROKEN_TAIL, '')}\n\n${m().rulesTruncated(kbOf(size), kbOf(MAX_RULES_BYTES))}`;
 
 export function readable(root: string, asked: string): string | null {
   const path = fileInside(root, asked);
   if (!path) return null;
   const size = statSync(path).size;
   if (size <= MAX_RULES_BYTES) return readFileSync(path, 'utf8');
-  const head = readFileSync(path).subarray(0, MAX_RULES_BYTES).toString('utf8').replace(BROKEN_TAIL, '');
-  return `${head}\n\n${m().rulesTruncated(kbOf(size), kbOf(MAX_RULES_BYTES))}`;
+  return cutText(readFileSync(path).subarray(0, MAX_RULES_BYTES), size);
 }
 
-export const agentRulesFile = (cwd: string): string => (isFile(cwd, join(cwd, AGENT_RULES)) ? AGENT_RULES : CLAUDE_FOLDER_AGENT_RULES);
+export interface RulesFiles {
+  text(root: string, asked: string): string | null;
+  size(root: string, asked: string): number;
+  names(root: string, folder: string): string[];
+}
+
+export const workingCopy: RulesFiles = {
+  text: readable,
+  size: (root, asked) => { const found = fileInside(root, asked); return found ? statSync(found).size : 0; },
+  names: (_root, folder) => (isFolder(folder) ? readdirSync(folder) : []),
+};
+
+interface Watched { paths: string[]; ignored: boolean }
+const RULES_NAMES = [AGENT_RULES, CLAUDE_RULES];
+export const isRulesPath = (path: string): boolean => RULES_NAMES.includes(basename(path));
+const RULES_PATHSPECS: Watched = { paths: RULES_NAMES.map((name) => `:(glob)**/${name}`), ignored: false };
+
+const BATCH_LINE = 0x0a;
+const OBJECT_HEADER = 3;
+const BLOB = 'blob';
+const NOT_FOLLOWED = new Set(['dangling', 'loop', 'symlink', 'notdir']);
+function blobsOf(out: Uint8Array, paths: string[]): Map<string, Buffer> {
+  const bytes = Buffer.from(out);
+  const found = new Map<string, Buffer>();
+  let at = 0;
+  for (const path of paths) {
+    const end = bytes.indexOf(BATCH_LINE, at);
+    if (end < 0) break;
+    const header = bytes.subarray(at, end).toString('utf8').split(' ');
+    at = end + 1;
+    const sized = header.length === OBJECT_HEADER ? header[2] : NOT_FOLLOWED.has(header[0] ?? '') ? header[1] : undefined;
+    if (sized === undefined) continue;
+    const size = Number(sized);
+    if (header.length === OBJECT_HEADER && header[1] === BLOB) found.set(path, bytes.subarray(at, at + size));
+    at += size + 1;
+  }
+  return found;
+}
+
+const treePath = (root: string, asked: string): string | null => {
+  const path = relative(root, resolve(asked));
+  return path.startsWith('..') || isAbsolute(path) ? null : path.split(sep).join('/');
+};
+
+export async function filesAt(cwd: string, commit: string, wanted: (path: string) => boolean): Promise<RulesFiles> {
+  const paths = (await git(cwd, 'ls-tree', '-r', '-z', '--name-only', '--full-tree', commit)).split('\0').filter((path) => path && wanted(path));
+  const asked = paths.map((path) => `${commit}:${path}\n`).join('');
+  const blobs = paths.length ? blobsOf(await gitBytes(cwd, ['cat-file', '--batch', '--follow-symlinks'], asked), paths) : new Map<string, Buffer>();
+  const blobAt = (root: string, file: string) => { const path = treePath(root, file); return path === null ? undefined : blobs.get(path); };
+  return {
+    text: (root, file) => {
+      const blob = blobAt(root, file);
+      if (!blob) return null;
+      return blob.length <= MAX_RULES_BYTES ? blob.toString('utf8') : cutText(blob.subarray(0, MAX_RULES_BYTES), blob.length);
+    },
+    size: (root, file) => blobAt(root, file)?.length ?? 0,
+    names: (root, folder) => {
+      const under = treePath(root, folder);
+      if (under === null) return [];
+      const prefix = under ? `${under}/` : '';
+      return [...blobs.keys()].filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/')).map((path) => path.slice(prefix.length));
+    },
+  };
+}
+
+export const agentRulesFile = (cwd: string, files: RulesFiles = workingCopy): string => (files.text(cwd, join(cwd, AGENT_RULES)) !== null ? AGENT_RULES : CLAUDE_FOLDER_AGENT_RULES);
 
 export interface CutRules { file: string; kb: number; read_kb: number }
-export function cutRules(cwd: string): CutRules[] {
-  return [agentRulesFile(cwd), CLAUDE_RULES].flatMap((file) => {
-    const path = join(cwd, file);
-    const found = fileInside(cwd, path);
-    const size = found ? statSync(found).size : 0;
+export function cutRules(cwd: string, files: RulesFiles = workingCopy): CutRules[] {
+  return [agentRulesFile(cwd, files), CLAUDE_RULES].flatMap((file) => {
+    const size = files.size(cwd, join(cwd, file));
     return size > MAX_RULES_BYTES ? [{ file, kb: kbOf(size), read_kb: kbOf(MAX_RULES_BYTES) }] : [];
   });
 }
 
 export const REPO_SETTINGS_ON = 'on';
 export const trustsRepoSettings = (project: { repo_settings: string }): boolean => project.repo_settings === REPO_SETTINGS_ON;
-const RUNTIME_SETTINGS = ['.claude', '.mcp.json'];
+const RUNTIME_SETTINGS: Watched = { paths: ['.claude', '.mcp.json'], ignored: true };
 const STATUS_PATH_AT = 3;
 export interface KeptFrom { folder: string; paths: string[] }
 const bytesOf = (path: string): Buffer | null => (existsSync(path) && statSync(path).isFile() ? readFileSync(path) : null);
 const sameFile = (one: string, other: string): boolean => { const mine = bytesOf(one); const theirs = bytesOf(other); return mine !== null && theirs !== null && mine.equals(theirs); };
 const keptUnder = (kept: KeptFrom, path: string) => kept.paths.some((one) => path === one || path.startsWith(`${one}/`));
-export async function repoSettingsChanged(cwd: string, base: string, kept: KeptFrom = { folder: cwd, paths: [] }): Promise<boolean> {
+async function changedSince(cwd: string, base: string, { paths, ignored }: Watched, kept: KeptFrom): Promise<boolean> {
   try {
-    const committed = await git(cwd, 'diff', '--name-only', `${base}...HEAD`, '--', ...RUNTIME_SETTINGS);
-    const open = (await git(cwd, 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', ...RUNTIME_SETTINGS)).split('\n').filter(Boolean).map((line) => line.slice(STATUS_PATH_AT));
+    const committed = await git(cwd, 'diff', '--name-only', `${base}...HEAD`, '--', ...paths);
+    const open = (await git(cwd, 'status', '--porcelain', '--untracked-files=all', ...(ignored ? ['--ignored'] : []), '--', ...paths)).split('\n').filter(Boolean).map((line) => line.slice(STATUS_PATH_AT));
     const carried = (path: string) => keptUnder(kept, path) && sameFile(join(cwd, path), join(kept.folder, path));
     return Boolean(committed.trim()) || open.some((path) => !carried(path));
   } catch { return true; }
 }
+const NOTHING_KEPT = (cwd: string): KeptFrom => ({ folder: cwd, paths: [] });
+export const repoSettingsChanged = (cwd: string, base: string, kept: KeptFrom = NOTHING_KEPT(cwd)): Promise<boolean> => changedSince(cwd, base, RUNTIME_SETTINGS, kept);
+export const rulesChanged = (cwd: string, base: string, kept: KeptFrom = NOTHING_KEPT(cwd)): Promise<boolean> => changedSince(cwd, base, RULES_PATHSPECS, kept);
 export const claudeSettingSources = (repoSettings: boolean): 'project'[] => (repoSettings ? ['project'] : []);
 const importLine = (file: string) => new RegExp(`^[ \\t]*@${file.replace('.', '\\.')}[ \\t]*$`, 'gm');
 const imports = (text: string, file: string): boolean => importLine(file).test(text);
@@ -82,10 +148,10 @@ function foldersDown(root: string, to: string): string[] {
   return [root, ...steps.map((_, at) => join(root, ...steps.slice(0, at + 1)))];
 }
 
-function rulesIn(root: string, folder: string, reads: ReadsItself): RulesFile[] {
-  const agentsName = folder === root ? agentRulesFile(folder) : AGENT_RULES;
-  const agents = readable(root, join(folder, agentsName))?.trim() ?? '';
-  const claudeText = readable(root, join(folder, CLAUDE_RULES)) ?? '';
+function rulesIn(root: string, folder: string, reads: ReadsItself, files: RulesFiles): RulesFile[] {
+  const agentsName = folder === root ? agentRulesFile(folder, files) : AGENT_RULES;
+  const agents = files.text(root, join(folder, agentsName))?.trim() ?? '';
+  const claudeText = files.text(root, join(folder, CLAUDE_RULES)) ?? '';
   const claude = claudeText.replace(importLine(AGENT_RULES), '').trim();
   const at = (name: string): RulesFile => {
     const path = join(folder, name);
@@ -98,9 +164,9 @@ function rulesIn(root: string, folder: string, reads: ReadsItself): RulesFile[] 
 
 export const rulesText = (file: RulesFile): string => (file.folder ? m().folderRulesFrom(file.shown, file.folder, file.text) : m().projectRulesFrom(file.shown, file.text));
 
-export function rulesChain(cwd: string, reads: ReadsItself): string {
+export function rulesChain(cwd: string, reads: ReadsItself, files: RulesFiles = workingCopy): string {
   const root = repositoryRoot(cwd);
-  return foldersDown(root, real(cwd)).flatMap((folder) => rulesIn(root, folder, reads)).map(rulesText).join('\n\n');
+  return foldersDown(root, real(cwd)).flatMap((folder) => rulesIn(root, folder, reads, files)).map(rulesText).join('\n\n');
 }
 
 const PATH_KEYS = ['file_path', 'path', 'notebook_path'];
@@ -120,7 +186,7 @@ export function touchedPaths(input: Record<string, unknown>): string[] {
 
 export type NearRules = (paths: string[]) => RulesFile[];
 
-export function nearRules(cwd: string, reads: ReadsItself): NearRules {
+export function nearRules(cwd: string, reads: ReadsItself, files: RulesFiles = workingCopy): NearRules {
   const start = real(cwd);
   const root = repositoryRoot(cwd);
   return (paths) => {
@@ -130,7 +196,7 @@ export function nearRules(cwd: string, reads: ReadsItself): NearRules {
       const folder = isFolder(path) ? path : dirname(path);
       for (const step of foldersDown(root, folder)) {
         if (inside(start, step)) continue;
-        for (const file of rulesIn(root, step, reads)) found.set(file.path, file);
+        for (const file of rulesIn(root, step, reads, files)) found.set(file.path, file);
       }
     }
     return [...found.values()];
@@ -138,8 +204,8 @@ export function nearRules(cwd: string, reads: ReadsItself): NearRules {
 }
 
 export interface RulesGiven { touched(input: Record<string, unknown>): string; forget(): void }
-export function nearRulesOnce(cwd: string, reads: ReadsItself): RulesGiven {
-  const near = nearRules(cwd, reads);
+export function nearRulesOnce(cwd: string, reads: ReadsItself, files: RulesFiles = workingCopy): RulesGiven {
+  const near = nearRules(cwd, reads, files);
   const given = new Set<string>();
   return {
     touched: (input) => near(touchedPaths(input)).filter((file) => !given.has(file.path)).map((file) => { given.add(file.path); return rulesText(file); }).join('\n\n'),

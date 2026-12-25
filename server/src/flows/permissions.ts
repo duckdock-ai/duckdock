@@ -1,4 +1,4 @@
-import { livePermissionRules, livePermissionRulesOf, permissionRuleUsed, revokePermissionRule, type PermissionRule, type RuleScope } from '../db.js';
+import { livePermissionRulesOf, liveTemplateRulesOf, permissionRuleUsed, revokePermissionRule, type PermissionRule, type RuleScope } from '../db.js';
 import { isPreset } from '../shapes/permissionTemplates.shared.js';
 import { m } from '../platform/i18n.js';
 import { ANY, askKindNamed, type AskKind, type Where } from './askKinds.js';
@@ -53,7 +53,7 @@ function standingDecision(weighed: Weighed): Decision | 'none' {
 const PRESET_SCOPES: RuleScope[] = ['task', 'agent', 'step', 'project'];
 const isPresetRule = (rule: PermissionRule) => rule.origin === 'template' && isPreset(rule.template);
 export function presetOwner(scopes: { scope: RuleScope; id: string }[]): { scope: RuleScope; id: string } | null {
-  const presets = livePermissionRules().filter(isPresetRule);
+  const presets = liveTemplateRulesOf(scopes.filter((one) => PRESET_SCOPES.includes(one.scope))).filter(isPresetRule);
   for (const scope of PRESET_SCOPES) {
     const owner = scopes.find((one) => one.scope === scope);
     if (owner && presets.some((rule) => rule.scope === owner.scope && rule.scope_id === owner.id)) return owner;

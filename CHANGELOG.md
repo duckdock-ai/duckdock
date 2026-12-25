@@ -43,6 +43,16 @@ version is cut is in `RELEASING.md`.
   through the desktop app, left the programs it had started running, such as `docker` from the start-up check or a
   dev server, and they kept the data folder busy. They now end with the server however it ends, and the start-up
   check of containers no longer runs inside the data folder.
+- **A task cannot rewrite the rules it is checked against.** Agents read AGENTS.md, CLAUDE.md, the agent guides
+  under `docs/agents`, the glossary and the ADRs from the task's own working copy, so a change that loosened
+  AGENTS.md also loosened the rules its coder followed and its reviewer checked against. Every task agent now reads
+  them as they are where the task branched from the base branch. It still sees its own edits to them as changes.
+  When a task changes AGENTS.md or CLAUDE.md, Claude Code and Codex no longer read those files themselves for that
+  task: DuckDock gives them the base version, and the task feed says so.
+- **Permission checks stay fast as rules pile up.** Every call an agent made read every permission rule of every
+  project and task, so checks got slower the longer DuckDock was used: with ten thousand rules elsewhere a check took
+  about 24 ms instead of under half a millisecond. A check now reads only the rules of its own task, step, agent,
+  project, person and the workspace, and takes the same time however many other rules there are.
 
 ## 0.1.8 — 2026-12-22
 

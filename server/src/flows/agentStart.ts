@@ -20,7 +20,7 @@ import { taskKnowledge, taskPages } from '../knowledge/taskKnowledge.js';
 import { rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
-import { repoSettingsNow } from './repoSettings.js';
+import { repoSettingsNow, rulesOfRun, type RunRules } from './repoSettings.js';
 import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec, type RuntimeNeed } from '../agents/adapters/types.js';
 import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
@@ -178,6 +178,15 @@ const searchesIn = (run: AgentRun, runtime: AgentRuntime, connectionId: string, 
 
 const decisionsGiven = (run: AgentRun): Pick<ToolContext, 'decisions'> => (run.decisions ? { decisions: run.decisions.given.map((one) => one.id) } : {});
 
+async function repositoryReads(run: AgentRun, worktree: string): Promise<{ repoSettings: boolean; rules: RunRules }> {
+  const { task, at: { project }, state: { runId } } = run;
+  const repoSettings = await repoSettingsNow(project, worktree);
+  if (trustsRepoSettings(project) && !repoSettings) addEvent(task.id, 'system', 'dock', m().repoSettingsHeld(project.base_branch), { runId });
+  const rules = await rulesOfRun(project, worktree, run.inPlace === true);
+  if (rules.held) addEvent(task.id, 'system', 'dock', m().rulesFromBase(project.base_branch), { runId });
+  return { repoSettings, rules };
+}
+
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
@@ -204,9 +213,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const linked = linkedProjects(project);
   const { skills, listed, pointer } = taskSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
   if (listed.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(listed.map((s) => s.name).join(', ')), { runId });
-  const repoSettings = await repoSettingsNow(project, worktree);
-  if (trustsRepoSettings(project) && !repoSettings) addEvent(task.id, 'system', 'dock', m().repoSettingsHeld(project.base_branch), { runId });
-  if (!sessionId) for (const cut of cutRules(worktree)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
+  const { repoSettings, rules } = await repositoryReads(run, worktree);
+  if (!sessionId) for (const cut of cutRules(worktree, rules.files)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
   const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools, ownPort: port, ...decisionsGiven(run) };
   const own = runToolParts(ctx, runtime.ownTools === true);
   run.closeBridge = own.close;
@@ -214,7 +222,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const standards = standardsBrief(project.id);
   if (!sessionId) { await refreshDocuments(project.id); announce('baseMoved', { projectId: project.id, by: BASE_MOVE.external }); }
   const known = sessionId ? [] : await taskKnowledge(project.id, fresh, pages, standards.ids);
-  const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
+  const runContext = [...projectGuides(worktree, agent.name, rules.files), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);
@@ -251,6 +259,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     resumedAfterPerson: afterPerson,
     ...withoutToolsOf(run),
     repoSettings,
+    rulesFiles: rules.files,
+    rulesHeld: rules.held,
     ...extensionRunParts(project.id),
     ...limits,
     ...runtimeIsolation(run, placed, isolation),

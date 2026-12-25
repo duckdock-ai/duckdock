@@ -35,6 +35,7 @@ const CODEX_HOME = '.codex';
 const OWN_SANDBOX = 'workspace-write';
 const OWN_READ_SANDBOX = 'read-only';
 const NO_OWN_SANDBOX = 'danger-full-access';
+const NO_OWN_RULES = 'project_doc_max_bytes=0';
 const DECLINED = 'declined';
 const WINDOWS = 'win32';
 
@@ -66,10 +67,10 @@ export const skillPlaceOf = (spec: RunSpec): SkillPlace => ({ projectDir: spec.c
 
 export function argsFor(spec: RunSpec, toolArgs: string[], hook: string, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string[] {
   const asked = withCalledSkill(spec.prompt, spec.pluginParts, skillPlaceOf(spec));
-  const prompt = spec.sessionId ? asked : [spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.agents), skillsText(skills), asked].filter(Boolean).join('\n\n');
+  const prompt = spec.sessionId ? asked : [spec.systemPrompt, rulesChain(spec.cwd, spec.rulesHeld ? READS_ITSELF.nothing : READS_ITSELF.agents, spec.rulesFiles), skillsText(skills), asked].filter(Boolean).join('\n\n');
   const settings = [
     '-c', `sandbox_mode="${spec.isolation || spec.at?.confines ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
-    ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...effortArgs(spec), ...toolArgs,
+    ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...(spec.rulesHeld ? ['-c', NO_OWN_RULES] : []), ...effortArgs(spec), ...toolArgs,
   ];
   return spec.sessionId
     ? ['exec', 'resume', spec.sessionId, '--json', ...settings, prompt]

@@ -1168,6 +1168,7 @@ export interface Messages {
   rulesTruncated: (kb: number, readKb: number) => string;
   rulesCut: (file: string, kb: number, readKb: number) => string;
   repoSettingsHeld: (base: string) => string;
+  rulesFromBase: (base: string) => string;
   alsoChangedTitle: string;
   unverifiedTitle: string;
   outputAsked: (fields: string) => string;
