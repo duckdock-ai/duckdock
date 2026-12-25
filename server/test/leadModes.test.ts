@@ -1,6 +1,6 @@
 import { currentConversation } from '../src/db.js';
 import { signedBy } from '../src/people/people.ee.js';
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createProject, listChat, listTasks, openConversation, updateConversation, type Conversation } from '../src/db.js';
 import { dockTools } from '../src/chat/leadTools.js';
@@ -10,10 +10,15 @@ import { actionOf } from '../src/chat/action.shared.js';
 import { CommandError, run, type LeadMode } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 import { scratch } from './kit/temp.js';
+import { fakeRequestCheck } from './kit/requestCheck.js';
 
 const repo = scratch('modes');
 const project = createProject({ name: 'Modes', repo_path: repo, base_branch: 'main', slots: 1 });
 const operator = { kind: 'operator' as const };
+const WISH = 'would be nice';
+const UNREADABLE = 'when you can';
+const check = fakeRequestCheck((words) => (words.includes(UNREADABLE) ? 'fails' : words.includes(WISH) ? 'no' : 'yes'));
+afterAll(() => check.stop());
 
 function conversationIn(mode?: LeadMode): Conversation {
   const conversation = openConversation(project.id, signedBy());
@@ -93,4 +98,30 @@ test('in Plan a change the person asks for is made too', async () => {
   await leadTool(conversationIn('ask'), 'create_task', 'create a task for the login page')({ ...task('Login page'), person_asked: 'create a task for the login page' });
   expect(titled('Login page')).toHaveLength(1);
   expect(titled('Login page')[0]?.status).toBe('backlog');
+});
+
+const WISHED = 'Something like the @daily shortcuts would be nice in our cron parser, with tests. Anything I am missing?';
+
+test('in Discuss words that only describe a wish are not a request: the change goes on the card and the lead is told why', async () => {
+  const before = proposals().length;
+  const said = await leadTool(conversationIn('read'), 'create_task', WISHED)({ ...task('Daily shortcuts'), person_asked: 'Something like the @daily shortcuts would be nice in our cron parser' });
+  expect(said).toContain('does not ask you to make or do something now');
+  expect(said).toContain('Do it');
+  expect(titled('Daily shortcuts')).toHaveLength(0);
+  expect(proposals().length).toBe(before + 1);
+});
+
+test('in Discuss a request that cannot be checked waits on the card, and the lead is told so', async () => {
+  const said = await leadTool(conversationIn('read'), 'create_task', 'Add a footer when you can.')({ ...task('Footer'), person_asked: 'Add a footer when you can' });
+  expect(said).toContain('could not check');
+  expect(titled('Footer')).toHaveLength(0);
+});
+
+test('the words of one request are checked once for every task of its chain', async () => {
+  const chain = 'add a due date, sort by it, then show it on the card';
+  const createTask = leadTool(conversationIn('read'), 'create_task', chain);
+  const before = check.quoted.length;
+  for (const title of ['Due date', 'Sort by due date', 'Due date on the card']) await createTask({ ...task(title), person_asked: chain });
+  expect(check.quoted.length).toBe(before + 1);
+  expect(['Due date', 'Sort by due date', 'Due date on the card'].map((title) => titled(title).length)).toEqual([1, 1, 1]);
 });

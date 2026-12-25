@@ -70,9 +70,9 @@ export function Frame({ data }: NodeProps<FrameNode>) {
 }
 
 export type RoutedEdge = Edge<{ points: Point[] }, 'routed'>;
-function Routed({ data, markerEnd }: EdgeProps<RoutedEdge>) {
+function Routed({ data, markerEnd, markerStart }: EdgeProps<RoutedEdge>) {
   const path = pathOf(data?.points ?? []);
-  return <><path className="cc-casing" d={path} /><BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} /></>;
+  return <><path className="cc-casing" d={path} /><BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(markerStart ? { markerStart } : {})} /></>;
 }
 const edgeTypes = { routed: Routed };
 
@@ -81,7 +81,8 @@ export function edgesOf(laid: Laid, picked: string | null, drawing: (arrow: Arro
   return laid.arrows.map((arrow): RoutedEdge => {
     const hot = picked !== null && (arrow.from === picked || arrow.to === picked);
     const { kind, ink } = drawing(arrow);
-    return { id: arrow.id, source: arrow.from, target: arrow.to, type: 'routed', data: { points: arrow.points }, markerEnd: { type: MarkerType.ArrowClosed, color: ink }, className: `cc-edge ${kind}${hot ? ' hot' : picked ? ' dim' : ''}`, zIndex: Number(hot), animated: hot, selectable: false };
+    const marker = { type: MarkerType.ArrowClosed, color: ink };
+    return { id: arrow.id, source: arrow.from, target: arrow.to, type: 'routed', data: { points: arrow.points }, markerEnd: marker, ...(arrow.both ? { markerStart: marker } : {}), className: `cc-edge ${kind}${hot ? ' hot' : picked ? ' dim' : ''}`, zIndex: Number(hot), animated: hot, selectable: false };
   });
 }
 export function dimmed<T extends Node>(nodes: T[], laid: Laid, picked: string | null): T[] {

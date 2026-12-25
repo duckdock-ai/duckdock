@@ -44,11 +44,12 @@ export function valueSummary(raw: string): string {
 }
 
 interface Named { path: string[]; phase: string }
-function nameOf(vars: Vars, rules: NameRule[], shows: string[]): Named {
+function nameOf(vars: Vars, rules: NameRule[], shows: string[], start: Vars | undefined): Named {
   const rule = rules.find((r) => fits(vars, r.when));
   if (rule) return { path: rule.name, phase: rule.phase ?? '' };
   const names = shows.length ? shows.filter((name) => name in vars) : Object.keys(vars);
-  return { path: [names.map((name) => `${name}: ${valueSummary(vars[name] ?? '')}`).join(', ')], phase: '' };
+  const changed = start ? names.filter((name) => vars[name] !== start[name]) : [];
+  return { path: [(changed.length ? changed : names).map((name) => `${name}: ${valueSummary(vars[name] ?? '')}`).join(', ')], phase: '' };
 }
 
 export function graphOfTraces(broken: Broken[]): StateGraph {
@@ -66,8 +67,9 @@ export function graphOfTraces(broken: Broken[]): StateGraph {
 interface Projection { region: ChartRegion; idOf: (vars: Vars) => string }
 function project(graph: StateGraph, name: string, rules: NameRule[], at: { manifest: Manifest; prefix: string }): Projection {
   const ids = new Map<string, ChartState>();
+  const start = graph.states.find((state) => state.initial)?.vars;
   const stateOf = (vars: Vars): ChartState => {
-    const named = nameOf(vars, rules, at.manifest.shows);
+    const named = nameOf(vars, rules, at.manifest.shows, start);
     const key = named.path.join(JOIN);
     const known = ids.get(key);
     if (known) return known;

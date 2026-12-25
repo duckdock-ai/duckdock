@@ -11,73 +11,219 @@ version is cut is in `RELEASING.md`.
   through the desktop app, left the programs it had started running, such as `docker` from the start-up check or a
   dev server, and they kept the data folder busy. They now end with the server however it ends, and the start-up
   check of containers no longer runs inside the data folder.
-- **Finished work is no longer marked "Ended without a report" too early.** A worker that changed files and ended
-  with a message instead of `report_result` was taken at its word at once, so the request to report never came and
-  the task said it ended without a report. It now gets that one request first; only if it still does not report is its
-  message the account. A run that stops to wait for the person's answer no longer writes its message as a report, and
-  a summary taken from a message is cut at a whole word, not in the middle of one.
-- **A statechart can be read.** It opens fitted to its frame instead of wider than the panel; a state no view rule
-  names shows a short summary of its variables ("tasks: 2 items, filter: done") instead of the whole record, so
-  states that differ only inside a record are drawn once; and a step sentence used on many arrows is written once
-  under the chart, with a letter on each arrow.
-- **A model's badge says what stops its check.** Before the checker is installed it says "The checker is not
-  installed" or "Java is missing" instead of "The check failed", a model not yet confirmed against the code says so,
-  and the details are read now instead of keeping an older message.
-- **The Run timeline says what happened.** A step that waited for a decision and was answered says "answered", and a
-  finished step of DuckDock says "passed" instead of "next".
-- **The decision bar explains what is missing.** "Goals: missing" and the other open evidence are explained under
-  Details, and a long list of links the report names no longer runs under Send back.
-- **The list view gives its room to the titles.** Columns empty in every row are left out, and the hover actions no
-  longer keep a wide empty column at the end.
-- **The screen buttons of the sidebar show their hint inside the window** at narrow widths.
-- **A draft of the lead agent reads like a form for people.** Its fields have names and values a person uses: "Agent",
-  "Epic", "Waits for", "Acceptance" one per line, the agent and the tasks by their names, and no help written for the
-  model, no JSON and no command names. A plan whose tasks wait for each other is now one draft: a task can name an
-  earlier task of the same draft before it exists. The working line shows the draft's summary instead of its raw input.
-- **The chat follows the newest message.** Sending a message brings the chat back to the bottom and it keeps following
-  the answer; "new below" shows only while the person reads higher up.
-- **The replay of what the lead agent did stays where the person is.** It plays only for the answer the person is
-  waiting for, never for a change the lead agent makes later on its own, and "Skip the replay" also skips the rest of
-  that answer. What the person saved from a draft is no longer counted as changes made while they were busy.
-- **The confirmation in the chat is clear.** It names the action and the task by its title, without a command name or
-  an id; Allow is chosen at first and Answer works at once; a step that waits for the answer no longer counts as failed;
-  and the answer is no longer repeated as a message of the person.
-- **For me counts an open draft.** It no longer says that nothing waits while a draft waits to be saved, and tasks that
-  wait for other tasks are listed under "Starts after other tasks" instead of "Going on now".
-- **Adding a project later leads to a usable app.** After "Add a project later" the app showed a blank page, and a reload
-  brought the introduction back. It now opens a page that says there is no project yet, with Add a project, Connect a
-  model, Agents and Settings; Settings and Agents work without a project, and the introduction stays away.
-- **The sandbox proxy reaches every address a name resolves to.** It connected only to the first address, so a name
-  such as `localhost` that resolves to `::1` first could not reach a server listening on IPv4 only. It now tries the
-  addresses in order. Every private address of the name is checked before any of them is reached, and only checked
-  addresses are connected to.
-- **"Allow always here" settles the command that was asked.** For `npm -v` the rule kept was `npm`, which matched
-  only a bare `npm`, so the same question came back. When a flag comes before the subcommand, the rule now keeps the
-  words asked and what may follow them (`npm -v *`), and no answer is offered as remembered unless its rule allows
-  the very command asked.
-- **Reading under Ask no longer asks.** A compound read such as `ls -la src && cat a 2>/dev/null; sed -n 1,40p f`
-  asked because `sed` was not on the read-only list. `sed -n` that only prints lines (`12p`, `1,40p`) is now a read;
-  one with a script, `-i` or `-e` still asks.
-- **A quick answer no longer restarts the agent.** A task agent that asks now waits up to 90 seconds for the answer
-  in the same turn: the command runs, or is refused with your note, and the agent goes on. With two questions in a
-  small task the time from answer to the agent's next step fell from 3.5–4.2 s to 1.7–1.8 s, and the run is not
-  ended and started again. Without an answer in that time the task waits for you as before.
-- **Every new project starts on Auto.** A plain folder without git started on Ask; it now starts on Auto like any
-  other project, since its work runs in a copy with the same sandbox, diff and rollback.
-- **Agents can run and check a dev server.** Node stopped at start in a process an agent started through DuckDock,
-  because the sandbox hid the file its output goes to, and the run's browser got the page for every file a dev
-  server serves, because the proxy passed the full address on. Both are fixed: a Vite server an agent starts with
-  `start_process` on its `PORT` now opens in its browser. Every working agent is told how to run a dev server
-  through DuckDock, and that no setting lets its own shell listen on a port, so it no longer sends you to look for
-  one. The lead agent plans a check in a browser only for an agent that has one.
-- **Dev servers stop with DuckDock.** A process started by a project command or an agent kept running after DuckDock
-  stopped, holding its port (such as 5173). DuckDock now ends every process it started when it stops.
-- **The prepare and check commands follow the project.** Without them, the lead agent offers the ones the repository
-  shows (`npm ci` and `npm run test` for npm, the pnpm, yarn or bun ones for those), and the setting fields suggest
-  the same instead of bun commands.
-- **Docs: the built interface is served on `DUCKDOCK_PORT`.** `DUCKDOCK_WEB_DIST` was said to use `DUCKDOCK_WEB_PORT`.
-  `bun run build` at the root now builds the interface into `web/dist`.
 
+## 0.1.8 — 2026-12-22
+
+### New
+
+- **Run a model on this computer.** Settings, Models has an "On this computer" block. It reads the machine's graphics
+  card and memory, marks each catalog model as fitting, partly in memory (slower) or too big, lists the ones that fit
+  first, and recommends the strongest one that stays fast, with the reason. One Set up installs a checked engine,
+  downloads the model with pause, resume and cancel, and connects it as "This computer"; the first run offers the same.
+- **A local model behaves like a model you can see.** "This computer" shows the model's load into memory, its window
+  and an Unload button, and a model with no work for 15 minutes leaves memory by itself. Every connection on DuckDock's
+  own runtime shows its window, tool calls and pictures with where each value came from, and you can set or reset
+  each; a model nobody describes counts as 32K until you set it. "Own address" finds what answers at an address before
+  you connect it.
+- **Local models cost $0.** Runs on "This computer", on a local model server at an address on this machine, or on a
+  connection you mark with the new "Runs on this computer" switch count nothing. Any other address on this machine
+  keeps the reference price as an estimate until you mark it, so a paid service behind a local gateway still meets
+  its budget.
+- **Task agents follow the lead's model.** An agent with no account or model of its own runs on the lead agent's
+  account and model while that works, so "Use it" on a model moves the whole team. The Agents and Models screens say
+  "Same as the lead: <model>".
+- **A model for each kind of work.** Settings, Models has one table: the lead agent, then search terms, doubt checks,
+  writing help, daily digest, improvement review, memory review, lesson review, commit messages, pictures, research,
+  compaction and code map lessons. Research starts on a small model and moves to the agent's own model once, with the
+  reason in the task, when it reads the web, runs out of turns or ends without a report.
+- **Pictures from the chat reach the task.** Screenshots you drop in the chat and point at go with the task the lead
+  agent makes, in its description, and the task agent sees them on every runtime, made smaller to a useful size with
+  the full-size file at hand. The task says "1 picture attached" and opens a picture large with zoom.
+- **Plugins work the same on every runtime.** Plugin agents run as sub-agents, plugin hooks run with the plugin's
+  folders in their environment, and `/plugin:skill args` fills in `$ARGUMENTS`, numbered and named arguments and the
+  plugin root on DuckDock's own runtime as on the others. More manifest layouts are read, and skills in
+  `.agents/skills` too; the plugin card says where each part works and offers "Install and build…" for a plugin that
+  ships unbuilt.
+- **A project map.** DuckDock keeps a map of the code on the base branch and updates it as work lands. Agents ask it
+  by words, by area, about one declaration, for the path between two places, for what a change would reach and for
+  what changed since a point; clients that connect from outside over MCP get the same map tools.
+- **The map on Project review.** The code map says which commit it shows and has Rebuild, a search, focus on a group,
+  a card for each area, file and declaration, and keys. "Changed" shows what moved since your last visit, "What
+  depends on this" and "Path from here…" light up the answer, and a Tour walks the code area by area with the files to
+  read first. A file can get a written lesson on request, with its cost shown before anything runs.
+- **Diagrams from the map.** "Draw the areas", "Draw as a diagram" on an area and "Draw what it calls" on a
+  declaration make knowledge diagram pages. They are built without a model and redrawn after every map update, and
+  boxes you moved stay where you put them.
+- **Tasks that touch the same code know of each other.** DuckDock records the files and declarations each task
+  changes. When two tasks meet in the same files, the same declarations, or code where one uses the other, the lead
+  agent and both tasks are told.
+- **Queued work starts apart and says what it waits for.** With the new project setting `queue_overlaps` at `apart`,
+  the default, tasks on the same files run one after another while the others take the free places; priority is
+  never held back. A queued task says why it waits: a full project, a busy machine, memory, a step that runs alone, a
+  task it needs, or a running task on the same files.
+- **What landed reaches waiting work before you do.** The new "Bring in the base" step merges the target branch into
+  the task and runs the check again before the person step, and a conflict goes back to the agent with the files and
+  the tasks that changed them. The `keep_fresh` rule, on by default, brings a waiting task up to date when work lands
+  on its files unless you have it open; only when the agents cannot reconcile does For me show "Couldn't reconcile".
+- **Accept alike green tasks together.** When several tasks wait only for a plain acceptance (finished, checks that
+  ran and passed, no risky paths), For me shows them as one row with Accept all and one Undo. Anything that needs a
+  look keeps its own card.
+- **Large queues re-plan calmly.** In a big epic only the tasks whose result may change the plan wake the lead agent,
+  and it then changes only tasks that have not started and says what changed, or that the plan stands.
+- **One heavy check at a time on this machine.** Check, command, bring-in-the-base and merge steps take a place on the
+  whole machine, and "Checks at once on this machine" (`machine_checks`, 1 by default) limits them, so several tasks'
+  test suites no longer stall the computer. A task that waits says "Waiting for a free place on this machine".
+- **Finished task copies are cleaned up.** The working copy of a finished task is removed after `copy_days` days (one
+  by default; 0 removes it at once), unless it holds uncommitted work. Settings, Project, Data shows how much disk the
+  copies take, with Clean up.
+- **A brief for every task.** A task carries four fields beside its description: why, what to hand back, where it may
+  change things and how to check it. Agents read it first, pipeline steps can use it, and an empty brief asks for it
+  in one quiet line.
+- **The lead splits requests better.** Its answers come first and short, research becomes a task in the same turn,
+  and work whose parts build on each other becomes an epic with a task per step. A change whose places are not known
+  yet becomes a study and the change waiting for it, and a request that fits several projects gets one question
+  naming them before anything is made.
+- **Find anything from Ctrl/Cmd+K.** The palette works on every screen and finds tasks of every project, knowledge
+  pages, screens, settings, pipelines, agents and conversations, with the closest match selected first.
+- **A labelled sidebar.** It holds New, Search, For me, the screens and your conversations of every project, grouped
+  by project, and folds into the rail with Ctrl/Cmd+\. G and a letter opens a screen.
+- **Create a project from what you want to work on.** One form, in the New project dialog and in the first run: a
+  name, what you want to work on, and optional context (a folder, a GitHub repository, files or a project file).
+  Everything else takes its default.
+- **Install in one line and start at login.** One command installs DuckDock on macOS, Linux and Windows from a checked
+  download, and `duckdock update` updates the same way. Starting at login works on Windows too, and Settings, General
+  has "Start DuckDock when I log in".
+- **See what a task made.** Knowledge pages, diagrams and files a task made show as chips in the task, in For me and
+  in the lead's reply, and open beside the chat. A new task the lead makes while you look opens beside the chat and
+  fills in field by field.
+- **The settings and the process file are one source.** Once `.duckdock/process.yaml` is in the project, every kept
+  change of the process is written into it. A file changed outside DuckDock is never overwritten: the project settings
+  say which side changed, with Take the file and Write the settings into it.
+- **Pick the changes on a proposal card.** Each change has a checkbox, and "Do N of them" runs only the ones kept.
+- **Open a task's working copy.** The task shows its copy by the branch name, with Open folder and a button that
+  copies the path.
+
+- **Turn your own skills off as a whole.** The skills of `~/.claude/skills`, `~/.agents/skills` and of plugins have a
+  switch beside their group on the Skills page; while it is off none of them reaches an agent, also one added later.
+
+### Changed
+
+- **DuckDock needs Bun 1.5.0 or newer.** The installer, `duckdock doctor` and the build use Bun 1.5.0, and the
+  installer upgrades an older Bun. Building from source needs it too. Bun 1.3 could neither send nor see a connection
+  reset, which the sandbox proxy now needs.
+- **Permission presets are Read only, Ask, Auto and Full access.** Each is a card that says in one line what agents
+  may do without asking, with its rules under Customize. Auto is the new default: research opens public pages without
+  a question while the private network stays closed, and every new project starts on it, a plain folder too. An agent
+  can carry its own preset for every project.
+- **A calmer task view.** The head has one menu, each property shows once, tabs say what they hold and past runs fold
+  to one line. A task that waits for you reads as one sentence, such as "Ready to apply to main · 2 files · +9 −1",
+  with Send back and Apply to main, and Overview starts with the result.
+- **The agent form opens with what matters:** the name, When to call, the model and What it may do. The rest folds
+  under Advanced on the same page.
+- **Agents say what they do in plain words**, such as "Reading README.md" or "Running npm test", instead of tool ids.
+- **Agents read the skill references when they need them.** The lead agent and task agents are pointed at the right
+  reference of the built-in skills before they change the board, settings or limits, install packages or hand in
+  work. The improvement review proposes a better "When to call" for an agent that keeps getting the wrong tasks.
+- **The first screen loads at once.** Every list is asked once and shared by every screen, and the machine checks no
+  longer run on each load.
+- **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
+  kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both
+  start from their defaults. Choose them again there if you had set them (`service_terms_*` and `service_doubt_*`
+  replace `knowledge_terms_model`, `knowledge_terms_connection`, `doubt_model` and `doubt_connection`).
+- **The lead agent asks before it creates a project.** Making a project can link a folder of this machine, clone a
+  repository or commit files, so the lead agent now asks you each time, as it does for importing one.
+- **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
+  question (installing packages, downloading files), and each address is listed under Ran without asking. The private
+  network stays closed: this machine, private ranges, link-local and cloud metadata addresses and the like are refused,
+  by the address a name resolves to. Uploading files, copying to another machine, raw sockets and tokens or the
+  environment going out now ask even inside the sandbox. Read only and Ask still ask about every address.
+
+### Fixed
+
+- **Packages install in the sandbox.** DuckDock's own commands (the preparation, the project check and command steps)
+  now follow the project's permission mode like its agents, so under Auto `bun install` reaches the registry instead of
+  retrying for ten minutes; under Ask and Read only the task waits on a question naming the address. Project files a
+  tool looks up in the folders above a working copy, such as a stray `~/package.json`, are readable there, while
+  `.npmrc`, `.netrc` and the other files with tokens stay closed. Each repository gets package caches that sandboxed
+  runs may write, your own caches stay read-only, and a write the sandbox refused is named as such.
+- **The sandbox proxy is reliable.** It tries every address a name resolves to, so `localhost` reaches a server that
+  listens on IPv4 only, and every private address of the name is checked first. A download the server cuts off now
+  fails for the program instead of looking whole, so a package manager retries rather than reporting a broken file.
+- **Agents and the lead run the app.** A dev server an agent starts through DuckDock now runs and opens in its browser,
+  the lead runs the project's commands itself instead of handing you `npm run dev`, and offers a dev-server command
+  from the project's scripts when there is none. A start answers with the port the process really listens on, or with
+  the exit code and last output of a command that ended, and every process DuckDock started stops with it.
+- **Project commands in Settings follow what is saved.** Each saved command has Start or Stop with its address, and the
+  form takes a change saved elsewhere at once; with unsaved edits it keeps them and offers "Take the new version" and
+  "Save mine over it". The same holds for Files outside git. The prepare and check commands the lead offers follow the
+  repository's package manager.
+- **Questions settle faster and stay settled.** A task agent that asks now waits up to 90 seconds for the answer in the
+  same turn instead of ending and restarting. "Allow always here" keeps a rule that matches the command asked, such as
+  `npm -v *`, and `sed -n` that only prints lines counts as a read under Ask.
+- **Discuss and Plan wait for you.** A described wish ("something like … would be nice") no longer makes a task: the
+  words the lead quotes as your request go to a short check on a small model (the new Request check row in Settings,
+  Models), and only words that ask for the change now let it through. Otherwise Discuss proposes and Plan drafts.
+- **Starting an epic starts all of it.** Every step still in the backlog is queued, each waiting for the one before,
+  and the lead says only what the answer shows.
+- **Reports are read fairly.** A worker that ended with a message instead of a report is asked for the report once
+  before the task says "Ended without a report", a run that stops to wait for you writes no report, and a summary no
+  longer shows tool markup. Checks that ran as a started dev server, in the browser or before a wait now count.
+- **Drafts of the lead agent read like a form for people.** Fields have names and values a person uses, with agents and
+  tasks by their names, and a plan whose tasks wait for each other is one draft. A draft fills in field by field as it
+  plays, fits a narrow panel, comes back after a reload, and the replay plays only for the answer you wait for.
+- **The chat speaks in words.** Settings show their labels, tasks their titles, models their names (Haiku 5.5), and the
+  running line reads "Preparing a draft" or "Reading a file". A confirmation names the action and the task, Allow is
+  chosen first, and the chat follows the newest message.
+- **The chat stays steady.** Deleting a conversation or a project while the lead answers no longer stops DuckDock, and
+  the title DuckDock gives a new conversation no longer offers Undo. For me counts an open draft and lists tasks that
+  wait for others under "Starts after other tasks".
+- **Model checks find their checker.** The lead knows DuckDock checks models, gives a model-checking task the
+  `model-check` skill, and tasks never search the disk for the checker. A task waiting for it shows Install, Settings,
+  Models, Model check has it, and a model's badge says what stops its check, such as "Java is missing".
+- **Statecharts read at a glance.** A chart opens fitted and readable, steps between the same two states are one arrow
+  with their letters, a step sentence used on many arrows is written once under the chart, and a state shows only what
+  differs from the start. The Run timeline says "answered" and "passed" instead of "next".
+- **Adding a project later leads to a usable app.** After "Add a project later" a page says there is no project yet,
+  with Add a project, Connect a model, Agents and Settings, which all work without a project.
+- **Smaller interface fixes.** The decision bar explains what is missing under Details, the list view gives its room
+  to the titles, the sidebar's screen hints stay inside the window, and a process that crashed on its own signal is no
+  longer said to be killed from outside.
+- **Docs: the built interface is served on `DUCKDOCK_PORT`**, and `bun run build` at the root builds it into `web/dist`.
+- **Unfinished work is no longer shown as done.** A task whose agent reported unfinished work, or ended without a
+  report, waits as "Not finished, your decision" or "Ended without a report", with the agent's reason and Send back
+  first. A check the agent only claims never gets a tick: it reads "the agent says passed", and "not run" when nothing
+  ran it. Names in the report DuckDock could not find are listed, and "Made in this task" lists only files that really
+  changed.
+- **One number of what waits for you.** For me, the header, the sidebar, State and the chat's waiting line count the
+  same things, and empty sections and tiles are hidden.
+- **A long check is no longer stopped as a repeat.** The repeat guard counts a call only when the same call gets the
+  same result, so an agent waiting on a long check with many polls keeps going.
+- **The lead agent can draw a pipeline graph.** It is told that every task begins at `$start`, and an edge to a step
+  that does not exist is refused with the step ids instead of being dropped without a word.
+- **Local models read cleanly.** Reasoning tags no longer appear in reports and answers, a model already on disk says
+  "downloaded", and a step no longer waits for memory that grows with the size of the machine.
+- **No stray `.claude/.cc-writes` in your project.** The empty file a sandboxed run left in the project folder is
+  removed when the last such run ends, and the Code view no longer lists folders that hold no project files.
+- **First run and For me are calmer.** Connecting a model in the introduction no longer raises an Undo notice over the
+  form, the bell clears when you accept a task, titles in Finished recently and State get two lines, and Harness
+  improvements hides a count of 0.
+- **The command line says what went wrong.** It says whether DuckDock did not answer in time or nothing listens at the
+  address. A bare `duckdock` before setup no longer sends a model request, and `duckdock setup` no longer says to start
+  DuckDock when it already runs.
+- **Lists stay fresh.** New proposals and problems show in For me without a reload, every list is asked again after a
+  reconnect, a cancelled download leaves no row behind, and the chat follows the project on screen.
+- **Undo names what you did.** Notices read "Moved to Shop API" or 'Created project "Shop"' instead of counting rows,
+  Undo after a move brings the messages back too, and changes that only affect the screen make no undo step.
+- **The chosen model reaches the run.** With the default runtime and account, the model chosen for an agent or the
+  lead was dropped for the connection's first model. Agent names must be unique, and settings that cannot run are
+  refused with a reason.
+- **Pages are fetched at the address that was checked.** On DuckDock's own runtime a page name that answered public at
+  the check and private at the fetch could reach this machine; the fetch now goes to the address checked.
+- **Plugin manifests read as written.** Descriptions written as YAML blocks show their text, a skill is listed once,
+  and Try opens the plugin's main skill.
+- **The map and the chat behave.** Escape and `/` act on the code map only when it has focus, a failed diff no longer
+  marks the map as seen, the lead names board columns as the board does, a stopped task says Continue everywhere, and
+  the context meter always shows its percent.
 - **Read-only commands that run a program now ask.** `sort --compress-program=sh`, `sort -o/tmp/x`, `git -p log`,
   `git -ccore.pager=sh log`, `git cat-file --filters`, `rg -z`, and a read with a setting such as
   `GIT_EXTERNAL_DIFF=sh git diff` passed as reads in a step without a sandbox and under the Ask and Read only presets.
@@ -104,18 +250,6 @@ version is cut is in `RELEASING.md`.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
-- **A sandboxed install works under a home folder that holds a `package.json`.** On macOS a `package.json`, lock file
-  or other project file in a folder above the project (a stray `~/package.json`, for one) was closed, and Bun, which
-  looks for them in every folder above, stopped with `EPERM` while installing a package with an install script. The
-  project files a tool looks up in the folders above a working copy are now readable there, under seatbelt and
-  bubblewrap alike; `.npmrc`, `.yarnrc`, `.netrc` and the other files with tokens beside them stay closed.
-- **Preparing a task reaches the package registry under Auto.** DuckDock's own commands (the preparation, the project
-  check and command steps) took only the project's host list, which is empty by default, so under Auto `bun install`
-  was refused the registry, retried for ten minutes and then told you to fix the preparation command. These commands
-  now follow the project's permission mode like its agents: under Auto public addresses pass and are listed under Ran
-  without asking, and the private network stays closed. Under Ask and Read only the command stops at once and the task
-  waits on a question naming the address; once you allow it the step runs again. A refused address is named, with how
-  to allow it.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
@@ -150,24 +284,6 @@ version is cut is in `RELEASING.md`.
   restart it, and one killed while starting is reported at once.
 - **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
-
-### Changed
-
-- **Your own skills can be turned off as a whole.** The skills of `~/.claude/skills` and `~/.agents/skills` and those
-  of plugins have a switch beside their group on the Skills page (`skill.source`); while it is off none of them
-  reaches an agent, also one added later.
-
-- **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
-  kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both
-  start from their defaults. Choose them again there if you had set them (`service_terms_*` and `service_doubt_*`
-  replace `knowledge_terms_model`, `knowledge_terms_connection`, `doubt_model` and `doubt_connection`).
-- **The lead agent asks before it creates a project.** Making a project can link a folder of this machine, clone a
-  repository or commit files, so the lead agent now asks you each time, as it does for importing one.
-- **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
-  question (installing packages, downloading files), and each address is listed under Ran without asking. The private
-  network stays closed: this machine, private ranges, link-local and cloud metadata addresses and the like are refused,
-  by the address a name resolves to. Uploading files, copying to another machine, raw sockets and tokens or the
-  environment going out now ask even inside the sandbox. Read only and Ask still ask about every address.
 
 ## 0.1.7 — 2026-12-18
 

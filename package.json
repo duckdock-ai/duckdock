@@ -1,6 +1,6 @@
 {
   "name": "duckdock",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": "github:duckdock-ai/duckdock",
@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "jscpd": "^5.4.3",
-    "oxlint": "^1.97.0",
+    "oxlint": "^1.98.0",
     "zod": "^4.6.7"
   },
   "workspaces": [
@@ -48,9 +48,9 @@
     "desktop",
     "evals"
   ],
-  "packageManager": "bun@1.3.10",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "bun": ">=1.3"
+    "bun": ">=1.5"
   },
   "overrides": {
     "@types/node": "26.6.11"

@@ -460,7 +460,7 @@ the test file.
 | A model | `scriptedModel`, `fakeModel` (`server/test/kit/model.ts`); `repeat` on the last turn, `everyTurnUsed` |
 | A fake outside service | `fakeServer`, `answerLate` for one that answers slowly (`server/test/kit/server.ts`) |
 | A git repository | `repository`, `git`, `commitAll` (`server/test/kit/git.ts`) |
-| A process, a fake program on `PATH`, a fake local engine, a test file run on its own | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram`, `runFixtureFile` (`server/test/kit/process.ts`) |
+| A process, a fake program on `PATH`, a fake local engine, a program that listens on a port, a test file run on its own | `startProcess`, `runProgram`, `fakePrograms`, `fakeEngineProgram`, `listenerCommand`, `runFixtureFile` (`server/test/kit/process.ts`) |
 | The lead agent's options | `server/test/kit/lead.ts` |
 | Core plugins | `import './kit/core.js'` in the file that needs them |
 | The Claude Code connection | `claudeCodeConnection` (`server/test/kit/connections.ts`) |
@@ -508,7 +508,9 @@ folder (`server/test/kitPreload.test.ts`).
 - **No network.** The preload fences `fetch`, `WebSocket`, `Bun.connect`, `node:net` sockets and `node:http`
   requests: anything but this machine (an address starting with `127.`, `::1`, `localhost`, a unix socket) is refused with the
   host named, and recorded. The preload fails the test, or the file, for every recorded attempt, so a call the
-  code swallowed still fails (`server/test/testsStayOffTheNetwork.test.ts`). Programs a test starts are outside
+  code swallowed still fails (`server/test/testsStayOffTheNetwork.test.ts`). Name lookups (`node:dns`) are fenced
+  too: a name off this machine has no address (`ENOTFOUND`) and no name server is asked, so a check that looks a
+  page's name up never waits on a slow resolver. Programs a test starts are outside
   the fence. A live test that downloads on purpose calls `openNetwork` and is listed in `realProcess` with the
   `network` rule.
 - **A scripted model answers only what was scripted.** A request past the last turn is answered with an error

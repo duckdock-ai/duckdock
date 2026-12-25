@@ -1,9 +1,12 @@
 import { afterEach, expect, test } from 'bun:test';
+import { lookup as lookupWithCallback } from 'node:dns';
+import { lookup } from 'node:dns/promises';
 import { request } from 'node:http';
 import { connect } from 'node:net';
 import { takeBreaches } from './kit/breaches.js';
 import { runFixtureFile } from './kit/process.js';
 import { fakeServer } from './kit/server.js';
+import { privateAddressesOf } from '../src/platform/net.js';
 
 const RUN_WITHIN_MS = 30_000;
 const OUTSIDE_HOST = 'api.openai.com';
@@ -47,5 +50,15 @@ test('a fetch through a proxy on this machine goes to the proxy, which is fenced
   const proxy = fakeServer((request) => new Response(`proxied ${new URL(request.url).hostname}`));
   expect(await (await fetch(`http://${OUTSIDE_HOST}/v1/models`, { proxy: proxy.url })).text()).toBe(`proxied ${OUTSIDE_HOST}`);
   await proxy.stop();
+  expect(takeBreaches()).toEqual([]);
+});
+
+test('a name off this machine is not looked up: it has no address, and names on this machine still resolve', async () => {
+  const codeOf = (work: Promise<unknown>): Promise<unknown> => work.then(() => 'resolved', (error: unknown) => (error as { code?: unknown }).code);
+  expect(await codeOf(lookup(OUTSIDE_HOST, { all: true }))).toBe('ENOTFOUND');
+  expect(await codeOf(new Promise((done, failed) => { lookupWithCallback(OUTSIDE_HOST, (error) => (error ? failed(error) : done(undefined))); }))).toBe('ENOTFOUND');
+  expect(await privateAddressesOf(OUTSIDE_HOST)).toEqual([]);
+  expect((await lookup('localhost', { all: true })).map((one) => one.address)).toContainEqual(expect.stringMatching(/^(127\.|::1$)/));
+  expect((await lookup('93.184.215.14')).address).toBe('93.184.215.14');
   expect(takeBreaches()).toEqual([]);
 });

@@ -79,7 +79,7 @@ function settingsEntries(t: Dict, state: State, project: Project | undefined, op
     ...sections.map((section) => ({ key: `section:${section}`, label: sectionTitle(t, section), context: t.settings.title, open: () => open(section, null) })),
     ...state.projects.map((one) => ({ key: `project:${one.id}`, label: one.name, context: t.settings.projectSettings, open: () => onProject(one.id) })),
     ...(project ? PROJECT_PARTS.map((part) => ({ key: `part:${part}`, label: t.settings.projectParts[part], context: projectContext(), open: () => open('project', part) })) : []),
-    ...SETTING_MARKS.filter((one) => project || one.section !== 'project').map((one) => ({ key: `mark:${one.mark}`, label: one.label(t), context: one.section === 'project' ? projectContext(one.part) : sectionTitle(t, one.section), mark: one.mark, open: () => open(one.section, one.part ?? null) })),
+    ...SETTING_MARKS.filter((one) => project || one.section !== 'project').map((one) => ({ key: `mark:${one.mark}`, label: one.label(t), context: one.section === 'project' ? projectContext(one.part) : sectionTitle(t, one.section), mark: one.mark, ...(one.words ? { words: one.words(t) } : {}), open: () => open(one.section, one.part ?? null) })),
   ];
 }
 
@@ -281,7 +281,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
             <ProjectCommands project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} />
           </SettingGroup>
           {settingsParts('code').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}
-          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} notify={notify} /></div>
+          <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} processes={state.processes ?? []} notify={notify} /></div>
           <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),

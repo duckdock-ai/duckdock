@@ -208,7 +208,7 @@ export const processTools: SlowTool[] = [
   commandTool('stop_process', processStop),
 ];
 export const modelTools: SlowTool[] = [
-  commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes.' }),
+  commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes. The checker is DuckDock\'s own and this tool runs it: never search the disk for TLC, tla2tools.jar or Java (which, find, brew), and when the answer says what this machine lacks, ask the person.' }),
   commandTool('model_confirm', modelConfirm, { fixed: ownTask, roles: WORK_ONLY }),
   commandTool('ask_doubter', doubtAsk, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.' }),
   commandTool('map_search', mapSearch, { fixed: ownProject, advice: 'Ask it before searching text to find where code lives.' }),

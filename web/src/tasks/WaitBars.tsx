@@ -11,6 +11,9 @@ import { showView } from '../platform/route';
 import { lastMoveTo } from './StatusLine';
 import { EvidenceLine } from './EvidenceLine';
 import type { Act } from './taskActions';
+import { ModelTool } from '../platform/ModelTool';
+
+const lacksModelTool = (task: Task) => (reportOf(task).model_tool?.lacks.length ?? 0) > 0;
 
 const ANSWER_ROWS = 2;
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, '')}.`;
@@ -49,6 +52,7 @@ export function QuestionBar({ task, busy, act }: BarProps) {
         <div className="review-bar-text">
           <Text weight="medium">{t.moves.questionTitle}</Text>
           {asked ? <Markdown density="compact" components={MARKDOWN_PARTS}>{asked}</Markdown> : <Text type="supporting" color="secondary">{t.moves.questionHow}</Text>}
+          {lacksModelTool(task) && <ModelTool />}
           <EvidenceLine task={task} />
         </div>
       </div>
@@ -71,6 +75,7 @@ export function HeldBar({ task, state, busy, act }: BarProps & { state: State })
       <div className="review-bar-text">
         <Text weight="medium">{title}</Text>
         <Text type="supporting" color="secondary">{held?.text || t.task.answerHow}</Text>
+        {lacksModelTool(task) && <ModelTool />}
         <EvidenceLine task={task} />
       </div>
       {!asks && (

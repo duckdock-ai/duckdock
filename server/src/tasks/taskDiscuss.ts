@@ -1,3 +1,4 @@
+import { present } from '../platform/present.shared.js';
 import { z } from 'zod';
 import { addChat, createConversation, epicTasks, movedBy, moverName, openTaskThread, setTask, updateConversation, type Status, type Task } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
@@ -44,7 +45,7 @@ export const taskDiscuss = define({
     const line = m().discussLine(moverName(moveOf(actor, '')), (talked.length ? talked : tasks).map((task) => task.title));
     noteDecided(conversationId, line);
     const said = addChat(projectId, 'system', line, { conversationId });
-    return { conversation_id: conversationId, line_id: said.id, results };
+    return { conversation_id: conversationId, line_id: present(said, 'the discussion line').id, results };
   },
   touches: (_, { results }) => touchedTasks(results),
 });

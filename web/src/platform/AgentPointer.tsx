@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointAct, PointKind } from '../../../server/src/platform/pointer.shared';
 import { useT } from './i18n';
-import { bandScroll, TRAVEL_MS } from './pace';
+import { bandScroll, pointerStep, TRAVEL_MS } from './pace';
 
 const POINT = 'duckdock-point';
 export const POINTED = 'duckdock-pointed';
@@ -143,8 +143,9 @@ export function AgentPointer() {
         come(el);
         setLanded(true);
         follow(el);
-        reached = setTimeout(() => wanted.after?.(), TRAVEL_MS);
-        rest = setTimeout(next, dwellOf(wanted));
+        const step = pointerStep(dwellOf(wanted));
+        reached = setTimeout(() => wanted.after?.(), step.actsAt);
+        rest = setTimeout(next, step.leavesAt);
       });
     }
     const giveUp = () => { watcher.disconnect(); wanted.after?.(); next(); };

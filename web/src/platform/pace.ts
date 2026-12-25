@@ -29,6 +29,10 @@ export function fieldPlay(value: unknown, pace: DraftPace, speed = 1): FieldPlay
   return { travelMs, highlightMs, typedChars, charMs, dwellMs, totalMs: travelMs + highlightMs + typedChars * charMs + dwellMs };
 }
 
+export interface PointerStep { actsAt: number; leavesAt: number }
+export const pointerStep = (dwellMs: number): PointerStep => ({ actsAt: TRAVEL_MS, leavesAt: Math.max(dwellMs, TRAVEL_MS) });
+export const fieldsPlayed = (pace: DraftPace): boolean => pace !== 'instant';
+
 export const BAND_TOP = 0.33;
 export const BAND_BOTTOM = 0.75;
 export interface ScrollView { top: number; height: number; scrollTop: number; covered: number }

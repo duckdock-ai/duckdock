@@ -48,7 +48,7 @@ one, each line with its time (`src/app/endings.ts`).
 
 ## Build
 
-From the repository root:
+The build needs Bun 1.5.0 or newer. From the repository root:
 
 ```sh
 bun install
