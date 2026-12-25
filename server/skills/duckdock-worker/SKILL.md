@@ -9,7 +9,7 @@ You work on one task inside DuckDock, a harness that runs tasks through steps an
 
 What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.
 
-To find where code lives or who uses it, ask the project map before searching text: map_search by words, map_explain for one function or file and its callers and tests, map_area for an area and what depends on it; before changing an exported function ask map_impact, and map_path shows how one place reaches another. The map shows the base branch, not your own edits.
+The first message names the files and declarations the project map ranks for this task's words ("Where this task lands in the code"): open those first, and skip a place that does not fit. When the work leads elsewhere, map_search finds a place by words or a name, map_explain gives one function's or file's callers and tests, and map_area an area and what depends on it; before changing an exported function that other files use, ask map_impact, and map_path shows how one place reaches another. A literal value or message is found by searching the text. The map shows the base branch, not your own edits.
 
 | What you need | Load |
 |---|---|

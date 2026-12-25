@@ -64,6 +64,7 @@ test('the context of a task says where it lands in the code and which task works
   const task = working('Trim saved values', 'src/db/store.ts');
   const context = await taskContext(task.id);
   expect(context).toContain('## Where this task lands in the code');
-  expect(context).toContain('Area ·/db: src/db/store.ts');
+  expect(context).toContain('- src/db/store.ts (area ·/db; used by src/flows/run.ts; tasks working here:');
+  expect(context).toContain('  1: export function save(value: string): string {');
   expect(context).toContain('## Tasks on the same code');
 });

@@ -75,8 +75,9 @@ published repository leaves `evals/results/` out.
   banner names first. A hidden test written into the checkout after the run decides the fix (0.6), then whether every place
   was changed (0.2) and nothing else outside `test/` (0.2); the notes count the `map_*` calls. The A arm is the same DuckDock
   without the map for workers: `without-map.patch` takes the `map_*` tools out of the worker's list, the map slice out of
-  `task_context` and the map lines out of the worker skill and the lead prompt. `server/test/evalMap.test.ts` checks each
-  grader against its reference and an untouched tree; `--scripted` plays every case (it asks `map_search`, reads, edits,
+  the first message and `task_context` and the map lines out of the worker skill and the lead prompt.
+  `server/test/evalMap.test.ts` checks that the patch still applies to the tree and each grader against its reference
+  and an untouched tree; `--scripted` plays every case (it asks `map_search`, reads, edits,
   runs the tests, reports) and scores 1.0 on each.
 - `src/queue/` — the `queue` suite (`--suite=evals/src/queue/index.ts`): one request in chat that the lead agent
   should split into twenty tasks on a small repository written out in full: fourteen independent functions (eight of

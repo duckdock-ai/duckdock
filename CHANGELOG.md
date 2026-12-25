@@ -32,6 +32,13 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A task's agent starts with the code map in front of it.** The first message of a task now names the files and
+  declarations the project map ranks for the task's words, with the files that use them and the tests that reach
+  them, in at most 800 tokens, so the agent opens the right files instead of listing the tree. Before, this part of
+  the map reached an agent only through `task_context`, and it was empty in a project whose map had not been built
+  yet, as in the first minutes after the project was added; the map is now built on that first ask. The map tools
+  say when one call pays off over a text search, and the lead is told that the task's agent gets the places itself.
+
 - **Pictures an agent makes stay in its work.** On a run with a browser, DuckDock moved every new PNG or JPEG out
   of the working copy into the task's screenshots, so renders and other pictures the agent made on purpose were never
   merged. Now only the screenshots the browser itself saved are moved; every other picture stays where the agent put it.

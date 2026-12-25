@@ -1239,9 +1239,11 @@ export interface Messages {
   contextEpic: (title: string, description: string, tasks: string) => string;
   contextDone: (lines: string) => string;
   contextDiagrams: (lines: string) => string;
-  contextMap: (lines: string) => string;
+  contextMap: (head: string, lines: string) => string;
   contextMapStamp: (head: string, behind: number, state: string) => string;
-  contextMapArea: (area: string, files: string, tasks: string) => string;
+  contextMapFile: (file: string, area: string, users: string, tasks: string) => string;
+  contextMapPlace: (line: number, head: string) => string;
+  contextMapTests: (tests: string) => string;
   contextMapScope: (areas: string, tests: string) => string;
   contextOverlaps: (lines: string) => string;
   contextReferences: (lines: string) => string;

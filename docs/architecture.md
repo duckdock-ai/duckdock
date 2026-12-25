@@ -656,9 +656,17 @@ the old side of its diff against the fork point and keeps the declarations of th
 (`map_touch`, `map/taskTouch.ts`; only for files whose blob at the fork point is the one the map read, so line
 numbers match). Two tasks that changed the same declaration meet as `symbols`, before any file-level match; two
 tasks whose changed declarations call each other meet as `dependency`, even in different files. The context of a
-task (`task_context`) gets a short slice of the map: the areas its title and brief point to with their key files
-and the live tasks working there, what its write scope is used from and the tests that reach it, and the tasks it
-meets. The change map of a task carries one line on what the change reaches (`task.code_reach`): per area, the
+task's agent gets a slice of the map in the first message of its first run, after the knowledge brief, and again
+in `task_context`, the way a repository map is put in front of the model rather than left to a tool it may never
+load (`map/mapSlice.ts`): the map search over the task's title, description and brief, summed per file, keeps the
+files that reach a quarter of the best one's weight, code before tests, at most eight; each file comes with its area,
+the files that use it, the live tasks working in its area and up to four declarations by line with their first
+lines, then the tests that reach the shown files within two steps and what the write scope is used from. The whole
+slice, its wording included, fits 800 tokens, dropping the weakest files first. A project whose map was never built
+gets it built on that first ask, as the map commands do, so a task started right after its project was added still
+gets the slice. `task_context` adds the tasks it meets. The worker tools of the map stay loaded on demand: their
+descriptions say when one call pays off over a text search, and that a literal value or message is still found by
+searching the text. The change map of a task carries one line on what the change reaches (`task.code_reach`): per area, the
 declarations changed, the callers outside the change and the changed declarations no test reaches. A task that is created or given a new write scope
 names the running and queued tasks it meets in its feed, and `create_task` and `update_task` answer the lead
 with them; the lead decides whether the new task waits, is folded into the other one or runs beside it.

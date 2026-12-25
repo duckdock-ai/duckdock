@@ -1,5 +1,6 @@
 import { announce } from '../platform/lifecycle.js';
 import { BASE_MOVE } from '../map/mapShapes.shared.js';
+import { taskMapSlice } from '../map/mapSlice.js';
 import { overBudget } from '../projects/budget.js';
 import { carryFiles } from '../projects/carried.js';
 import { readJson } from '../platform/stored.js';
@@ -213,7 +214,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const pages = taskPages(fresh);
   const standards = standardsBrief(project.id);
   if (!sessionId) { await refreshDocuments(project.id); announce('baseMoved', { projectId: project.id, by: BASE_MOVE.external }); }
-  const known = sessionId ? [] : await taskKnowledge(project.id, fresh, pages, standards.ids);
+  const known = sessionId ? [] : [...await taskKnowledge(project.id, fresh, pages, standards.ids), await taskMapSlice(fresh, project)];
   const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');

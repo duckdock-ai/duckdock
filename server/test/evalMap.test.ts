@@ -1,16 +1,19 @@
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { BatteryTask } from '../../evals/src/battery/types.js';
 import { applyEdits } from '../../evals/src/lib/fixture.js';
 import { nothingMade, type GradeContext } from '../../evals/src/lib/grade.js';
 import { mapCallsOf, MAP_CASES, suite } from '../../evals/src/map/index.js';
 import { scratch } from './kit/temp.js';
+import { git } from './kit/git.js';
 
 const FULL = 1;
 const HALF = 0.5;
 const WITHIN_MS = 30_000;
 const root = scratch('eval-map');
+const REPOSITORY = resolve(import.meta.dirname, '../..');
+const WITHOUT_MAP = 'evals/src/map/without-map.patch';
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 function treeOf(one: BatteryTask, solved: boolean): string {
@@ -49,3 +52,7 @@ test('a fix that also touches a file outside its places loses the narrow share, 
   expect(wide.score).toBeLessThan(FULL);
   expect(mapCallsOf(contextOf('', { tools: { mcp__duckdock__map_search: 2, map_explain: 1, Read: 4 } }))).toBe(3);
 }, WITHIN_MS);
+
+test('the patch of the arm without the map applies to this tree, so the A arm can be built from any commit', () => {
+  expect(git(REPOSITORY, 'apply', '--check', WITHOUT_MAP)).toBe('');
+});
