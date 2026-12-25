@@ -46,6 +46,21 @@ version is cut is in `RELEASING.md`.
   pointer brings each field into view. At 1024 px the draft's buttons wrap instead of cutting off "Do not save".
 - **Toasts keep clear of action bars.** A toast such as the mode change Undo now rises above a draft's Save bar
   instead of covering it.
+- **A model-check worker reports the Java DuckDock found.** When only the checker TLC was missing, a worker ran
+  `java -version` in its own shell, which cannot see the Java DuckDock uses, and reported "needs Java 11" on a machine
+  with Java 21. The answer of `model_check` now says which Java DuckDock found and runs the checker with, and tells the
+  worker not to check it again on its own.
+- **The model check points to an Install that is there.** "What to do" and the waiting message said "press Install on
+  the task", where there was no such button; they now point to Settings › Models › Model check.
+- **Statechart states read as words.** A state named by its variables showed TLA+ values such as
+  `done: (a :> FALSE @@ b :> FALS…`; functions and records now read as their keys and values ("done: a no, b no"), or
+  as a count when they are long ("3 of 5 yes").
+- **A step of an epic is checked by its own criteria.** The criteria of the epic were listed under the step's own,
+  so a scaffold step was sent back for features later steps build. A task of an epic now reads the epic's criteria
+  apart, as the goal the tasks meet together, and the lead agent gives each task only the criteria its own work can
+  meet and puts what only the whole can show on the epic.
+- **The lead's dev command starts the app and nothing else.** The lead agent saved `npm ci && npm run dev`, which
+  reinstalled the dependencies on every start; it now proposes installing as a separate named command.
 
 - **Pictures an agent makes stay in its work.** On a run with a browser, DuckDock moved every new PNG or JPEG out
   of the working copy into the task's screenshots, so renders and other pictures the agent made on purpose were never

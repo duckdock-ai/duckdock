@@ -295,9 +295,10 @@ export interface Messages {
     newerJava: (needs: number, has: number, checker: string) => string;
     checker: (_needs: number, _has: number, checker: string) => string;
   };
+  modelToolJavaFound: (has: number, checker: string) => string;
   modelToolMissing: (lacks: string) => string;
   modelToolNotYours: string;
-  chartValue: { none: string; items: (n: number) => string; fields: (n: number) => string; yes: string; no: string };
+  chartValue: { none: string; items: (n: number) => string; fields: (n: number) => string; entries: (n: number) => string; yesOf: (yes: number, all: number) => string; yes: string; no: string };
   modelNotSet: (step: string) => string;
   modelsNotFound: (step: string, folder: string) => string;
   modelsPassed: (step: string, count: number) => string;
@@ -1225,6 +1226,8 @@ export interface Messages {
   criteriaTitle: string;
   reportBrief: (summary: string, unmet: number, unfinished: string) => string;
   epicBrief: (title: string) => string;
+  epicCriteriaTitle: (title: string) => string;
+  epicCriteriaNote: string;
   contextTitle: (title: string, id: string, status: string) => string;
   contextStep: (step: string) => string;
   contextNoStep: string;

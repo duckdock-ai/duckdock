@@ -24,7 +24,8 @@ const MODEL_TIMEOUT_MS = 600_000;
 const folder = z.string().trim().min(1).max(MAX_FOLDER_CHARS);
 
 const lacking = (tool: Extract<Tool, { ready: false }>) => tool.lacks.map((lack) => ({ lack, text: m().modelToolLacks[lack](MIN_JAVA, tool.javaVersion ?? 0, CHECKER.name) }));
-const toolLack = (tool: Extract<Tool, { ready: false }>): string => m().modelToolMissing(lacking(tool).map((one) => one.text).join(' '));
+const javaFound = (tool: Extract<Tool, { ready: false }>): string[] => (tool.javaVersion !== null && tool.javaVersion >= MIN_JAVA ? [m().modelToolJavaFound(tool.javaVersion, CHECKER.name)] : []);
+const toolLack = (tool: Extract<Tool, { ready: false }>): string => m().modelToolMissing([...javaFound(tool), ...lacking(tool).map((one) => one.text)].join(' '));
 
 function keep(at: { project_id: string; task_id: string | null }, runs: ModelRun[]): void {
   for (const run of runs) saveChart({ ...at, path: run.path, title: run.title, passed: run.passed, chart: run.chart, output: run.output });

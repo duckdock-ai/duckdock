@@ -25,7 +25,7 @@ test('a state no view rule names is a short summary of its variables, never the 
   expect(valueSummary(two)).toBe(m().chartValue.items(2));
   expect(valueSummary('{}')).toBe(m().chartValue.none);
   expect(valueSummary('<<1, <<2, 3>>, 4>>')).toBe(m().chartValue.items(3));
-  expect(valueSummary('[id |-> "id1", done |-> TRUE]')).toBe(m().chartValue.fields(2));
+  expect(valueSummary('[id |-> "id1", done |-> TRUE]')).toBe('id id1, done yes');
   expect(valueSummary('"active"')).toBe('active');
   const chart = statechart(manifest, { graph, whole: true, distinct: graph.states.length, broken: [], sentence: () => '' });
   const names = chart?.regions[0]?.states.map((state) => state.path.at(-1)) ?? [];
@@ -43,4 +43,20 @@ test('a view rule still names the state in the reader\'s words', () => {
   const named = { ...manifest, view: { states: [{ when: { filter: 'done' }, name: ['Only done tasks shown'] }], phases: {} } };
   const chart = statechart(named, { graph, whole: true, distinct: graph.states.length, broken: [], sentence: () => '' });
   expect(chart?.regions[0]?.states.map((state) => state.path.at(-1))).toContain('Only done tasks shown');
+});
+
+test('a function or a record of the model reads as its keys and values, or as a count when it is long', () => {
+  expect(valueSummary('(a :> FALSE @@ b :> FALSE @@ c :> TRUE)')).toBe(`a ${m().chartValue.no}, b ${m().chartValue.no}, c ${m().chartValue.yes}`);
+  expect(valueSummary('(a :> TRUE)')).toBe(`a ${m().chartValue.yes}`);
+  expect(valueSummary('(a :> {} @@ b :> {1, 2})')).toBe(`a ${m().chartValue.none}, b ${m().chartValue.items(2)}`);
+  expect(valueSummary('(a :> TRUE @@ b :> FALSE @@ c :> TRUE @@ d :> FALSE @@ e :> TRUE)')).toBe(m().chartValue.yesOf(3, 5));
+  expect(valueSummary('(a :> 1 @@ b :> 2 @@ c :> 3 @@ d :> 4 @@ e :> 5)')).toBe(m().chartValue.entries(5));
+  expect(valueSummary('[id |-> "id1", text |-> "a", done |-> FALSE, at |-> 2, by |-> "me"]')).toBe(m().chartValue.fields(5));
+  const named = statechart({ ...manifest, shows: ['done'] }, {
+    graph: { states: [{ id: '1', vars: { done: '(a :> FALSE @@ b :> FALSE)' }, initial: true }], steps: [] }, whole: true, distinct: 1, broken: [], sentence: () => '',
+  });
+  const label = named?.regions[0]?.states[0]?.path.at(-1) ?? '';
+  expect(label).toBe(`done: a ${m().chartValue.no}, b ${m().chartValue.no}`);
+  expect(label).not.toContain(':>');
+  expect(label).not.toContain('@@');
 });

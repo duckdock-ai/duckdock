@@ -1,6 +1,7 @@
 import type { Edit, Source } from '../lib/fixture.js';
 import type { Grade, GradeContext } from '../lib/grade.js';
 import type { Instance } from '../duckdock.js';
+import type { LeadMode } from '../drive.js';
 
 export type Entry = { kind: 'task'; title: string; description: string; pipeline?: string; skills?: string[] } | { kind: 'chat'; text: string };
 
@@ -21,6 +22,7 @@ export interface BatteryTask {
   id: string;
   about: string;
   entry: Entry;
+  mode?: LeadMode;
   source?: Source;
   fixture: Edit[];
   checkCommand: string;
