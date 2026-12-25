@@ -5,6 +5,13 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- **On Windows, programs DuckDock started end when it is killed.** A server ended with `taskkill /F`, or by force
+  through the desktop app, left the programs it had started running, such as `docker` from the start-up check or a
+  dev server, and they kept the data folder busy. They now end with the server however it ends, and the start-up
+  check of containers no longer runs inside the data folder.
+
 ## 0.1.8 — 2026-12-22
 
 ### New

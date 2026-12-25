@@ -1,4 +1,5 @@
 import { redacted } from '../platform/redact.js';
+import { endsWithServer } from '../platform/windowsJob.js';
 import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,6 +77,7 @@ export async function startProcess(p: Asked, launch: Launch = fromPerson): Promi
     const out = openSync(logOf(id), 'a');
     const child = spawn(launched.file, launched.args, { cwd: p.cwd, detached: true, stdio: ['ignore', out, out], env: { ...launched.env, [PORT_VARIABLE]: String(port) } });
     closeSync(out);
+    endsWithServer(child.pid);
     child.on('exit', () => launched.close());
     const birth = child.pid ? birthOf(child.pid) : null;
     if (!child.pid || !birth) { launched.close(); throw new CommandError('invalid', m().processNotStarted(p.command)); }

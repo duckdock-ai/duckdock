@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { startProxy } from '../agents/adapters/duckdock/proxy.js';
@@ -42,7 +43,7 @@ const containerOf = (taskId: string) => `duckdock-${instanceMark()}-${taskId}`;
 export const taskHome = (placeId: string, taskId: string) => join(DUCKDOCK_HOME, 'places', placeId, 'tasks', taskId);
 
 async function docker(args: string[], timeoutMs = PROBE_TIMEOUT_MS): Promise<string> {
-  const ran = await runBounded(DOCKER, args, { cwd: DUCKDOCK_HOME, env: process.env, timeoutMs }).catch((e: unknown) => { throw new DockerRefused(m().dockerMissing(e instanceof Error ? e.message : String(e))); });
+  const ran = await runBounded(DOCKER, args, { cwd: tmpdir(), env: process.env, timeoutMs }).catch((e: unknown) => { throw new DockerRefused(m().dockerMissing(e instanceof Error ? e.message : String(e))); });
   if (ran.code !== 0) throw new DockerRefused(m().dockerFailed(args[0] ?? '', (ran.stderr || ran.stdout).trim()));
   return ran.stdout.trim();
 }
