@@ -18,8 +18,9 @@ import { FINDING_STATES, type RoundFinding } from './reviewRounds.js';
 export const DECISIONS_MAX = 40;
 export const DECISION_CHARS = 4000;
 const HEADING = /^#\s+(.+)$/m;
-const ONLY_IMPORTS = /^(\s*@\S+\s*)*$/;
+const IMPORT_LINE = /^@\S+$/;
 const TREE_LINE = '\n';
+export const importsOnly = (text: string): boolean => text.split(TREE_LINE).map((line) => line.trim()).every((line) => !line || IMPORT_LINE.test(line));
 
 export interface Decision extends CheckedDecision { text: string }
 export interface Decisions { given: Decision[]; left: number; base: string }
@@ -36,7 +37,7 @@ async function filesAt(cwd: string, base: string, patterns: string[]): Promise<D
   const globs = patterns.map((one) => new Bun.Glob(one));
   const paths = (await git(cwd, 'ls-tree', '-r', '--name-only', '--full-tree', base)).split(TREE_LINE).filter((path) => path && globs.some((glob) => glob.match(path)));
   const read = await Promise.all(paths.sort().map(async (path) => ({ path, text: (await git(cwd, 'show', `${base}:${path}`)).trim() })));
-  return read.filter((one) => one.text && !ONLY_IMPORTS.test(one.text)).map((one) => ({ id: one.path, title: titleOf(one.path, one.text), source: 'file', text: one.text }));
+  return read.filter((one) => one.text && !importsOnly(one.text)).map((one) => ({ id: one.path, title: titleOf(one.path, one.text), source: 'file', text: one.text }));
 }
 
 async function baseOf(project: Pick<Project, 'repo_path' | 'base_branch'>, task: Pick<Task, 'worktree'>): Promise<{ cwd: string; base: string }> {
